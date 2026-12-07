@@ -2,11 +2,9 @@ name = "fnug"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
-# Opret KV med:  npx wrangler kv namespace create FNUG
-# og indsæt id'et herunder
+# KV oprettes automatisk ved første deploy (intet id nødvendigt)
 [[kv_namespaces]]
 binding = "FNUG"
-id = "INDSÆT_KV_ID_HER"
 
 [vars]
 APP_URL = "https://kronborg1980.github.io/fnug/"
