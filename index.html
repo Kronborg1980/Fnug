@@ -182,8 +182,11 @@ nav .badge.show{display:flex}
 .sheet label{display:block;font-weight:800;font-size:13px;margin:10px 0 4px}
 .sheet input{width:100%;border:2px solid var(--line);border-radius:14px;padding:11px 12px;font:700 15px Nunito,sans-serif;background:#fff;color:var(--ink);outline:none}
 .acct{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:12px;margin-top:8px;box-shadow:var(--shadow)}
-.acct .ic{font-size:22px}.acct .nm{flex:1;font-weight:800;font-size:15px}
-.acct .nm small{display:block;font-weight:700;color:var(--soft);font-size:12px}
+.acct .ic{font-size:22px;flex:0 0 auto}.acct .nm{flex:1;min-width:0;font-weight:800;font-size:15px}
+.acct .nm small{display:block;font-weight:700;color:var(--soft);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct .btn{flex:0 0 auto}
+.ibtn{width:40px;height:40px;border-radius:12px;border:0;background:#F3ECE4;font-size:17px;cursor:pointer;flex:0 0 auto;display:flex;align-items:center;justify-content:center}
+.ok-pill{flex:0 0 auto;background:var(--mint3);color:#2E8C77;font-weight:900;font-size:13px;padding:8px 12px;border-radius:12px}
 .sw{width:48px;height:28px;border-radius:99px;background:#E3D8CD;position:relative;border:0;cursor:pointer;flex:0 0 auto}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .sw.on{background:var(--mint2)}.sw.on::after{left:23px}
@@ -965,13 +968,13 @@ function openSettings() {
   const list = accounts.accounts || [];
   const accRows = list.map((a) => `<div class="acct"><span class="ic">${a.type === "google" ? "📮" : "📘"}</span>
       <span class="nm">${esc(a.label)}<small>${esc(a.email || "")}</small></span>
-      <button class="btn no" data-ren="${esc(a.id)}" data-label="${esc(a.label)}" title="Omdøb">✏️</button>
-      <button class="btn no" data-off="${esc(a.id)}">Fjern</button></div>`).join("");
+      <button class="ibtn" data-ren="${esc(a.id)}" data-label="${esc(a.label)}" aria-label="Omdøb">✏️</button>
+      <button class="ibtn" data-off="${esc(a.id)}" aria-label="Fjern">🗑️</button></div>`).join("");
   openSheet(`<h3>Indstillinger</h3><p>${isDemo() ? "Demo-tilstand." : "Konti og påmindelser."}</p>
     ${accRows || `<div class="sub">Ingen konti forbundet endnu.</div>`}
     <div class="rowb" style="margin-top:10px"><button class="btn peach" data-on="google">＋ Gmail-konto</button><button class="btn peach" data-on="microsoft">＋ Outlook-konto</button></div>
-    ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button></div>` : ""}
-    ${WB ? `<div class="acct"><span class="ic">📱</span><span class="nm">Fnug-widget<small>Ur, vejr og din dag på hjemmeskærmen</small></span><button class="btn peach" id="sWidget">Tilføj</button></div>` : ""}
+    ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button><span class="ok-pill" id="sHealthOk" style="display:none">Forbundet ✓</span></div>` : ""}
+    ${WB ? `<div class="acct"><span class="ic">📱</span><span class="nm">Fnug-widget<small>Ur, vejr og din dag på hjemmeskærmen</small></span><button class="btn peach" id="sWidget">Tilføj</button><span class="ok-pill" id="sWidgetOk" style="display:none">På skærmen ✓</span></div>` : ""}
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
     <div class="acct"><span class="ic">📬</span><span class="nm">Besked om vigtige mails<small>Fnug opsummerer nye mails (ikke kl. 22–7)</small></span><button class="sw ${prefs.mailAlerts !== false ? "on" : ""}" id="sMail"></button></div>
     <div class="acct"><span class="ic">🔋</span><span class="nm">Besked om batteri og bil<small>Når husbatteriet lader/er fuldt, og når bilen lader</small></span><button class="sw ${prefs.energyAlerts !== false ? "on" : ""}" id="sEnergy"></button></div>
@@ -991,7 +994,11 @@ function openSettings() {
   }));
   $("#sPush").onclick = enablePush;
   if (WB) $("#sWidget").onclick = pinWidget;
-  if (HB) $("#sHealth").onclick = connectHealth;
+  if (HB) {
+    $("#sHealth").onclick = connectHealth;
+    HB.status().then((s) => { if (s && s.available && s.granted) { $("#sHealth").style.display = "none"; $("#sHealthOk").style.display = ""; } }).catch(() => {});
+  }
+  if (WB && WB.hasWidget) WB.hasWidget().then((r) => { if (r && r.count > 0) { $("#sWidget").style.display = "none"; $("#sWidgetOk").style.display = ""; } }).catch(() => {});
   $("#sEnergy").onclick = async (e) => {
     prefs.energyAlerts = prefs.energyAlerts === false; store.set("fnug.prefs", prefs);
     e.target.classList.toggle("on", prefs.energyAlerts);

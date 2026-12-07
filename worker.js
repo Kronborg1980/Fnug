@@ -153,6 +153,8 @@ const tzOf = (env) => env.TIMEZONE || "Atlantic/Faroe";
 /* ---------------- OAuth ---------------- */
 
 async function authStart(provider, url, env) {
+  if (provider === "microsoft" && (!env.MS_CLIENT_ID || !env.MS_CLIENT_SECRET)) throw new Error("Outlook er ikke sat op endnu: læg MS_CLIENT_ID og MS_CLIENT_SECRET i Cloudflare (se guiden).");
+  if (provider === "google" && (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET)) throw new Error("Gmail er ikke sat op endnu: GOOGLE_CLIENT_ID mangler i Cloudflare.");
   const state = crypto.randomUUID();
   await env.FNUG.put("state:" + state, provider, { expirationTtl: 600 });
   const redirect_uri = `${url.origin}/auth/${provider}/callback`;
