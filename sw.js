@@ -1,5 +1,5 @@
 // Fnug service worker: hurtig opstart, offline-skal og push-beskeder
-const CACHE = "fnug-v6";
+const CACHE = "fnug-v7";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./favicon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {

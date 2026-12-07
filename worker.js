@@ -10,7 +10,7 @@
 
 import {
   getReminders, addReminder, updateReminder, deleteReminder, openReminders,
-  priceSummary, houseEnergy, pushKey, pushSubscribe, pushSend, runCron, githubOverview,
+  priceSummary, houseEnergy, pushKey, pushSubscribe, pushSend, runCron, githubOverview, youtubeSearch,
 } from "./extras.mjs";
 
 const GOOGLE_SCOPES = [
@@ -59,7 +59,11 @@ export default {
           return json(await chat(body.messages || [], env), 200, cors);
         case "/settings": {
           if (body.mailAlerts !== undefined) await env.FNUG.put("set:mailAlerts", body.mailAlerts ? "on" : "off");
-          return json({ mailAlerts: (await env.FNUG.get("set:mailAlerts")) !== "off" }, 200, cors);
+          if (body.energyAlerts !== undefined) await env.FNUG.put("set:energyAlerts", body.energyAlerts ? "on" : "off");
+          return json({
+            mailAlerts: (await env.FNUG.get("set:mailAlerts")) !== "off",
+            energyAlerts: (await env.FNUG.get("set:energyAlerts")) !== "off",
+          }, 200, cors);
         }
         case "/tts":
           return await tts(body, env, cors);
@@ -840,6 +844,11 @@ TOOLS.push(
     },
   },
   {
+    name: "find_youtube_videos",
+    description: "Find YouTube-videoer, fx til en opskrift ('lasagne opskrift') eller en træningsøvelse ('squat korrekt teknik'). Returnerer videoer med links. Sæt altid links ind i dit svar som markdown [titel](url).",
+    input_schema: { type: "object", properties: { query: { type: "string" }, max: { type: "integer", description: "1-5, standard 3" } }, required: ["query"] },
+  },
+  {
     name: "get_github_overview",
     description: "Overblik over Lasses GitHub-projekter (Kronborg1980): senest ændret, sidste ændring, om builds er ok/fejlet, åbne issues og link til siden. Angiv repo for et bestemt projekt.",
     input_schema: { type: "object", properties: { repo: { type: "string", description: "Del af repo-navnet, fx 'growatt' eller 'tosa'" }, limit: { type: "integer" } } },
@@ -877,6 +886,8 @@ async function runTool(name, input, env, ctx) {
       return houseEnergy(env);
     case "get_github_overview":
       return githubOverview(env, input);
+    case "find_youtube_videos":
+      return youtubeSearch(env, input);
     case "search_emails": {
       const accts = connectedAccounts(input.account, ctx.status);
       const res = await Promise.all(
@@ -1240,6 +1251,9 @@ Regler:
 - Strøm: elpriserne er spotpris inkl. moms uden nettarif – sig det kort første gang. Tøjvask/opvask ≈ 2 timer, elbil ≈ 4-6 timer. Giv et konkret tidspunkt ("Vask kl. 13-15, ca. 45 øre").
 - Projekter: ${name} bygger mange apps (GitHub Kronborg1980). Brug get_github_overview ved spørgsmål om hans projekter, builds eller hvad han sidst har lavet.
 - Sprog: ${name} lærer spansk (appen Habla) og færøsk (appen Tosa). Han kan bede dig om at øve – stil så korte spørgsmål ét ad gangen, ret venligt og ros fremskridt.
+- Opskrifter: spørg kort om lyst/tid hvis uklart, ellers giv ét godt forslag: navn, tid, ingredienser (punktliste) og korte trin. Find altid en video med find_youtube_videos og sæt linket ind som [titel](url). Hold det hverdagsvenligt.
+- Træning: giv et kort program (3-6 øvelser med sæt × gentagelser eller tid) tilpasset hans ønske (hjemme/uden udstyr, tid). Find en video til de vigtigste øvelser med find_youtube_videos. Ingen medicinske råd – ved smerter: tal med en fagperson.
+- Bil-opladning: Fnug kan kun gætte ud fra husets forbrug (>3,5 kW) – sig at det er et gæt.
 - Solceller/batteri: brug get_house_energy og svar med tal (kW, %, kWh). Er der overskud af sol, så foreslå at bruge strømmen nu.`;
 }
 

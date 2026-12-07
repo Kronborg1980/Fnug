@@ -319,10 +319,15 @@ export async function runCron(env, { listEvents }) {
       const p = await priceSummary(env, { duration_hours: 2, within_hours: 16 });
       if (p.cheapest) parts.push(`Billigst strøm: ${p.cheapest.start.slice(11)}–${p.cheapest.end}`);
     } catch {}
+    try {
+      const night = JSON.parse((await env.FNUG.get("en:nightlog")) || "[]");
+      if (night.length) { parts.push("I nat: " + [...new Set(night)].join(", ").toLowerCase()); await env.FNUG.delete("en:nightlog"); }
+    } catch {}
     msgs.push({ title: "God morgen ☀️", body: parts.join(" · ") || "Fnug er klar til en ny dag", tag: "brief", url: "./" });
   }
 
   msgs.push(...(await githubCron(env).catch(() => [])));
+  msgs.push(...(await energyCron(env).catch(() => [])));
   msgs.push(...(await languageCron(env).catch(() => [])));
   await pushSend(env, msgs);
 }
@@ -420,3 +425,77 @@ export async function languageCron(env) {
     return [];
   }
 }
+
+/* ================= Strøm-beskeder: husbatteri og bil ================= */
+
+const dk = (n) => String(n ?? "–").replace(".", ",");
+export async function energyCron(env) {
+  if (!env.GROWATT_API_TOKEN || (await env.FNUG.get("set:energyAlerts")) === "off") return [];
+  const last = Number((await env.FNUG.get("en:lastrun")) || 0);
+  if (Date.now() - last < 9 * 60000) return []; // hvert ~10. minut (skåner Growatt)
+  await env.FNUG.put("en:lastrun", String(Date.now()));
+  let e;
+  try { e = await houseEnergy(env); } catch { return []; }
+  const prev = JSON.parse((await env.FNUG.get("en:state")) || "null") || {};
+  const evKw = Number(env.EV_KW || 3.5);
+  const charging = e.battery === "Opladning" && (e.battery_kw || 0) >= 0.5;
+  const evNow = (e.house_kw || 0) >= evKw;
+  const state = {
+    charging,
+    full: (e.battery_pct || 0) >= 99,
+    evHits: evNow ? (prev.evHits || 0) + 1 : 0,
+    ev: prev.ev || false,
+    evStart: prev.evStart || null,
+  };
+  const out = [];
+  const now = nowLocal(env);
+  const hm = now.slice(11, 16);
+  const quiet = hm >= (env.QUIET_FROM || "22:00") || hm < (env.QUIET_TO || "07:00");
+
+  if (charging && !prev.charging) {
+    const src = (e.solar_kw || 0) > (e.house_kw || 0) + 0.3 ? "fra solen ☀️" : String(e.grid || "").startsWith("Import") ? "fra nettet (billig strøm ⚡)" : "";
+    out.push({ title: "🔋 Husbatteriet lader", body: `${dk(e.battery_kw)} kW ${src} – nu ${e.battery_pct} %`.replace(/\s+/g, " "), tag: "batt" });
+  }
+  if (state.full && !prev.full && (e.battery_pct || 0) >= 99) out.push({ title: "🔋 Husbatteriet er fuldt", body: `${dk(e.battery_kwh_left)} kWh klar til de dyre timer 💪`, tag: "batt" });
+  if (!state.ev && state.evHits >= 2) {
+    state.ev = true; state.evStart = now;
+    out.push({ title: "🚗 Bilen lader (gæt)", body: `Huset bruger ${dk(e.house_kw)} kW – det ligner, at bilen lader.`, tag: "ev" });
+  } else if (state.ev && (e.house_kw || 0) < 1.5) {
+    state.ev = false;
+    out.push({ title: "🚗 Bilen er færdig", body: `Opladningen ser ud til at være stoppet (startede ${String(state.evStart || "").slice(11)}).`, tag: "ev" });
+  }
+  await env.FNUG.put("en:state", JSON.stringify(state));
+  if (!out.length) return [];
+  if (quiet) {
+    // Gem til morgenbriefen i stedet for at vække dig
+    const log = JSON.parse((await env.FNUG.get("en:nightlog")) || "[]");
+    log.push(...out.map((m) => m.title.replace(/[🔋🚗]\s*/u, "")));
+    await env.FNUG.put("en:nightlog", JSON.stringify(log.slice(-6)), { expirationTtl: 86400 });
+    return [];
+  }
+  return out.map((m) => ({ ...m, url: "./" }));
+}
+
+/* ================= YouTube (opskrifter og træning) ================= */
+
+export async function youtubeSearch(env, { query, max = 3 }) {
+  query = String(query || "").trim();
+  if (!query) throw new Error("Mangler søgeord");
+  const searchUrl = "https://www.youtube.com/results?search_query=" + encodeURIComponent(query);
+  if (!env.YOUTUBE_API_KEY) return { videos: [], search_link: searchUrl, note: "Ingen YouTube-nøgle – giv søgelinket." };
+  const r = await fetch("https://www.googleapis.com/youtube/v3/search?" + new URLSearchParams({
+    part: "snippet", type: "video", maxResults: String(Math.min(Number(max) || 3, 5)), q: query,
+    relevanceLanguage: "da", safeSearch: "strict", videoEmbeddable: "true", key: env.YOUTUBE_API_KEY,
+  }));
+  const j = await r.json();
+  if (!r.ok) return { videos: [], search_link: searchUrl, note: "YouTube svarede ikke – giv søgelinket." };
+  return {
+    videos: (j.items || []).map((it) => ({
+      title: decodeHtml(it.snippet?.title || ""),
+      channel: it.snippet?.channelTitle,
+      url: "https://www.youtube.com/watch?v=" + it.id?.videoId,
+    })),
+    search_link: searchUrl,
+  };
+}
+function decodeHtml(s) { return s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">"); }
