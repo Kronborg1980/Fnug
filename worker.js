@@ -56,6 +56,8 @@ export default {
           return json({ ok: true }, 200, cors);
         case "/chat":
           return json(await chat(body.messages || [], env), 200, cors);
+        case "/tts":
+          return await tts(body, env, cors);
         case "/today":
           return json(await today(env), 200, cors);
         case "/reminders":
@@ -1020,6 +1022,53 @@ async function today(env) {
     env.GROWATT_API_TOKEN ? houseEnergy(env).catch((e) => ({ error: e.message })) : null,
   ]);
   return { now, today: d, tomorrow: nextDay(d), tz, accounts: st, events, unread, mails: mails.slice(0, 8), reminders, prices, energy, errors };
+}
+
+/* ---------------- Stemme (Gemini TTS) ---------------- */
+
+const VOICES = ["Leda", "Puck", "Achird", "Sulafat", "Laomedeia", "Zephyr", "Aoede"];
+
+function pcmToWav(pcm, rate = 24000) {
+  const h = new DataView(new ArrayBuffer(44));
+  const w = (o, s) => [...s].forEach((c, i) => h.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); h.setUint32(4, 36 + pcm.length, true); w(8, "WAVE"); w(12, "fmt ");
+  h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+  h.setUint32(24, rate, true); h.setUint32(28, rate * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true);
+  w(36, "data"); h.setUint32(40, pcm.length, true);
+  const out = new Uint8Array(44 + pcm.length);
+  out.set(new Uint8Array(h.buffer), 0);
+  out.set(pcm, 44);
+  return out;
+}
+
+async function tts(body, env, cors) {
+  const text = String(body.text || "").replace(/\*\*/g, "").slice(0, 700).trim();
+  if (!text) return json({ error: "Ingen tekst" }, 400, cors);
+  const voice = VOICES.includes(body.voice) ? body.voice : env.TTS_VOICE || "Leda";
+  const models = [env.TTS_MODEL || "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
+  const prompt = `Læs op på dansk med en sød, glad og varm stemme – som en lille venlig hjælper, der smiler:\n${text}`;
+  let lastErr = "Stemmen er ikke tilgængelig";
+  for (const model of [...new Set(models)]) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    const part = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
+    if (res.ok && part) {
+      const bin = atob(part.inlineData.data);
+      const pcm = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      const rate = Number((part.inlineData.mimeType || "").match(/rate=(\d+)/)?.[1] || 24000);
+      const wav = /wav/.test(part.inlineData.mimeType || "") ? pcm : pcmToWav(pcm, rate);
+      return new Response(wav, { headers: { ...cors, "Content-Type": "audio/wav", "Cache-Control": "no-store" } });
+    }
+    lastErr = res.status === 429 ? "Dagens gratis stemme-kvote er brugt" : (data.error && data.error.message) || lastErr;
+  }
+  return json({ error: lastErr }, 503, cors);
 }
 
 /* ---------------- AI (Gemini) ---------------- */

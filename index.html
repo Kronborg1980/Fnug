@@ -220,6 +220,10 @@ nav .badge.show{display:flex}
 .fnug.sleepy .zz text{animation:zz 2.4s ease-in-out infinite}
 .fnug.sleepy .zz text:nth-child(2){animation-delay:.8s}
 @keyframes zz{0%{opacity:0;transform:translate(0,6px)}40%{opacity:1}100%{opacity:0;transform:translate(8px,-10px)}}
+.fnug .mouth{transform-origin:100px 122px}
+.fnug.talking .mouth{animation:talk .22s ease-in-out infinite alternate}
+.fnug.talking .float{animation:bob 1.2s ease-in-out infinite}
+@keyframes talk{from{transform:scaleY(1)}to{transform:scaleY(1.9) translateY(-1px)}}
 @media (prefers-reduced-motion:reduce){.fnug *{animation:none!important}}
 </style>
 </head>
@@ -283,7 +287,7 @@ nav .badge.show{display:flex}
               <g class="sleep-eyes" stroke="#2F2442" stroke-width="3.6" fill="none" stroke-linecap="round"><path d="M69 105 Q78 111 87 105"/><path d="M113 105 Q122 111 131 105"/></g>
               <ellipse cx="60" cy="123" rx="12" ry="8" fill="url(#gCheek)"/><ellipse cx="140" cy="123" rx="12" ry="8" fill="url(#gCheek)"/>
               <ellipse cx="100" cy="115" rx="4.3" ry="3.1" fill="url(#gNose)"/><ellipse cx="98.8" cy="114" rx="1.4" ry=".9" fill="#fff" opacity=".8"/>
-              <path d="M91.5 120 Q95.8 126 100 120.6 Q104.2 126 108.5 120" stroke="#2F2442" stroke-width="2.7" fill="none" stroke-linecap="round"/>
+              <path class="mouth" d="M91.5 120 Q95.8 126 100 120.6 Q104.2 126 108.5 120" stroke="#2F2442" stroke-width="2.7" fill="none" stroke-linecap="round"/>
             </g>
             <g>
               <rect x="136" y="133" width="24" height="16" rx="2" fill="#fff" stroke="#E7D9CB" stroke-width="1.5" transform="rotate(-8 148 141)"/>
@@ -379,7 +383,7 @@ const NAME = "Lasse";
 let moodTimer;
 function mood(m, ms) {
   const el = $("#fnug");
-  el.classList.remove("thinking", "happy", "listening", "sleepy");
+  el.classList.remove("thinking", "happy", "listening", "sleepy", "talking");
   clearTimeout(moodTimer);
   if (m) el.classList.add(m);
   if (m === "happy") moodTimer = setTimeout(() => mood(baseMood()), ms || 1500);
@@ -412,8 +416,9 @@ $("#stage").addEventListener("click", async () => {
   if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) {
     try { await DeviceOrientationEvent.requestPermission(); } catch {}
   }
-  mood("happy");
-  say(PATS[Math.floor(Math.random() * PATS.length)]);
+  const t = PATS[Math.floor(Math.random() * PATS.length)];
+  mood("happy"); say(t);
+  if (prefs.speak) speak(t);
 });
 
 /* ================= Hjælpere ================= */
@@ -728,14 +733,43 @@ $("#dictBtn").onclick = (e) => listen(async (text) => {
 }, e.currentTarget);
 $("#micChat").onclick = (e) => listen((text) => send(text), e.currentTarget);
 
-function speak(text) {
-  if (!prefs.speak || !window.speechSynthesis) return;
-  const clean = text.replace(/\*\*/g, "").replace(/[•#]/g, "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "");
+let audioEl = null, speakSeq = 0;
+function stopSpeak() { speakSeq++; if (audioEl) { audioEl.pause(); audioEl = null; } if (window.speechSynthesis) speechSynthesis.cancel(); }
+function speakBrowser(clean) {
+  if (!window.speechSynthesis) return;
   const u = new SpeechSynthesisUtterance(clean);
-  u.lang = "da-DK"; u.rate = 1.05; u.pitch = 1.25;
+  u.lang = "da-DK"; u.rate = 1.05; u.pitch = 1.35;
   const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.startsWith("da"));
   if (v) u.voice = v;
+  u.onstart = () => mood("talking"); u.onend = () => mood(baseMood());
   speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+async function speak(text, force) {
+  if (!prefs.speak && !force) return;
+  stopSpeak();
+  const seq = speakSeq;
+  const clean = text.replace(/\*\*/g, "").replace(/[•#]/g, "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").trim();
+  if (!clean) return;
+  if (prefs.voice === "phone" || isDemo() || !cfg.url) return speakBrowser(clean);
+  try {
+    mood("thinking");
+    const res = await fetch(cfg.url.replace(/\/+$/, "") + "/tts", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + cfg.token, "Content-Type": "application/json" },
+      body: JSON.stringify({ text: clean.slice(0, 700), voice: prefs.voice || "Leda" }),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Stemmefejl");
+    const blob = await res.blob();
+    if (seq !== speakSeq) return;
+    audioEl = new Audio(URL.createObjectURL(blob));
+    audioEl.onplay = () => mood("talking");
+    audioEl.onended = () => { mood(baseMood()); audioEl = null; };
+    await audioEl.play();
+  } catch (e) {
+    if (seq !== speakSeq) return;
+    mood(baseMood());
+    speakBrowser(clean); // reserve: telefonens egen stemme
+  }
 }
 
 /* ================= CHAT ================= */
@@ -888,11 +922,18 @@ function openSettings() {
     ${row("microsoft", "📘", "Outlook")}
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
     <div class="acct"><span class="ic">🔊</span><span class="nm">Læs svar højt<small>Fnug taler dansk</small></span><button class="sw ${prefs.speak ? "on" : ""}" id="sSpeak"></button></div>
+    <div class="acct" style="flex-wrap:wrap"><span class="ic">🎤</span><span class="nm">Fnugs stemme<small>Tryk for at høre den</small></span>
+      <div class="whenchips" style="width:100%;margin:6px 0 0">${[["Leda","Sød"],["Puck","Glad"],["Laomedeia","Frisk"],["Achird","Venlig"],["Sulafat","Varm"],["phone","Telefonens"]].map(([v,l]) => `<button class="wc ${(prefs.voice || "Leda") === v ? "on" : ""}" data-voice="${v}">${l}</button>`).join("")}</div></div>
     <div class="rowb"><button class="btn no" id="sClear">Ryd chat</button><button class="btn no" id="sSetup">Skift worker</button><button class="btn yes" id="sClose">Luk</button></div>`);
   $("#sheet").querySelectorAll("[data-on]").forEach((b) => (b.onclick = () => connect(b.dataset.on)));
   $("#sheet").querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => { await call("/disconnect", { provider: b.dataset.off }).catch(() => {}); await loadToday(true); openSettings(); }));
   $("#sPush").onclick = enablePush;
-  $("#sSpeak").onclick = (e) => { prefs.speak = !prefs.speak; store.set("fnug.prefs", prefs); e.target.classList.toggle("on", prefs.speak); if (prefs.speak) speak("Hej! Nu kan du høre mig."); };
+  $("#sSpeak").onclick = (e) => { prefs.speak = !prefs.speak; store.set("fnug.prefs", prefs); e.target.classList.toggle("on", prefs.speak); if (prefs.speak) speak(`Hej ${NAME}! Nu kan du høre mig.`); else stopSpeak(); };
+  $("#sheet").querySelectorAll("[data-voice]").forEach((b) => (b.onclick = () => {
+    prefs.voice = b.dataset.voice; store.set("fnug.prefs", prefs);
+    $("#sheet").querySelectorAll("[data-voice]").forEach((x) => x.classList.toggle("on", x === b));
+    speak(`Hej ${NAME}! Sådan lyder jeg. Skal vi tage dagen sammen?`, true);
+  }));
   $("#sClear").onclick = () => { convo = []; view = []; notes = []; save(); renderChat(); closeSheet(); };
   $("#sSetup").onclick = openSetup;
   $("#sClose").onclick = closeSheet;
