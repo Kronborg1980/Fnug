@@ -60,7 +60,7 @@ class HealthBridge : Plugin() {
     }
 
     @PluginMethod
-    fun requestPermissions(call: PluginCall) {
+    fun connect(call: PluginCall) {
         if (sdk() != HealthConnectClient.SDK_AVAILABLE) { openStore(); call.resolve(JSObject().put("ok", false).put("install", true)); return }
         val intent = PermissionController.createRequestPermissionResultContract().createIntent(context, perms)
         startActivityForResult(call, intent, "permResult")

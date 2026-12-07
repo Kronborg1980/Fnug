@@ -1092,7 +1092,7 @@ async function syncHealth(force) {
 async function connectHealth() {
   if (!HB) return toast("Kun i Fnug-appen");
   try {
-    const r = await HB.requestPermissions();
+    const r = await HB.connect();
     if (r && r.install) return toast("Installér Health Connect, og prøv igen");
     if (r && r.ok) { toast("Uret er forbundet ⌚"); await syncHealth(true); openSettings(); }
     else toast("Giv adgang til mindst skridt");
