@@ -973,7 +973,7 @@ function openSettings() {
       <button class="ibtn" data-off="${esc(a.id)}" aria-label="Fjern">🗑️</button></div>`).join("");
   openSheet(`<h3>Indstillinger</h3><p>${isDemo() ? "Demo-tilstand." : "Konti og påmindelser."}</p>
     ${accRows || `<div class="sub">Ingen konti forbundet endnu.</div>`}
-    <div class="rowb" style="margin-top:10px"><button class="btn peach" data-on="google">＋ Gmail-konto</button><button class="btn peach" data-on="microsoft">＋ Outlook-konto</button></div>
+    <div class="rowb" style="margin-top:10px"><button class="btn peach" data-on="google">＋ Gmail-konto</button>${accounts.outlookReady ? `<button class="btn peach" data-on="microsoft">＋ Outlook-konto</button>` : ""}</div>
     ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button><span class="ok-pill" id="sHealthOk" style="display:none">Forbundet ✓</span></div>` : ""}
     ${WB ? `<div class="acct"><span class="ic">📱</span><span class="nm">Fnug-widget<small>Ur, vejr og din dag på hjemmeskærmen</small></span><button class="btn peach" id="sWidget">Tilføj</button><span class="ok-pill" id="sWidgetOk" style="display:none">På skærmen ✓</span></div>` : ""}
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
@@ -1167,7 +1167,11 @@ function handleHash() {
 }
 
 /* ================= Start ================= */
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && !window.__fnugReloaded) { window.__fnugReloaded = true; location.reload(); } });
+}
 (async function init() {
   mood(baseMood());
   const p = new URLSearchParams(location.search);

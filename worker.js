@@ -377,7 +377,7 @@ async function api(acc, env, url, { method = "GET", body, headers = {} } = {}) {
 async function status(env) {
   const list = await accountsList(env);
   const first = (t) => { const a = list.find((x) => x.type === t); return a ? { email: a.email } : null; };
-  return { accounts: list.map(({ id, type, email, label }) => ({ id, type, email, label })), google: first("google"), microsoft: first("microsoft") };
+  return { accounts: list.map(({ id, type, email, label }) => ({ id, type, email, label })), google: first("google"), microsoft: first("microsoft"), outlookReady: !!(env.MS_CLIENT_ID && env.MS_CLIENT_SECRET) };
 }
 
 /* ---------------- Tid & tekst ---------------- */

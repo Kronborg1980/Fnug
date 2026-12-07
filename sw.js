@@ -1,5 +1,5 @@
 // Fnug service worker: hurtig opstart, offline-skal og push-beskeder
-const CACHE = "fnug-v13";
+const CACHE = "fnug-v14";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./favicon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -12,8 +12,12 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   // Netværk først, så du altid får nyeste version – cache som reserve offline
+  // HTML hentes altid frisk (ingen browser-cache), så nye versioner vises med det samme
+  const fresh = e.request.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith(".html")
+    ? fetch(e.request, { cache: "no-store" })
+    : fetch(e.request);
   e.respondWith(
-    fetch(e.request)
+    fresh
       .then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return res; })
       .catch(() => caches.match(e.request).then((r) => r || caches.match("./")))
   );
