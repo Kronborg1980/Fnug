@@ -177,9 +177,9 @@ public class FnugWidget extends AppWidgetProvider {
 
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         Intent open = new Intent(ctx, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        v.setOnClickPendingIntent(R.id.bubble, PendingIntent.getActivity(ctx, 1, open, flags));
-        Intent refresh = new Intent(ctx, FnugWidget.class).setAction(ACTION_REFRESH);
-        v.setOnClickPendingIntent(R.id.fnug, PendingIntent.getBroadcast(ctx, 2, refresh, flags));
+        PendingIntent openApp = PendingIntent.getActivity(ctx, 1, open, flags);
+        v.setOnClickPendingIntent(R.id.fnug, openApp);   // tryk på Fnug = åbn appen
+        v.setOnClickPendingIntent(R.id.bubble, openApp); // tryk på boblen = åbn appen
         Intent clock = new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.clockbox, PendingIntent.getActivity(ctx, 3, clock, flags));
         mgr.updateAppWidget(cn, v);
