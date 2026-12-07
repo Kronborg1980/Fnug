@@ -56,6 +56,9 @@
             android:label="Fnug"
             android:exported="true">
             <intent-filter>
+                <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
+            </intent-filter>
+            <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="dk.kronborg.fnug.REFRESH" />
             </intent-filter>

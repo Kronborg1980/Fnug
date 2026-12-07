@@ -42,7 +42,7 @@ public class FnugWidget extends AppWidgetProvider {
     @Override
     public void onReceive(Context ctx, Intent intent) {
         super.onReceive(ctx, intent);
-        if (ACTION_REFRESH.equals(intent.getAction())) refresh(ctx, goAsync());
+        if (ACTION_REFRESH.equals(intent.getAction()) || android.app.AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(intent.getAction())) refresh(ctx, goAsync());
     }
 
     static void refresh(Context ctx, PendingResult pr) {
@@ -186,6 +186,17 @@ public class FnugWidget extends AppWidgetProvider {
             v.setViewVisibility(R.id.wxicon, View.VISIBLE);
             v.setViewVisibility(R.id.temp, View.VISIBLE);
         }
+
+        // Næste alarm (inden for 24 timer) fra telefonens ur-app
+        try {
+            android.app.AlarmManager am = (android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            android.app.AlarmManager.AlarmClockInfo next = am != null ? am.getNextAlarmClock() : null;
+            if (next != null && next.getTriggerTime() - System.currentTimeMillis() < 24 * 3600000L) {
+                String t = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date(next.getTriggerTime()));
+                v.setTextViewText(R.id.alarm, "⏰ " + t);
+                v.setViewVisibility(R.id.alarm, View.VISIBLE);
+            } else v.setViewVisibility(R.id.alarm, View.GONE);
+        } catch (Exception ignored) { }
 
         // Boble: hovedlinje + lille info-linje
         String line = notSetUp ? "Åbn Fnug-appen og log ind, så hjælper jeg dig 🐹" : "Jeg henter din dag… 🐹";
