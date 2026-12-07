@@ -74,14 +74,20 @@ export async function openReminders(env) {
 
 let priceCache = null; // { at, hours }
 
+// Kald til din Growatt-app: via service binding (GROWATT) hvis den findes, ellers almindelig fetch
+export function growattApp(env, path, init = {}) {
+  const base = env.GROWATT_APP_URL || "https://growatt-ai-public.kronborgnielsen.workers.dev";
+  const req = new Request(base + path, init);
+  return env.GROWATT ? env.GROWATT.fetch(req) : fetch(req);
+}
+
 async function fetchHourlyPrices(env) {
   if (priceCache && Date.now() - priceCache.at < 30 * 60000) return priceCache.hours;
   const area = env.ELPRIS_AREA === "DK2" ? "DK2" : "DK1";
   let points = [];
   // 1) Din egen Growatt-app (offentlig prisprognose)
   try {
-    const base = env.GROWATT_APP_URL || "https://growatt-ai-public.kronborgnielsen.workers.dev";
-    const r = await fetch(`${base}/api/public/price-forecast?area=${area}`, { signal: AbortSignal.timeout(12000) });
+    const r = await growattApp(env, `/api/public/price-forecast?area=${area}`, { signal: AbortSignal.timeout(12000) });
     const j = await r.json();
     if (j.ok) for (const d of j.days || []) for (const p of d.points || []) points.push({ t: Date.parse(p.time), spot: p.spot, forecast: d.kind === "forecast" });
   } catch {}
@@ -457,10 +463,14 @@ export async function energyCron(env) {
     out.push({ title: "🔋 Husbatteriet lader", body: `${dk(e.battery_kw)} kW ${src} – nu ${e.battery_pct} %`.replace(/\s+/g, " "), tag: "batt" });
   }
   if (state.full && !prev.full && (e.battery_pct || 0) >= 99) out.push({ title: "🔋 Husbatteriet er fuldt", body: `${dk(e.battery_kwh_left)} kWh klar til de dyre timer 💪`, tag: "batt" });
-  if (!state.ev && state.evHits >= 2) {
+  if (env.GROWATT_APP_KEY) {
+    const r = await carCron(env, prev.car);
+    state.car = r.state;
+    out.push(...r.msgs);
+  } else if (!state.ev && state.evHits >= 2) {
     state.ev = true; state.evStart = now;
     out.push({ title: "🚗 Bilen lader (gæt)", body: `Huset bruger ${dk(e.house_kw)} kW – det ligner, at bilen lader.`, tag: "ev" });
-  } else if (state.ev && (e.house_kw || 0) < 1.5) {
+  } else if (!env.GROWATT_APP_KEY && state.ev && (e.house_kw || 0) < 1.5) {
     state.ev = false;
     out.push({ title: "🚗 Bilen er færdig", body: `Opladningen ser ud til at være stoppet (startede ${String(state.evStart || "").slice(11)}).`, tag: "ev" });
   }
@@ -499,3 +509,56 @@ export async function youtubeSearch(env, { query, max = 3 }) {
   };
 }
 function decodeHtml(s) { return s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">"); }
+
+
+/* ================= Bil (via din Growatt-app) ================= */
+
+async function evCall(env, method, body, car) {
+  if (!env.GROWATT_APP_KEY) throw new Error("Fnug er ikke koblet til Growatt-appen endnu (GROWATT_APP_KEY mangler)");
+  const r = await growattApp(env, "/api/ev/mode", {
+    method,
+    headers: { "x-fnug-key": env.GROWATT_APP_KEY, "content-type": "application/json", ...(car === "mor" ? { "x-ev-profile": "p2" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.ok === false) throw new Error(j.error || "Growatt-appen svarede " + r.status);
+  return j;
+}
+
+export async function carStatus(env, { car } = {}) {
+  const tz = tzOf(env);
+  const j = await evCall(env, "GET", null, car);
+  const t = (ms) => (ms ? fmtLocal(ms, tz) : null);
+  return {
+    car: car === "mor" ? "mors bil" : "Lasses bil",
+    linked: j.linked, kind: j.kind, mode: j.mode, charging: j.charging ?? (j.mode === "grid" || j.mode === "solar" ? "måske" : false),
+    note: j.note, plan_start: t(j.planStart), plan_end: t(j.planEnd), until: t(j.until),
+    need_kwh: j.needKwh ?? null, car_kw: j.carKw ?? null,
+  };
+}
+
+export async function carCommand(env, input, untilMs) {
+  const mode = { cheap: "cheap", now: "grid", solar: "solar", stop: "off" }[input.mode];
+  if (!mode) throw new Error("Ukendt valg");
+  const body = { mode };
+  if (mode === "cheap") body.untilAt = untilMs;
+  const j = await evCall(env, "POST", body, input.car);
+  return j.note || "Klaret";
+}
+
+// Rigtig bil-status til push-beskeder (erstatter gættet, når nøglen findes)
+export async function carCron(env, prev) {
+  if (!env.GROWATT_APP_KEY) return { msgs: [], state: prev };
+  let j;
+  try { j = await evCall(env, "GET"); } catch { return { msgs: [], state: prev }; }
+  const tz = tzOf(env);
+  const state = { mode: j.mode, charging: !!j.charging || j.mode === "grid", planStart: j.planStart || null };
+  const msgs = [];
+  const clock = (ms) => fmtLocal(ms, tz).slice(11);
+  if (prev && prev.mode !== undefined) {
+    if (state.mode === "cheap" && prev.mode !== "cheap" && j.planStart) msgs.push({ title: "🚗 Opladning planlagt", body: j.note || `Bilen lader ${clock(j.planStart)}–${clock(j.planEnd)}`, tag: "ev" });
+    if (state.charging && !prev.charging) msgs.push({ title: "🚗 Bilen lader nu", body: j.note || "Opladningen er startet.", tag: "ev" });
+    if (!state.charging && prev.charging && state.mode === "off") msgs.push({ title: "🚗 Bilen er færdig", body: j.note || "Opladningen er stoppet.", tag: "ev" });
+  }
+  return { msgs, state };
+}

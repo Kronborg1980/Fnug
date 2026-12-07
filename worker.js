@@ -11,6 +11,7 @@
 import {
   getReminders, addReminder, updateReminder, deleteReminder, openReminders,
   priceSummary, houseEnergy, pushKey, pushSubscribe, pushSend, runCron, githubOverview, youtubeSearch,
+  carStatus, carCommand,
 } from "./extras.mjs";
 
 const GOOGLE_SCOPES = [
@@ -711,6 +712,26 @@ async function deleteEvent(env, a) {
   return api("google", env, `${GCAL}/${id}?sendUpdates=all`, { method: "DELETE" });
 }
 
+/* ---------------- Bil: sluttidspunkt ---------------- */
+
+// "07:00" = næste gang klokken er 07:00; "2026-12-08T07:00" = præcis
+function carUntilMs(until, tz) {
+  let s = String(until || "07:00").trim().replace(".", ":");
+  if (/^\d{1,2}(:\d{2})?$/.test(s)) {
+    const [h, m = "00"] = s.split(":");
+    const now = fmtLocal(new Date(), tz).replace(" ", "T");
+    let day = now.slice(0, 10);
+    const hhmm = `${h.padStart(2, "0")}:${m}`;
+    if (hhmm <= now.slice(11, 16)) day = nextDay(day);
+    s = `${day}T${hhmm}`;
+  }
+  return toDate(s, tz).getTime();
+}
+function carUntilLabel(until) {
+  const s = String(until || "07:00").replace(".", ":");
+  return /T/.test(s) ? s.replace("T", " ") : s;
+}
+
 /* ---------------- Værktøjer til AI ---------------- */
 
 const ACC = {
@@ -844,6 +865,24 @@ TOOLS.push(
     },
   },
   {
+    name: "get_car_status",
+    description: "Bilens opladning via Lasses Growatt-app: tilstand (off/grid/cheap/solar), om den lader, planlagt tid og note. car='mor' for hans mors bil.",
+    input_schema: { type: "object", properties: { car: { type: "string", enum: ["min", "mor"] } } },
+  },
+  {
+    name: "charge_car",
+    description: "Styr bilens opladning via Growatt-appen. mode: 'cheap' = lad når strømmen er billigst inden 'until' (fx '07:00'), 'now' = lad nu fra nettet, 'solar' = lad med overskud fra solen, 'stop' = stop. Kræver Lasses Ja i appen.",
+    input_schema: {
+      type: "object",
+      properties: {
+        mode: { type: "string", enum: ["cheap", "now", "solar", "stop"] },
+        until: { type: "string", description: "Kun for cheap: hvornår bilen skal være færdig, fx '07:00' eller '2026-12-08T07:00' (lokal tid). Standard: 07:00 næste morgen." },
+        car: { type: "string", enum: ["min", "mor"] },
+      },
+      required: ["mode"],
+    },
+  },
+  {
     name: "find_youtube_videos",
     description: "Find YouTube-videoer, fx til en opskrift ('lasagne opskrift') eller en træningsøvelse ('squat korrekt teknik'). Returnerer videoer med links. Sæt altid links ind i dit svar som markdown [titel](url).",
     input_schema: { type: "object", properties: { query: { type: "string" }, max: { type: "integer", description: "1-5, standard 3" } }, required: ["query"] },
@@ -860,7 +899,7 @@ TOOLS.push(
   }
 );
 
-const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event"]);
+const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car"]);
 
 function connectedAccounts(account, st) {
   const all = [st.google && "google", st.microsoft && "outlook"].filter(Boolean);
@@ -888,6 +927,8 @@ async function runTool(name, input, env, ctx) {
       return githubOverview(env, input);
     case "find_youtube_videos":
       return youtubeSearch(env, input);
+    case "get_car_status":
+      return carStatus(env, input);
     case "search_emails": {
       const accts = connectedAccounts(input.account, ctx.status);
       const res = await Promise.all(
@@ -960,6 +1001,11 @@ function describeAction(name, a) {
         ].filter(Boolean),
         body: "",
       };
+    case "charge_car": {
+      const who = a.car === "mor" ? "Mors bil" : "Bilen";
+      const txt = { cheap: `Lad når strømmen er billigst – færdig senest kl. ${carUntilLabel(a.until)}`, now: "Lad nu fra nettet (husbatteriet holder pause)", solar: "Lad med overskud fra solen", stop: "Stop opladningen" }[a.mode];
+      return { icon: "🚗", title: who, lines: [txt, "Via din Growatt-app"], body: "" };
+    }
     case "delete_event":
       return { icon: "🗑️", title: "Slet aftale", lines: [a.title, a.when, `Kalender: ${acct}`].filter(Boolean), body: "" };
   }
@@ -991,6 +1037,9 @@ async function confirmAction(id, env) {
   } else if (name === "delete_event") {
     await deleteEvent(env, input);
     message = "Aftalen er slettet 🗑️";
+  } else if (name === "charge_car") {
+    const untilMs = input.mode === "cheap" ? carUntilMs(input.until, tz) : null;
+    message = "🚗 " + (await carCommand(env, input, untilMs));
   }
   await env.FNUG.delete("pending:" + id);
   return { ok: true, message };
@@ -1253,7 +1302,7 @@ Regler:
 - Sprog: ${name} lærer spansk (appen Habla) og færøsk (appen Tosa). Han kan bede dig om at øve – stil så korte spørgsmål ét ad gangen, ret venligt og ros fremskridt.
 - Opskrifter: spørg kort om lyst/tid hvis uklart, ellers giv ét godt forslag: navn, tid, ingredienser (punktliste) og korte trin. Find altid en video med find_youtube_videos og sæt linket ind som [titel](url). Hold det hverdagsvenligt.
 - Træning: giv et kort program (3-6 øvelser med sæt × gentagelser eller tid) tilpasset hans ønske (hjemme/uden udstyr, tid). Find en video til de vigtigste øvelser med find_youtube_videos. Ingen medicinske råd – ved smerter: tal med en fagperson.
-- Bil-opladning: Fnug kan kun gætte ud fra husets forbrug (>3,5 kW) – sig at det er et gæt.
+- Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
 - Solceller/batteri: brug get_house_energy og svar med tal (kW, %, kWh). Er der overskud af sol, så foreslå at bruge strømmen nu.`;
 }
 
