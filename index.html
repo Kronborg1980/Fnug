@@ -1031,6 +1031,25 @@ async function pinWidget() {
   } catch { toast("Tryk længe på hjemmeskærmen → Widgets → Fnug"); }
 }
 
+// Tjek om der er en ny Fnug-app på GitHub
+async function checkAppUpdate() {
+  if (!WB || !WB.getVersion) return;
+  try {
+    const mine = await WB.getVersion();
+    const r = await fetch("https://api.github.com/repos/Kronborg1980/Fnug/releases/latest");
+    const rel = await r.json();
+    const latest = Number(String(rel.tag_name || "").split(".").pop());
+    const apk = (rel.assets || []).find((a) => a.name.endsWith(".apk"));
+    if (!apk || !latest || latest <= Number(mine.code || 0)) return;
+    const bar = document.createElement("div");
+    bar.className = "card";
+    bar.style.cssText = "background:linear-gradient(135deg,#E4F6F0,#fff);border:2px solid var(--mint)";
+    bar.innerHTML = `<div style="display:flex;align-items:center;gap:10px"><span style="font-size:26px">🎁</span><div style="flex:1"><b>Ny Fnug-version (v1.0.${latest})</b><div class="sub">Installér oven på den gamle – intet skal slettes</div></div><button class="btn yes" style="flex:0 0 auto">Hent</button></div>`;
+    bar.querySelector("button").onclick = () => window.open(apk.browser_download_url, "_system");
+    $("#vToday").prepend(bar);
+  } catch {}
+}
+
 /* ================= Links fra beskeder ================= */
 function handleHash() {
   const hsh = location.hash;
@@ -1058,6 +1077,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
   addEventListener("hashchange", handleHash);
   renderToday(); renderWhen();
   if (todayData) greetFromData();
+  setTimeout(checkAppUpdate, 2500);
   if (!cfg.url) { say(`Hej ${NAME}! Jeg er Fnug 🐹`); openSetup(); }
   else await loadToday(!!todayData);
   setInterval(() => { if (document.visibilityState === "visible") { renderToday(); updateBadge(); } }, 60e3);

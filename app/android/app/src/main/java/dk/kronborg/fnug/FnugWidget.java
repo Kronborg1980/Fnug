@@ -7,7 +7,17 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.net.Uri;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.location.Location;
+import android.location.LocationManager;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.io.BufferedReader;
@@ -49,37 +59,91 @@ public class FnugWidget extends AppWidgetProvider {
         if (mgr.getAppWidgetIds(cn).length == 0) return;
         SharedPreferences p = ctx.getSharedPreferences(PREFS, 0);
         String url = p.getString("url", ""), token = p.getString("token", "");
+        boolean setUp = !url.isEmpty() && !url.equals("demo");
 
-        // Vis sidste kendte data med det samme, hent nyt bagefter
-        render(ctx, mgr, cn, parse(p.getString("last", null)), url.isEmpty());
-        if (url.isEmpty() || url.equals("demo")) return;
+        // 1) Vis det vi har med det samme
+        render(ctx, mgr, cn, parse(p.getString("last", null)), parse(p.getString("wx", null)), !setUp);
+
+        // 2) Vejr direkte fra Open-Meteo (virker også uden login)
+        double[] loc = location(ctx, p);
+        JSONObject wx = parse(p.getString("wx", null));
+        long wxAge = System.currentTimeMillis() - p.getLong("wxAt", 0);
+        if (loc != null && (wx == null || wxAge > 20 * 60000)) {
+            String s = http("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + loc[0] + "&longitude=" + loc[1]
+                + "&current=temperature_2m,weather_code,is_day&timezone=auto", null, null);
+            if (s != null) { p.edit().putString("wx", s).putLong("wxAt", System.currentTimeMillis()).apply(); wx = parse(s); }
+        }
+
+        // 3) Fnugs besked fra workeren
+        JSONObject d = parse(p.getString("last", null));
+        if (setUp) {
+            try {
+                JSONObject body = new JSONObject();
+                if (loc != null) { body.put("lat", loc[0]); body.put("lon", loc[1]); }
+                String s = http("POST", url.replaceAll("/+$", "") + "/widget", "Bearer " + token, body.toString());
+                if (s != null) { p.edit().putString("last", s).apply(); d = parse(s); }
+            } catch (Exception ignored) { }
+        }
+        render(ctx, mgr, cn, d, wx, !setUp);
+    }
+
+    static double[] location(Context ctx, SharedPreferences p) {
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(url.replaceAll("/+$", "") + "/widget").openConnection();
-            c.setRequestMethod("POST");
+            if (ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+                Location best = null;
+                for (String prov : lm.getProviders(true)) {
+                    Location l = lm.getLastKnownLocation(prov);
+                    if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+                }
+                if (best != null) {
+                    double lat = Math.round(best.getLatitude() * 100) / 100.0, lon = Math.round(best.getLongitude() * 100) / 100.0;
+                    p.edit().putString("lat", String.valueOf(lat)).putString("lon", String.valueOf(lon)).apply();
+                }
+            }
+        } catch (Exception ignored) { }
+        String lat = p.getString("lat", null), lon = p.getString("lon", null);
+        if (lat == null || lon == null) return null;
+        try { return new double[]{Double.parseDouble(lat), Double.parseDouble(lon)}; } catch (Exception e) { return null; }
+    }
+
+    static String http(String method, String u, String auth, String body) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+            c.setRequestMethod(method);
             c.setConnectTimeout(9000);
             c.setReadTimeout(12000);
-            c.setDoOutput(true);
-            c.setRequestProperty("Authorization", "Bearer " + token);
-            c.setRequestProperty("Content-Type", "application/json");
-            JSONObject body = new JSONObject();
-            String lat = p.getString("lat", null), lon = p.getString("lon", null);
-            if (lat != null && lon != null) { body.put("lat", Double.parseDouble(lat)); body.put("lon", Double.parseDouble(lon)); }
-            try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
-            if (c.getResponseCode() != 200) return;
+            if (auth != null) c.setRequestProperty("Authorization", auth);
+            if (body != null) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                try (OutputStream os = c.getOutputStream()) { os.write(body.getBytes(StandardCharsets.UTF_8)); }
+            }
+            if (c.getResponseCode() != 200) return null;
             StringBuilder sb = new StringBuilder();
             try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
                 String line; while ((line = r.readLine()) != null) sb.append(line);
             }
-            p.edit().putString("last", sb.toString()).apply();
-            render(ctx, mgr, cn, parse(sb.toString()), false);
-        } catch (Exception ignored) { }
+            return sb.toString();
+        } catch (Exception e) { return null; }
+    }
+
+    static int wxIcon(int code, boolean day) {
+        if (code == 0) return day ? R.drawable.wx_sun : R.drawable.wx_moon;
+        if (code == 1 || code == 2) return day ? R.drawable.wx_partly_day : R.drawable.wx_partly_night;
+        if (code == 3) return R.drawable.wx_cloud;
+        if (code == 45 || code == 48) return R.drawable.wx_fog;
+        if ((code >= 71 && code <= 77) || code == 85 || code == 86) return R.drawable.wx_snow;
+        if (code >= 95) return R.drawable.wx_thunder;
+        if (code >= 51) return R.drawable.wx_rain;
+        return R.drawable.wx_cloud;
     }
 
     static JSONObject parse(String s) {
         try { return s == null ? null : new JSONObject(s); } catch (Exception e) { return null; }
     }
 
-    static void render(Context ctx, AppWidgetManager mgr, ComponentName cn, JSONObject d, boolean notSetUp) {
+    static void render(Context ctx, AppWidgetManager mgr, ComponentName cn, JSONObject d, JSONObject wx, boolean notSetUp) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.fnug_widget);
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         String mood = d != null ? d.optString("mood", "normal") : ((hour >= 23 || hour < 6) ? "sleepy" : "normal");
@@ -89,28 +153,35 @@ public class FnugWidget extends AppWidgetProvider {
         else if ("alert".equals(mood)) img = R.drawable.fnug_alert;
         v.setImageViewResource(R.id.fnug, img);
 
-        String line = notSetUp ? "Åbn Fnug og log ind, så hjælper jeg dig 🐹" : "Hej! Jeg henter din dag… 🐹";
-        String line2 = "";
-        String weather = "";
-        if (d != null) {
-            line = d.optString("line", line);
-            line2 = d.optString("line2", "");
-            JSONObject w = d.optJSONObject("weather");
-            if (w != null) weather = w.optString("icon", "") + " " + w.optInt("temp") + "°";
+        // Vejr
+        JSONObject cur = wx != null ? wx.optJSONObject("current") : null;
+        if (cur != null) {
+            v.setImageViewResource(R.id.wxicon, wxIcon(cur.optInt("weather_code", 3), cur.optInt("is_day", 1) == 1));
+            v.setTextViewText(R.id.temp, Math.round(cur.optDouble("temperature_2m", 0)) + "°");
+            v.setViewVisibility(R.id.wxicon, View.VISIBLE);
+            v.setViewVisibility(R.id.temp, View.VISIBLE);
         }
-        v.setTextViewText(R.id.bubble, line);
-        v.setTextViewText(R.id.weather, weather);
-        v.setViewVisibility(R.id.weather, weather.isEmpty() ? View.GONE : View.VISIBLE);
-        v.setTextViewText(R.id.line2, line2);
-        v.setViewVisibility(R.id.line2, line2.isEmpty() ? View.GONE : View.VISIBLE);
+
+        // Boble: hovedlinje + lille info-linje
+        String line = notSetUp ? "Åbn Fnug-appen og log ind, så hjælper jeg dig 🐹" : "Jeg henter din dag… 🐹";
+        String line2 = "";
+        if (d != null) { line = d.optString("line", line); line2 = d.optString("line2", ""); }
+        SpannableStringBuilder sb = new SpannableStringBuilder(line);
+        if (!line2.isEmpty()) {
+            int s = sb.length();
+            sb.append("\n").append(line2);
+            sb.setSpan(new RelativeSizeSpan(0.82f), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new ForegroundColorSpan(Color.parseColor("#8A7F96")), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        v.setTextViewText(R.id.bubble, sb);
 
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         Intent open = new Intent(ctx, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 1, open, flags));
+        v.setOnClickPendingIntent(R.id.bubble, PendingIntent.getActivity(ctx, 1, open, flags));
         Intent refresh = new Intent(ctx, FnugWidget.class).setAction(ACTION_REFRESH);
         v.setOnClickPendingIntent(R.id.fnug, PendingIntent.getBroadcast(ctx, 2, refresh, flags));
         Intent clock = new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        v.setOnClickPendingIntent(R.id.clock, PendingIntent.getActivity(ctx, 3, clock, flags));
+        v.setOnClickPendingIntent(R.id.clockbox, PendingIntent.getActivity(ctx, 3, clock, flags));
         mgr.updateAppWidget(cn, v);
     }
 }

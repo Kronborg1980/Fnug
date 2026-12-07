@@ -39,6 +39,17 @@ public class WidgetBridge extends Plugin {
     }
 
     @PluginMethod
+    public void getVersion(PluginCall call) {
+        JSObject res = new JSObject();
+        try {
+            android.content.pm.PackageInfo pi = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            res.put("code", Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode);
+            res.put("name", pi.versionName);
+        } catch (Exception e) { res.put("code", 0); }
+        call.resolve(res);
+    }
+
+    @PluginMethod
     public void hasWidget(PluginCall call) {
         int[] ids = AppWidgetManager.getInstance(getContext()).getAppWidgetIds(new ComponentName(getContext(), FnugWidget.class));
         JSObject res = new JSObject();
