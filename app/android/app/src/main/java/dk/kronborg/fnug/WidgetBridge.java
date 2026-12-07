@@ -27,6 +27,14 @@ public class WidgetBridge extends Plugin {
         if (call.hasOption("token")) e.putString("token", call.getString("token", ""));
         if (call.hasOption("lat")) e.putString("lat", String.valueOf(call.getDouble("lat")));
         if (call.hasOption("lon")) e.putString("lon", String.valueOf(call.getDouble("lon")));
+        // Vejr: "auto" (telefonens placering) eller "city" (fast by)
+        if (call.hasOption("wxMode")) {
+            e.putString("wxMode", "city".equals(call.getString("wxMode")) ? "city" : "auto");
+            if (call.hasOption("cityLat")) e.putString("cityLat", String.valueOf(call.getDouble("cityLat")));
+            if (call.hasOption("cityLon")) e.putString("cityLon", String.valueOf(call.getDouble("cityLon")));
+            if (call.hasOption("cityName")) e.putString("cityName", call.getString("cityName", ""));
+            e.putLong("wxAt", 0); // hent vejret igen med det samme
+        }
         e.apply();
         FnugWidget.refresh(getContext(), null);
         FnugWorker.schedule(getContext());
@@ -77,6 +85,16 @@ public class WidgetBridge extends Plugin {
             res.put("name", pi.versionName);
         } catch (Exception e) { res.put("code", 0); }
         call.resolve(res);
+    }
+
+    @PluginMethod
+    public void getWeatherConfig(PluginCall call) {
+        SharedPreferences p = getContext().getSharedPreferences(FnugWidget.PREFS, 0);
+        JSObject r = new JSObject();
+        r.put("wxMode", p.getString("wxMode", "auto"));
+        r.put("cityName", p.getString("cityName", ""));
+        r.put("hasWeather", p.getString("wx", null) != null);
+        call.resolve(r);
     }
 
     @PluginMethod

@@ -944,6 +944,42 @@ document.querySelectorAll(".q").forEach((b) => (b.onclick = () => { if (b.datase
 
 
 
+
+/* ================= Vejr: placering eller fast by ================= */
+async function openWeatherSetup() {
+  if (!WB || !WB.getWeatherConfig) return toast("Hent den nyeste Fnug-app først 🎁");
+  const c = await WB.getWeatherConfig().catch(() => ({ wxMode: "auto" }));
+  openSheet(`<h3>🌤️ Vejr i widgetten</h3><p class="sub">Hvor skal vejret vises fra?</p>
+    <div class="acct"><span class="ic">📍</span><span class="nm">Min placering<small>Følger telefonen – også når du rejser</small></span><button class="btn ${c.wxMode !== "city" ? "yes" : "peach"}" id="wxAuto">${c.wxMode !== "city" ? "Valgt ✓" : "Vælg"}</button></div>
+    <div class="acct" style="flex-wrap:wrap"><span class="ic">🏙️</span><span class="nm">Fast by<small>${c.wxMode === "city" && c.cityName ? "Valgt: " + esc(c.cityName) : "Fx Tórshavn eller Hirtshals"}</small></span>
+      <div style="display:flex;gap:8px;width:100%;margin-top:8px"><input id="wxQ" placeholder="Skriv en by…" style="flex:1;min-width:0;border:1px solid #eee;border-radius:12px;padding:10px 12px;font:700 15px Nunito,sans-serif" value=""><button class="btn peach" id="wxFind" style="flex:0 0 auto">Søg</button></div>
+      <div id="wxRes" style="width:100%"></div></div>
+    <div class="rowb"><button class="btn no" id="wxBack">Tilbage</button></div>`);
+  $("#wxBack").onclick = openSettings;
+  $("#wxAuto").onclick = async () => {
+    await WB.setConfig({ wxMode: "auto" }).catch(() => {});
+    syncWidget(); toast("📍 Vejret følger nu din placering"); openSettings();
+  };
+  const find = async () => {
+    const q = $("#wxQ").value.trim();
+    if (q.length < 2) return;
+    $("#wxRes").innerHTML = `<div class="sub" style="margin-top:8px">Søger…</div>`;
+    try {
+      const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language=da&format=json&name=" + encodeURIComponent(q));
+      const j = await r.json();
+      const list = j.results || [];
+      $("#wxRes").innerHTML = list.length ? list.map((p, i) => `<button class="wc" data-i="${i}" style="display:block;width:100%;text-align:left;margin-top:6px;padding:10px 12px">${esc(p.name)}<small style="display:block;color:var(--soft);font-weight:700">${esc([p.admin1, p.country].filter(Boolean).join(", "))}</small></button>`).join("") : `<div class="sub" style="margin-top:8px">Fandt ingen by med det navn</div>`;
+      $("#wxRes").querySelectorAll("[data-i]").forEach((b) => (b.onclick = async () => {
+        const p = list[+b.dataset.i];
+        await WB.setConfig({ wxMode: "city", cityLat: Math.round(p.latitude * 100) / 100, cityLon: Math.round(p.longitude * 100) / 100, cityName: p.name }).catch(() => {});
+        toast("🏙️ Vejret viser nu " + p.name); openSettings();
+      }));
+    } catch { $("#wxRes").innerHTML = `<div class="sub" style="margin-top:8px">Kunne ikke søge – tjek nettet</div>`; }
+  };
+  $("#wxFind").onclick = find;
+  $("#wxQ").onkeydown = (e) => { if (e.key === "Enter") find(); };
+}
+
 /* ================= Alarmer og timere (telefonens ur-app) ================= */
 const DAYN = { 1: "søn", 2: "man", 3: "tir", 4: "ons", 5: "tor", 6: "fre", 7: "lør" };
 function alarmCard(v) {
@@ -1141,7 +1177,8 @@ function openSettings() {
     ${accRows || `<div class="sub">Ingen konti forbundet endnu.</div>`}
     <div class="rowb" style="margin-top:10px"><button class="btn peach" data-on="google">＋ Gmail-konto</button></div>
     ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button><span class="ok-pill" id="sHealthOk" style="display:none">Forbundet ✓</span></div>` : ""}
-    ${WB ? `<div class="acct"><span class="ic">📱</span><span class="nm">Fnug-widget<small>Ur, vejr og din dag på hjemmeskærmen</small></span><button class="btn peach" id="sWidget">Tilføj</button><span class="ok-pill" id="sWidgetOk" style="display:none">På skærmen ✓</span></div>` : ""}
+    ${WB ? `<div class="acct"><span class="ic">📱</span><span class="nm">Fnug-widget<small>Ur, vejr og din dag på hjemmeskærmen</small></span><button class="btn peach" id="sWidget">Tilføj</button><span class="ok-pill" id="sWidgetOk" style="display:none">På skærmen ✓</span></div>
+      <div class="acct"><span class="ic">🌤️</span><span class="nm">Vejr i widgetten<small id="sWxSub">Min placering</small></span><button class="btn peach" id="sWx">Skift</button></div>` : ""}
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
     <div class="acct"><span class="ic">📬</span><span class="nm">Besked om vigtige mails<small>Fnug opsummerer nye mails (ikke kl. 22–7)</small></span><button class="sw ${prefs.mailAlerts !== false ? "on" : ""}" id="sMail"></button></div>
     <div class="acct"><span class="ic">🔋</span><span class="nm">Besked om batteri og bil<small>Når husbatteriet lader/er fuldt, og når bilen lader</small></span><button class="sw ${prefs.energyAlerts !== false ? "on" : ""}" id="sEnergy"></button></div>
@@ -1162,7 +1199,12 @@ function openSettings() {
   }));
   $("#sPush").onclick = enablePush;
   $("#sDiag").onclick = openDiag;
-  if (WB) $("#sWidget").onclick = pinWidget;
+  if (WB) {
+    $("#sWidget").onclick = pinWidget;
+    $("#sWx").onclick = openWeatherSetup;
+    if (WB.getWeatherConfig) WB.getWeatherConfig().then((c) => { $("#sWxSub").textContent = c.wxMode === "city" && c.cityName ? "🏙️ " + c.cityName : "📍 Min placering"; }).catch(() => {});
+    else $("#sWx").closest(".acct").querySelector("small").textContent = "Kræver ny app-version";
+  }
   if (HB) {
     $("#sHealth").onclick = connectHealth;
     HB.status().then((s) => { if (s && s.available && s.granted) { $("#sHealth").style.display = "none"; $("#sHealthOk").style.display = ""; } }).catch(() => {});

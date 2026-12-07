@@ -68,10 +68,11 @@ public class FnugWidget extends AppWidgetProvider {
         double[] loc = location(ctx, p);
         JSONObject wx = parse(p.getString("wx", null));
         long wxAge = System.currentTimeMillis() - p.getLong("wxAt", 0);
-        if (loc != null && (wx == null || wxAge > 20 * 60000)) {
+        String wxKey = loc == null ? "" : loc[0] + "," + loc[1];
+        if (loc != null && (wx == null || wxAge > 20 * 60000 || !wxKey.equals(p.getString("wxKey", "")))) {
             String s = http("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + loc[0] + "&longitude=" + loc[1]
                 + "&current=temperature_2m,weather_code,is_day&timezone=auto", null, null);
-            if (s != null) { p.edit().putString("wx", s).putLong("wxAt", System.currentTimeMillis()).apply(); wx = parse(s); }
+            if (s != null) { p.edit().putString("wx", s).putString("wxKey", wxKey).putLong("wxAt", System.currentTimeMillis()).apply(); wx = parse(s); }
         }
 
         // 3) Fnugs besked fra workeren
@@ -87,7 +88,12 @@ public class FnugWidget extends AppWidgetProvider {
         render(ctx, mgr, cn, d, wx, !setUp);
     }
 
+    /** Hvor skal vejret være fra? "city" = en fast by valgt i appen, ellers telefonens placering. */
     static double[] location(Context ctx, SharedPreferences p) {
+        if ("city".equals(p.getString("wxMode", "auto"))) {
+            try { return new double[]{Double.parseDouble(p.getString("cityLat", "")), Double.parseDouble(p.getString("cityLon", ""))}; }
+            catch (Exception ignored) { /* ingen by gemt → brug placering */ }
+        }
         try {
             if (ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                 LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
@@ -95,6 +101,18 @@ public class FnugWidget extends AppWidgetProvider {
                 for (String prov : lm.getProviders(true)) {
                     Location l = lm.getLastKnownLocation(prov);
                     if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+                }
+                // Ingen gemt placering (eller ældre end 3 timer)? Bed om en frisk (venter højst 8 sek – vi er i en baggrundstråd)
+                if ((best == null || System.currentTimeMillis() - best.getTime() > 3 * 3600000L) && android.os.Build.VERSION.SDK_INT >= 30) {
+                    String prov = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ? LocationManager.NETWORK_PROVIDER
+                        : lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ? LocationManager.GPS_PROVIDER : null;
+                    if (prov != null) {
+                        final Location[] got = new Location[1];
+                        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+                        lm.getCurrentLocation(prov, null, ctx.getMainExecutor(), (l) -> { got[0] = l; latch.countDown(); });
+                        latch.await(8, java.util.concurrent.TimeUnit.SECONDS);
+                        if (got[0] != null) best = got[0];
+                    }
                 }
                 if (best != null) {
                     double lat = Math.round(best.getLatitude() * 100) / 100.0, lon = Math.round(best.getLongitude() * 100) / 100.0;
