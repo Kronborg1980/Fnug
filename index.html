@@ -483,6 +483,7 @@ async function loadToday(quiet) {
     accounts = d.accounts || accounts;
     reminders = d.reminders || reminders;
     store.set("fnug.today", d);
+    syncWidget();
     renderChips(); renderToday(); updateBadge(); greetFromData(); scheduleLocalAlerts();
     mood(baseMood());
   } catch (e) {
@@ -920,6 +921,7 @@ function openSettings() {
   openSheet(`<h3>Indstillinger</h3><p>${isDemo() ? "Demo-tilstand." : "Konti og påmindelser."}</p>
     ${row("google", "📮", "Gmail + Google Kalender")}
     ${row("microsoft", "📘", "Outlook")}
+    ${WB ? `<div class="acct"><span class="ic">📱</span><span class="nm">Fnug-widget<small>Ur, vejr og din dag på hjemmeskærmen</small></span><button class="btn peach" id="sWidget">Tilføj</button></div>` : ""}
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
     <div class="acct"><span class="ic">📬</span><span class="nm">Besked om vigtige mails<small>Fnug opsummerer nye mails (ikke kl. 22–7)</small></span><button class="sw ${prefs.mailAlerts !== false ? "on" : ""}" id="sMail"></button></div>
     <div class="acct"><span class="ic">🔊</span><span class="nm">Læs svar højt<small>Fnug taler dansk</small></span><button class="sw ${prefs.speak ? "on" : ""}" id="sSpeak"></button></div>
@@ -929,6 +931,7 @@ function openSettings() {
   $("#sheet").querySelectorAll("[data-on]").forEach((b) => (b.onclick = () => connect(b.dataset.on)));
   $("#sheet").querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => { await call("/disconnect", { provider: b.dataset.off }).catch(() => {}); await loadToday(true); openSettings(); }));
   $("#sPush").onclick = enablePush;
+  if (WB) $("#sWidget").onclick = pinWidget;
   $("#sMail").onclick = async (e) => {
     prefs.mailAlerts = prefs.mailAlerts === false; store.set("fnug.prefs", prefs);
     e.target.classList.toggle("on", prefs.mailAlerts);
@@ -1006,6 +1009,26 @@ function demoCall(path, body) {
     }
     ok({});
   }, path === "/chat" ? 900 : 200));
+}
+
+/* ================= Android-widget (kun i Fnug-appen) ================= */
+const WB = (() => {
+  const C = window.Capacitor;
+  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;
+  return (C.Plugins && C.Plugins.WidgetBridge) || (C.registerPlugin ? C.registerPlugin("WidgetBridge") : null);
+})();
+function syncWidget() {
+  if (!WB || !cfg.url || isDemo()) return;
+  WB.setConfig({ url: cfg.url, token: cfg.token }).catch(() => {});
+  if (navigator.geolocation) navigator.geolocation.getCurrentPosition(
+    (p) => WB.setConfig({ lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 }).catch(() => {}),
+    () => {}, { maximumAge: 3600e3, timeout: 15000 });
+}
+async function pinWidget() {
+  try {
+    const r = await WB.pinWidget();
+    if (!r || !r.ok) toast("Tryk længe på hjemmeskærmen → Widgets → Fnug");
+  } catch { toast("Tryk længe på hjemmeskærmen → Widgets → Fnug"); }
 }
 
 /* ================= Links fra beskeder ================= */

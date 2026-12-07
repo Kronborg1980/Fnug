@@ -65,6 +65,8 @@ export default {
           return await tts(body, env, cors);
         case "/today":
           return json(await today(env), 200, cors);
+        case "/widget":
+          return json(await widgetData(env, body), 200, cors);
         case "/reminders":
           return json({ reminders: await getReminders(env) }, 200, cors);
         case "/reminders/add":
@@ -1034,6 +1036,72 @@ async function today(env) {
     env.GROWATT_API_TOKEN ? houseEnergy(env).catch((e) => ({ error: e.message })) : null,
   ]);
   return { now, today: d, tomorrow: nextDay(d), tz, accounts: st, events, unread, mails: mails.slice(0, 8), reminders, prices, energy, errors };
+}
+
+/* ---------------- Widget (hjemmeskærm) ---------------- */
+
+const WMO = [
+  [[0], "☀️", "Klart"], [[1, 2], "🌤️", "Let skyet"], [[3], "☁️", "Skyet"], [[45, 48], "🌫️", "Tåge"],
+  [[51, 53, 55, 56, 57], "🌦️", "Støvregn"], [[61, 63, 65, 66, 67, 80, 81, 82], "🌧️", "Regn"],
+  [[71, 73, 75, 77, 85, 86], "🌨️", "Sne"], [[95, 96, 99], "⛈️", "Torden"],
+];
+
+async function weather(lat, lon) {
+  if (lat == null || lon == null) return null;
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto`, { cf: { cacheTtl: 600 } });
+    const j = await r.json();
+    const code = j.current?.weather_code ?? 0;
+    const w = WMO.find(([c]) => c.includes(code)) || WMO[2];
+    const icon = !j.current?.is_day && code <= 2 ? "🌙" : w[1];
+    return {
+      temp: Math.round(j.current?.temperature_2m ?? 0),
+      icon, text: w[2],
+      wind: Math.round((j.current?.wind_speed_10m ?? 0) / 3.6),
+      max: Math.round(j.daily?.temperature_2m_max?.[0] ?? 0),
+      min: Math.round(j.daily?.temperature_2m_min?.[0] ?? 0),
+      rain: j.daily?.precipitation_probability_max?.[0] ?? null,
+    };
+  } catch { return null; }
+}
+
+async function widgetData(env, body = {}) {
+  const tz = tzOf(env);
+  const name = env.OWNER_NAME || "Lasse";
+  const now = fmtLocal(new Date(), tz).replace(" ", "T");
+  const day = now.slice(0, 10), hour = +now.slice(11, 13);
+  const lat = body.lat ?? env.HOME_LAT, lon = body.lon ?? env.HOME_LON;
+  const st = await status(env);
+  const [w, events, rem, prices, energy, unread] = await Promise.all([
+    weather(lat, lon),
+    listAllEvents(env, now, nextDay(day) + "T23:59").catch(() => []),
+    openReminders(env).catch(() => []),
+    priceSummary(env, { duration_hours: 2, within_hours: 18 }).catch(() => null),
+    env.GROWATT_API_TOKEN ? houseEnergy(env).catch(() => null) : null,
+    st.google ? api("google", env, `${GMAIL}/messages?` + qs({ q: "in:inbox is:unread", maxResults: 1 })).then((r) => r.resultSizeEstimate || 0).catch(() => null) : null,
+  ]);
+  const evs = events.filter((e) => !e.error && !e.allDay && e.start && e.start.replace(" ", "T") >= now).sort((a, b) => a.start.localeCompare(b.start));
+  const mins = (s) => Math.round((Date.parse(s.replace(" ", "T") + ":00Z") - Date.parse(now + ":00Z")) / 60000);
+  const rel = (m) => (m < 60 ? `${m} min` : m < 180 ? `${Math.floor(m / 60)} t ${m % 60 ? (m % 60) + " min" : ""}`.trim() : null);
+  const overdue = rem.filter((r) => r.overdue);
+  const laterToday = rem.filter((r) => !r.overdue && r.due && r.due.slice(0, 10) === day);
+  let line = "", mood = "normal";
+  const night = hour >= 23 || hour < 6;
+  if (overdue.length) { line = `Har du glemt: ${overdue[0].text}? 👀`; mood = "alert"; }
+  else if (evs[0] && mins(evs[0].start) <= 180) { line = `${evs[0].title} om ${rel(mins(evs[0].start))}`; mood = "happy"; }
+  else if (night) { line = `Godnat ${name} 🌙 Jeg passer på dagen i morgen`; mood = "sleepy"; }
+  else if (laterToday[0]) line = `Husk: ${laterToday[0].text} kl. ${laterToday[0].due.slice(11)}`;
+  else if (energy && energy.solar_kw > 1.5) { line = `Solen giver ${energy.solar_kw} kW – godt tidspunkt at vaske ☀️`; mood = "happy"; }
+  else if (prices?.now?.level === "billig") { line = `Billig strøm lige nu ⚡ ${prices.now.ore} øre`; mood = "happy"; }
+  else if (evs[0]) line = `${evs[0].start.slice(0, 10) === day ? "Senere" : "I morgen"} ${evs[0].start.slice(11)}: ${evs[0].title}`;
+  else if (prices?.cheapest_2h && hour < 21) line = `Billigst strøm ${prices.cheapest_2h.start.slice(11)}–${prices.cheapest_2h.end} ⚡`;
+  else line = hour < 10 ? `God morgen ${name}! Klar til en god dag? ☀️` : hour < 17 ? `Hej ${name}! Alt er under kontrol 🐹` : `God aften ${name} 🧡`;
+  const bits = [];
+  if (energy && energy.battery_pct != null) bits.push(`🔋 ${energy.battery_pct}%`);
+  if (prices?.now) bits.push(`⚡ ${Math.round(prices.now.ore)} øre`);
+  if (unread != null) bits.push(`📬 ${unread}`);
+  if (rem.length) bits.push(`📝 ${rem.length}`);
+  return { now, weather: w, line: line.slice(0, 90), line2: bits.join("  ·  "), mood, alerts: overdue.length };
 }
 
 /* ---------------- Mail-beskeder (som Muse) ---------------- */

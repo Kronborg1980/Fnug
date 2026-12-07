@@ -1,0 +1,11 @@
+{
+  "appId": "dk.kronborg.fnug",
+  "appName": "Fnug",
+  "webDir": "www",
+  "backgroundColor": "#FFF3E6",
+  "server": {
+    "url": "https://kronborg1980.github.io/Fnug/",
+    "allowNavigation": ["kronborg1980.github.io", "fnug.kronborgnielsen.workers.dev", "accounts.google.com", "login.microsoftonline.com"]
+  },
+  "android": { "backgroundColor": "#FFF3E6" }
+}
