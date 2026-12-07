@@ -5,7 +5,12 @@
   "backgroundColor": "#FFF3E6",
   "server": {
     "url": "https://kronborg1980.github.io/Fnug/",
-    "allowNavigation": ["kronborg1980.github.io", "fnug.kronborgnielsen.workers.dev", "accounts.google.com", "login.microsoftonline.com"]
+    "allowNavigation": [
+      "kronborg1980.github.io",
+      "fnug.kronborgnielsen.workers.dev"
+    ]
   },
-  "android": { "backgroundColor": "#FFF3E6" }
+  "android": {
+    "backgroundColor": "#FFF3E6"
+  }
 }
