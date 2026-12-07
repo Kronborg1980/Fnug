@@ -60,9 +60,10 @@ public class MainActivity extends BridgeActivity {
         }
         if (hash == null || hash.isEmpty()) return;
         intent.removeExtra("hash");
+        final String go = hash;
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             try {
-                getBridge().getWebView().evaluateJavascript("location.hash=" + JSONObject.quote(hash) + ";", null);
+                getBridge().getWebView().evaluateJavascript("location.hash=" + JSONObject.quote(go) + ";", null);
             } catch (Exception ignored) { }
         }, delay);
     }
