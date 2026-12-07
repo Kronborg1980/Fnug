@@ -253,8 +253,28 @@ export async function pushSubscribe(env, sub) {
   await env.FNUG.put("push:subs", JSON.stringify(subs.slice(-10)));
   return { ok: true, devices: subs.length };
 }
+// Beskeder gemmes også i en "indbakke", som Android-appen henter hvert kvarter
+async function inboxAdd(env, msgs) {
+  const list = JSON.parse((await env.FNUG.get("inbox")) || "[]");
+  const now = Date.now();
+  msgs.forEach((m, i) => list.push({ ...m, id: now + i, at: now + i }));
+  await env.FNUG.put("inbox", JSON.stringify(list.filter((m) => now - m.at < 2 * 86400000).slice(-50)));
+}
+export async function inboxGet(env, since) {
+  const active = Number((await env.FNUG.get("inbox:active")) || 0);
+  if (Date.now() - active > 6 * 3600000) await env.FNUG.put("inbox:active", String(Date.now()));
+  const list = JSON.parse((await env.FNUG.get("inbox")) || "[]");
+  return { items: list.filter((m) => m.id > Number(since || 0)), now: Date.now() };
+}
+export async function hasListeners(env) {
+  const subs = JSON.parse((await env.FNUG.get("push:subs")) || "[]");
+  const active = Number((await env.FNUG.get("inbox:active")) || 0);
+  return subs.length > 0 || Date.now() - active < 2 * 86400000;
+}
+
 export async function pushSend(env, msgs) {
   if (!msgs.length) return [];
+  await inboxAdd(env, msgs);
   const subs = JSON.parse((await env.FNUG.get("push:subs")) || "[]");
   if (!subs.length) return [];
   const keys = await vapid(env);
@@ -276,8 +296,7 @@ export async function pushSend(env, msgs) {
 /* ================= Cron (hver 5. minut) ================= */
 
 export async function runCron(env, { listEvents }) {
-  const subs = JSON.parse((await env.FNUG.get("push:subs")) || "[]");
-  if (!subs.length) return;
+  if (!(await hasListeners(env))) return;
   const tz = tzOf(env);
   const now = nowLocal(env);
   const msgs = [];

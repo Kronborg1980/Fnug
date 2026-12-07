@@ -891,6 +891,14 @@ function scheduleLocalAlerts() {
 }
 async function enablePush() {
   if (isDemo()) return toast("Ikke i demo-tilstand");
+  if (WB && WB.enableNotifications) {
+    try {
+      const r = await WB.enableNotifications();
+      if (r && r.ok) { prefs.push = true; store.set("fnug.prefs", prefs); toast("Notifikationer er slået til 🔔"); openSettings(); }
+      else toast("Tryk Tillad, og tryk så på knappen igen");
+    } catch (e) { toast("Kunne ikke slå notifikationer til"); }
+    return;
+  }
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
     return toast(/iPhone|iPad/.test(navigator.userAgent) ? "Føj Fnug til hjemmeskærmen først (Del → Føj til hjemmeskærm)" : "Din browser understøtter ikke push");
   }

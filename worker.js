@@ -11,7 +11,7 @@
 import {
   getReminders, addReminder, updateReminder, deleteReminder, openReminders,
   priceSummary, houseEnergy, pushKey, pushSubscribe, pushSend, runCron, githubOverview, youtubeSearch,
-  carStatus, carCommand,
+  carStatus, carCommand, inboxGet, hasListeners,
 } from "./extras.mjs";
 
 const GOOGLE_SCOPES = [
@@ -84,6 +84,8 @@ export default {
           return json(await houseEnergy(env), 200, cors);
         case "/prices":
           return json(await priceSummary(env, body), 200, cors);
+        case "/inbox":
+          return json(await inboxGet(env, body.since), 200, cors);
         case "/push/key":
           return json(await pushKey(env), 200, cors);
         case "/push/subscribe":
@@ -1160,8 +1162,7 @@ async function widgetData(env, body = {}) {
 
 async function mailDigest(env) {
   if ((await env.FNUG.get("set:mailAlerts")) === "off") return;
-  const subs = JSON.parse((await env.FNUG.get("push:subs")) || "[]");
-  if (!subs.length || !env.GEMINI_API_KEY) return;
+  if (!(await hasListeners(env)) || !env.GEMINI_API_KEY) return;
   const tz = tzOf(env);
   const hm = fmtLocal(new Date(), tz).slice(11, 16);
   if (hm >= (env.QUIET_FROM || "22:00") || hm < (env.QUIET_TO || "07:00")) return; // stille om natten

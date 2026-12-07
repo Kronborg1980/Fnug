@@ -23,7 +23,31 @@ public class WidgetBridge extends Plugin {
         if (call.hasOption("lon")) e.putString("lon", String.valueOf(call.getDouble("lon")));
         e.apply();
         FnugWidget.refresh(getContext(), null);
+        FnugWorker.schedule(getContext());
         call.resolve();
+    }
+
+    /** Slår Android-notifikationer til og viser en test. */
+    @PluginMethod
+    public void enableNotifications(PluginCall call) {
+        JSObject res = new JSObject();
+        if (Build.VERSION.SDK_INT >= 33 && getContext().checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            if (getActivity() != null) getActivity().requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 43);
+            res.put("ok", false);
+            res.put("asked", true);
+            call.resolve(res);
+            return;
+        }
+        FnugWorker.schedule(getContext());
+        try {
+            org.json.JSONObject m = new org.json.JSONObject();
+            m.put("title", "Hej fra Fnug 🐹");
+            m.put("body", "Notifikationer virker! Jeg kigger efter nyt hvert kvarter.");
+            m.put("tag", "test");
+            FnugWorker.show(getContext(), m);
+        } catch (Exception ignored) { }
+        res.put("ok", true);
+        call.resolve(res);
     }
 
     @PluginMethod

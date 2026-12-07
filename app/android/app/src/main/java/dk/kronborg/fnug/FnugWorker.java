@@ -1,0 +1,121 @@
+package dk.kronborg.fnug;
+
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.BitmapFactory;
+import android.os.Build;
+import androidx.annotation.NonNull;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
+import androidx.work.Worker;
+import androidx.work.WorkerParameters;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Henter Fnugs beskeder hvert kvarter og viser dem som Android-notifikationer. Opdaterer også widgetten. */
+public class FnugWorker extends Worker {
+    static final String CHANNEL = "fnug";
+
+    public FnugWorker(@NonNull Context ctx, @NonNull WorkerParameters params) { super(ctx, params); }
+
+    static void schedule(Context ctx) {
+        Constraints c = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
+        PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(FnugWorker.class, 15, TimeUnit.MINUTES).setConstraints(c).build();
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("fnug-inbox", ExistingPeriodicWorkPolicy.KEEP, req);
+    }
+
+    @NonNull
+    @Override
+    public Result doWork() {
+        Context ctx = getApplicationContext();
+        try { check(ctx); } catch (Exception ignored) { }
+        try { FnugWidget.update(ctx); } catch (Exception ignored) { }
+        return Result.success();
+    }
+
+    static void check(Context ctx) throws Exception {
+        SharedPreferences p = ctx.getSharedPreferences(FnugWidget.PREFS, 0);
+        String url = p.getString("url", ""), token = p.getString("token", "");
+        if (url.isEmpty() || url.equals("demo")) return;
+        long since = p.getLong("inboxSince", 0);
+        boolean first = since == 0;
+        JSONObject body = new JSONObject();
+        body.put("since", since);
+        String s = FnugWidget.http("POST", url.replaceAll("/+$", "") + "/inbox", "Bearer " + token, body.toString());
+        if (s == null) return;
+        JSONObject j = new JSONObject(s);
+        JSONArray items = j.optJSONArray("items");
+        long newest = since;
+        if (items != null) {
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject m = items.getJSONObject(i);
+                newest = Math.max(newest, m.optLong("id"));
+                // Første gang: vis kun det nyeste fra de sidste 30 min, så der ikke kommer en bunke gamle beskeder
+                if (first && System.currentTimeMillis() - m.optLong("at") > 30 * 60000) continue;
+                show(ctx, m);
+            }
+        }
+        if (first && newest == 0) newest = j.optLong("now", System.currentTimeMillis());
+        p.edit().putLong("inboxSince", newest).apply();
+    }
+
+    static void channel(Context ctx) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "Fnug", NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("Påmindelser, mails, aftaler, strøm og bil");
+            ctx.getSystemService(NotificationManager.class).createNotificationChannel(ch);
+        }
+    }
+
+    static PendingIntent openIntent(Context ctx, String hash, int code) {
+        Intent i = new Intent(ctx, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        if (hash != null && !hash.isEmpty()) i.putExtra("hash", hash);
+        return PendingIntent.getActivity(ctx, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static String hashOf(String url) {
+        if (url == null) return "";
+        int k = url.indexOf('#');
+        return k >= 0 ? url.substring(k) : "";
+    }
+
+    static void show(Context ctx, JSONObject m) {
+        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+        channel(ctx);
+        String title = m.optString("title", "Fnug 🐹"), text = m.optString("body", "");
+        String tag = m.optString("tag", "fnug");
+        int id = tag.hashCode();
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_fnug)
+            .setLargeIcon(BitmapFactory.decodeResource(ctx.getResources(), R.drawable.fnug_normal))
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+            .setColor(0xFFFFB38A)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openIntent(ctx, hashOf(m.optString("url")), id));
+        JSONArray actions = m.optJSONArray("actions");
+        if (actions != null) {
+            for (int i = 0; i < Math.min(2, actions.length()); i++) {
+                JSONObject a = actions.optJSONObject(i);
+                if (a == null) continue;
+                String target = "reply".equals(a.optString("action")) ? m.optString("replyUrl") : m.optString("url");
+                b.addAction(0, a.optString("title", "Åbn"), openIntent(ctx, hashOf(target), id + 1 + i));
+            }
+        }
+        NotificationManagerCompat.from(ctx).notify(tag, id, b.build());
+    }
+}

@@ -1,20 +1,52 @@
 package dk.kronborg.fnug;
 
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import com.getcapacitor.BridgeActivity;
+import java.util.ArrayList;
+import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(WidgetBridge.class);
         super.onCreate(savedInstanceState);
-        // Placering bruges til vejret i widgetten
+        // Placering (vejr i widgetten) og notifikationer
+        ArrayList<String> ask = new ArrayList<>();
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION}, 42);
+            ask.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+            ask.add(Manifest.permission.ACCESS_FINE_LOCATION);
         }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ask.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (!ask.isEmpty()) requestPermissions(ask.toArray(new String[0]), 42);
+        FnugWorker.schedule(this);
+        openHash(getIntent(), 2500);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        openHash(intent, 300);
+    }
+
+    /** Åbner den rigtige del af Fnug, når man trykker på en notifikation (fx "Svar"). */
+    private void openHash(Intent intent, long delay) {
+        if (intent == null) return;
+        String hash = intent.getStringExtra("hash");
+        if (hash == null || hash.isEmpty()) return;
+        intent.removeExtra("hash");
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            try {
+                getBridge().getWebView().evaluateJavascript("location.hash=" + JSONObject.quote(hash) + ";", null);
+            } catch (Exception ignored) { }
+        }, delay);
     }
 
     @Override
