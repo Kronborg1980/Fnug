@@ -311,21 +311,14 @@ async function status(env) {
 
 /* ---------------- Tid & tekst ---------------- */
 
+const _offCache = new Map();
 function tzOffsetMs(date, tz) {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: tz,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    })
-      .formatToParts(date)
-      .map((x) => [x.type, x.value])
-  );
+  let f = _offCache.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    _offCache.set(tz, f);
+  }
+  const p = Object.fromEntries(f.formatToParts(date).map((x) => [x.type, x.value]));
   const asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
   return asUTC - Math.floor(date.getTime() / 1000) * 1000;
 }
@@ -344,17 +337,16 @@ function toDate(s, tz) {
   return new Date(guess - off2);
 }
 
+const _fmtCache = new Map();
 function fmtLocal(d, tz) {
   const date = d instanceof Date ? d : new Date(d);
   if (isNaN(date)) return String(d || "");
-  return new Intl.DateTimeFormat("sv-SE", {
-    timeZone: tz,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
+  let f = _fmtCache.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat("sv-SE", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    _fmtCache.set(tz, f);
+  }
+  return f.format(date);
 }
 
 const isDateOnly = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ""));
@@ -1197,7 +1189,7 @@ Skriv for de vigtige en kort, venlig besked på dansk i du-form som en assistent
 Svar KUN med JSON: [{"n":0,"important":true,"title":"...","body":"..."}]
 
 ${JSON.stringify(list)}`;
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.MODEL || "gemini-3.5-flash"}:generateContent`, {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.LITE_MODEL || "gemini-3.1-flash-lite"}:generateContent`, {
     method: "POST",
     headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
     body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", maxOutputTokens: 1500 } }),
@@ -1310,13 +1302,20 @@ async function chat(history, env) {
   if (!env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY mangler i workeren");
   const st = await status(env);
   const ctx = { status: st, pending: [] };
-  // Behold kun beskeder i Gemini-format
-  const contents = history.filter((m) => m && Array.isArray(m.parts) && (m.role === "user" || m.role === "model"));
-  const model = env.MODEL || "gemini-3.5-flash";
+  // Behold kun beskeder i Gemini-format, og kun de seneste – gamle "tanke-signaturer" fjernes (sparer tid og kvote)
+  let contents = history.filter((m) => m && Array.isArray(m.parts) && (m.role === "user" || m.role === "model"));
+  if (contents.length > 16) {
+    const i = contents.findIndex((m, idx) => idx >= contents.length - 16 && m.role === "user" && m.parts[0] && m.parts[0].text);
+    contents = contents.slice(i >= 0 ? i : contents.length - 1);
+  }
+  const lastUser = contents.length - 1;
+  contents = contents.map((m, idx) => (idx < lastUser ? { role: m.role, parts: m.parts.map(({ thoughtSignature, thought, ...p }) => p).filter((p) => !(p.text === undefined && !p.functionCall && !p.functionResponse)) } : m));
+  const models = [...new Set([env.MODEL || "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"])];
+  let mi = 0;
   const tools = [{ functionDeclarations: TOOLS.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.input_schema })) }];
 
   for (let i = 0; i < 8; i++) {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${models[mi]}:generateContent`, {
       method: "POST",
       headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1328,8 +1327,10 @@ async function chat(history, env) {
     });
     const data = await res.json();
     if (!res.ok) {
+      // Kvoten brugt op på én model? Prøv den næste gratis model
+      if ((res.status === 429 || res.status === 503 || res.status === 404) && mi < models.length - 1) { mi++; i--; continue; }
       const msg = (data.error && data.error.message) || "AI-fejl";
-      if (res.status === 429) throw new Error("Gratis-grænsen er nået for nu. Prøv igen om lidt.");
+      if (res.status === 429) throw new Error("Dagens gratis AI-kvote er brugt. Prøv igen senere – eller skift til betalt Gemini.");
       throw new Error(msg);
     }
     const cand = (data.candidates || [])[0];

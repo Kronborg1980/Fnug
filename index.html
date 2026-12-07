@@ -469,11 +469,16 @@ function whenLabel(due) {
 /* ================= Server ================= */
 async function call(path, body) {
   if (isDemo()) return demoCall(path, body);
-  const res = await fetch(cfg.url.replace(/\/+$/, "") + path, {
-    method: "POST",
-    headers: { Authorization: "Bearer " + cfg.token, "Content-Type": "application/json" },
-    body: JSON.stringify(body || {}),
-  });
+  let res;
+  try {
+    res = await fetch(cfg.url.replace(/\/+$/, "") + path, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + cfg.token, "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}),
+    });
+  } catch {
+    throw new Error("Fnug kunne ikke nås lige nu (måske lidt for travl). Prøv igen om et øjeblik 🐹");
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Forbindelsesfejl (" + res.status + ")");
   return data;
@@ -821,7 +826,7 @@ function save() {
   store.set("fnug.view", view); store.set("fnug.history2", convo); store.set("fnug.notes", notes);
 }
 function trimHistory(msgs) {
-  const MAX = 30;
+  const MAX = 16;
   if (msgs.length <= MAX) return msgs;
   for (let i = msgs.length - MAX; i < msgs.length; i++) { const p = msgs[i].parts || []; if (msgs[i].role === "user" && p.length && p[0].text) return msgs.slice(i); }
   return msgs.slice(-2);

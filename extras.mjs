@@ -5,9 +5,15 @@ import { normalizeMinTelemetry, normalizeWitTelemetry, witLastData } from "./gro
 const TZ_DEFAULT = "Atlantic/Faroe";
 const tzOf = (env) => env.TIMEZONE || TZ_DEFAULT;
 
+const _fmtCache = new Map();
 function fmtLocal(d, tz) {
   const date = d instanceof Date ? d : new Date(d);
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(date);
+  let f = _fmtCache.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat("sv-SE", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    _fmtCache.set(tz, f);
+  }
+  return f.format(date);
 }
 const nowLocal = (env) => fmtLocal(new Date(), tzOf(env)).replace(" ", "T"); // "2026-12-07T18:15"
 
@@ -415,7 +421,7 @@ export async function languageCron(env) {
   await env.FNUG.put("lang:" + day, "1", { expirationTtl: 172800 });
   const prompt = `Lav "dagens sætning" til en dansker, der lærer spansk og færøsk. Én hverdagssætning på hvert sprog (let-mellem niveau, variér emner), med dansk oversættelse. Svar KUN med JSON: {"es":"...","es_da":"...","fo":"...","fo_da":"..."}`;
   try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.MODEL || "gemini-3.5-flash"}:generateContent`, {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.LITE_MODEL || "gemini-3.1-flash-lite"}:generateContent`, {
       method: "POST",
       headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", maxOutputTokens: 400 } }),
