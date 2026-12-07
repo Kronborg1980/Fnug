@@ -7,6 +7,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 import java.util.ArrayList;
 import org.json.JSONObject;
@@ -29,6 +30,17 @@ public class MainActivity extends BridgeActivity {
         if (!ask.isEmpty()) requestPermissions(ask.toArray(new String[0]), 42);
         FnugWorker.schedule(this);
         openHash(getIntent(), 2500);
+        // Tilbage-swipe: gå et skridt tilbage i Fnug; luk først appen når der ikke er mere at gå tilbage til
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                android.webkit.WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+                if (wv != null && wv.canGoBack()) { wv.goBack(); return; }
+                setEnabled(false);
+                getOnBackPressedDispatcher().onBackPressed();
+                setEnabled(true);
+            }
+        });
     }
 
     @Override
