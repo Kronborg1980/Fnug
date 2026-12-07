@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hold fingeren på Fnug-ikonet → genveje -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="talk" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_talk" android:shortcutLongLabel="@string/sc_talk_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dk.kronborg.fnug" android:targetClass="dk.kronborg.fnug.MainActivity">
+            <extra android:name="hash" android:value="#lyt" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="remember" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_husk" android:shortcutLongLabel="@string/sc_husk_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dk.kronborg.fnug" android:targetClass="dk.kronborg.fnug.MainActivity">
+            <extra android:name="hash" android:value="#diktat" />
+        </intent>
+    </shortcut>
+</shortcuts>

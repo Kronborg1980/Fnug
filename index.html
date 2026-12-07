@@ -259,6 +259,10 @@ nav .badge.show{display:flex}
 .dg .row b{display:block}.dg .row small{display:block;color:var(--soft);font-weight:700;font-size:12px;word-break:break-word}
 .dg .dot{width:12px;height:12px;border-radius:50%;flex:0 0 auto;margin-top:4px;background:var(--mint2)}.dg .dot.warn{background:#F2B33D}.dg .dot.bad{background:var(--red)}
 .dg .big{display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:14px;box-shadow:var(--shadow)}.dg .big span{font-size:34px}
+
+.alm{display:flex;align-items:center;gap:12px;background:#fff;border-radius:20px;padding:12px 14px;box-shadow:var(--shadow);margin:4px 0 10px;max-width:86%}
+.alm .ic{font-size:30px}.alm b{display:block;font-size:22px;line-height:1.1}.alm small{color:var(--soft);font-weight:700}
+.alm .st{margin-left:auto;font-weight:800;font-size:13px;color:#2E8C77;text-align:right}.alm .st.bad{color:var(--red)}
 </style>
 </head>
 <body>
@@ -777,6 +781,16 @@ function updateBadge() {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 function listen(onText, btn) {
+  if (WB && WB.recognize) {
+    // Telefonens egen talegenkendelse (Google) – mere pålidelig end WebView
+    btn.classList.add("rec"); mood("listening"); say("Jeg lytter… 👂");
+    WB.recognize({ prompt: "Sig noget til Fnug 🐹" }).then((r) => {
+      btn.classList.remove("rec"); mood(baseMood());
+      const t = ((r && r.text) || "").trim();
+      if (t) { say("“" + t + "”"); onText(t); }
+    }).catch((e) => { btn.classList.remove("rec"); mood(baseMood()); toast(e.message || "Kunne ikke lytte"); });
+    return;
+  }
   if (!SR) { toast("Din browser understøtter ikke tale – brug tastaturets mikrofon 🎙️"); return; }
   if (rec) { rec.stop(); return; }
   rec = new SR();
@@ -853,6 +867,7 @@ function renderChat() {
 }
 function renderItem(v) {
   if (v.type === "workout") return workoutCard(v);
+  if (v.type === "alarm") return alarmCard(v);
   if (v.type === "action") {
     const d = document.createElement("div");
     d.className = "action" + (v.state ? " done" : "");
@@ -892,7 +907,7 @@ async function send(text) {
     convo = trimHistory(r.messages || []);
     if (r.reply) { view.push({ type: "bot", text: r.reply }); speak(r.reply); }
     for (const p of r.pending || []) view.push({ type: "action", ...p });
-    for (const c of r.cards || []) view.push({ ...c, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
+    for (const c of r.cards || []) { const card = { ...c, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }; view.push(card); if (card.type === "alarm") runAlarm(card); }
     busy = false; mood("happy");
     if (/_reminder/.test(JSON.stringify((r.messages || []).slice(-4)))) loadReminders();
   } catch (e) {
@@ -927,6 +942,29 @@ $("#send").onclick = go;
 document.querySelectorAll(".q").forEach((b) => (b.onclick = () => { if (b.dataset.fill) { input.value = b.dataset.fill; input.focus(); } else send(b.dataset.p); }));
 
 
+
+
+/* ================= Alarmer og timere (telefonens ur-app) ================= */
+const DAYN = { 1: "søn", 2: "man", 3: "tir", 4: "ons", 5: "tor", 6: "fre", 7: "lør" };
+function alarmCard(v) {
+  const d = document.createElement("div");
+  d.className = "alm";
+  const big = v.kind === "timer" ? (v.seconds >= 3600 ? Math.floor(v.seconds / 3600) + " t " : "") + Math.round((v.seconds % 3600) / 60) + " min" : v.time;
+  const sub = v.kind === "timer" ? "Timer · " + v.label : (v.days && v.days.length ? v.days.map((x) => DAYN[x]).join(", ") + " · " : "") + v.label;
+  d.innerHTML = `<span class="ic">${v.kind === "timer" ? "⏲️" : "⏰"}</span><div><b>${esc(big)}</b><small>${esc(sub)}</small></div>
+    <div class="st ${v.state === "fejl" ? "bad" : ""}">${v.state === "sat" ? "Sat ✓" : v.state === "fejl" ? esc(v.err || "Fejlede") : v.state === "web" ? "Kun i appen" : "Sætter…"}</div>`;
+  if (v.state === "sat" && WB && WB.showAlarms) { d.style.cursor = "pointer"; d.onclick = () => WB.showAlarms().catch(() => {}); }
+  return d;
+}
+async function runAlarm(v) {
+  if (!WB || !WB.setAlarm) { v.state = "web"; return; }
+  try {
+    if (v.kind === "timer") await WB.setTimer({ seconds: v.seconds, label: v.label });
+    else await WB.setAlarm({ hour: v.hour, minute: v.minute, label: v.label, days: v.days || [] });
+    v.state = "sat";
+  } catch (e) { v.state = "fejl"; v.err = e.message || "Fejlede"; }
+  save(); renderChat();
+}
 
 /* ================= Systemstatus ================= */
 const ago = (t) => { if (!t) return "aldrig"; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "lige nu" : m < 60 ? m + " min siden" : m < 1440 ? Math.round(m / 60) + " t siden" : new Date(t).toLocaleDateString("da-DK", { day: "numeric", month: "short" }); };
@@ -1285,6 +1323,10 @@ async function checkAppUpdate() {
 function handleHash() {
   const hsh = location.hash;
   if (hsh === "#husk") setTab("vHusk");
+  else if (hsh === "#lyt" || hsh === "#diktat") {
+    history.replaceState(null, "", location.pathname);
+    setTimeout(() => { if (hsh === "#lyt") { setTab("vChat"); $("#micChat").click(); } else { setTab("vHusk"); $("#dictBtn").click(); } }, 400);
+  }
   else if (hsh === "#diag") { history.replaceState(null, "", location.pathname); setTimeout(openDiag, 300); }
   else if (hsh === "#chat") setTab("vChat");
   else if (hsh.startsWith("#mail=") || hsh.startsWith("#svar=")) {

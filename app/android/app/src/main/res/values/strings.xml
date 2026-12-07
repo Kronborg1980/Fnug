@@ -5,4 +5,8 @@
     <string name="package_name">dk.kronborg.fnug</string>
     <string name="custom_url_scheme">dk.kronborg.fnug</string>
     <string name="widget_description">Fnug med ur, vejr og din dag</string>
+    <string name="sc_talk">Tal til Fnug</string>
+    <string name="sc_talk_long">Tal til Fnug 🎙️</string>
+    <string name="sc_husk">Husk noget</string>
+    <string name="sc_husk_long">Diktér til husk-listen</string>
 </resources>

@@ -1013,6 +1013,17 @@ TOOLS.push(
     }, required: ["title", "items"] },
   },
   {
+    name: "set_alarm",
+    description: "Sæt en alarm/vækkeur eller en timer på Lasses telefon (ur-appen). Brug ved 'væk mig kl. 7', 'sæt en alarm til 09', 'timer på 10 minutter'. Sker med det samme på telefonen – ingen godkendelse. Tid i lokal tid (HH:MM, 24-timer).",
+    input_schema: { type: "object", properties: {
+      kind: { type: "string", enum: ["alarm", "timer"], description: "alarm = klokkeslæt, timer = nedtælling" },
+      time: { type: "string", description: "Alarm: 'HH:MM', fx '09:00'" },
+      minutes: { type: "number", description: "Timer: antal minutter" },
+      label: { type: "string", description: "Kort tekst på alarmen, fx 'Vågn op' eller 'Pizzaen'" },
+      days: { type: "array", items: { type: "string", enum: ["man", "tir", "ons", "tor", "fre", "lør", "søn"] }, description: "Gentag disse dage (kun hvis han beder om det)" }
+    }, required: ["kind"] },
+  },
+  {
     name: "get_health",
     description: "Lasses aktivitet fra uret (Health Connect): skridt, km, aktive kalorier, træning og søvn. Brug ved spørgsmål om skridt, træning, søvn – og til at tilpasse træningsforslag. days=7 giver den seneste uge.",
     input_schema: { type: "object", properties: { days: { type: "integer", description: "1 = i dag (standard), op til 14" } } },
@@ -1053,6 +1064,22 @@ async function runTool(name, input, env, ctx) {
       return houseEnergy(env);
     case "get_github_overview":
       return githubOverview(env, input);
+    case "set_alarm": {
+      const label = String(input.label || (input.kind === "timer" ? "Timer" : "Fnug 🐹")).slice(0, 40);
+      if (input.kind === "timer") {
+        const sec = Math.round(Number(input.minutes) * 60);
+        if (!(sec >= 1 && sec <= 86400)) return { error: "Ugyldig varighed" };
+        ctx.cards.push({ type: "alarm", kind: "timer", seconds: sec, label });
+        return { ok: true, note: "Timeren startes på telefonen. Bekræft kort (fx 'Timer på 10 min er sat ⏲️')." };
+      }
+      const m = String(input.time || "").match(/^(\d{1,2})[:.]?(\d{2})?$/);
+      if (!m || +m[1] > 23 || +(m[2] || 0) > 59) return { error: "Ugyldigt klokkeslæt – brug HH:MM" };
+      const map = { søn: 1, man: 2, tir: 3, ons: 4, tor: 5, fre: 6, lør: 7 };
+      const days = (input.days || []).map((d) => map[d]).filter(Boolean);
+      const time = `${String(+m[1]).padStart(2, "0")}:${m[2] || "00"}`;
+      ctx.cards.push({ type: "alarm", kind: "alarm", hour: +m[1], minute: +(m[2] || 0), time, label, days });
+      return { ok: true, note: `Alarmen sættes til ${time} på telefonen. Bekræft kort med tidspunktet${days.length ? " og dagene" : ""}.` };
+    }
     case "show_workout": {
       const ok = new Set(["jj", "squat", "pushup", "kneepush", "crunch", "plank", "mclimb", "lunge", "bridge", "hknees", "legraise", "superman", "wallsit", "calf", "burpee", "sqjump", "flutter", "arms", "fold", "cobra"]);
       const items = (input.items || []).filter((x) => x && ok.has(x.ex)).slice(0, 10).map((x) => ({ ex: x.ex, amt: Math.min(Math.max(Math.round(Number(x.amt) || 10), 3), 180) }));
@@ -1504,6 +1531,7 @@ Regler:
 - Sprog: ${name} lærer spansk (appen Habla) og færøsk (appen Tosa). Han kan bede dig om at øve – stil så korte spørgsmål ét ad gangen, ret venligt og ros fremskridt.
 - Opskrifter: spørg kort om lyst/tid hvis uklart, ellers giv ét godt forslag: navn, tid, ingredienser (punktliste) og korte trin. Find altid en video med find_youtube_videos og sæt linket ind som [titel](url). Hold det hverdagsvenligt.
 - Aktivitet: brug get_health ved spørgsmål om skridt/træning/søvn. Skridtmål er ${env.STEP_GOAL || 8000}. Ros fremskridt, og foreslå fx en gåtur hvis han mangler skridt.
+- Alarmer: "væk mig", "sæt en alarm", "timer" → set_alarm med det samme (ingen godkendelse). "Kl. 9" om morgenen = 09:00; er klokken allerede forbi, er det i morgen – det klarer ur-appen selv.
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
 - Solceller/batteri: brug get_house_energy og svar med tal (kW, %, kWh). Er der overskud af sol, så foreslå at bruge strømmen nu.`;

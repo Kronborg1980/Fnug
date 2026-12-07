@@ -9,6 +9,12 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.ActivityCallback;
+import android.content.Intent;
+import android.provider.AlarmClock;
+import android.speech.RecognizerIntent;
+import androidx.activity.result.ActivityResult;
+import java.util.ArrayList;
 
 /** Bro fra web-appen til widgetten: gemmer worker-adresse, app-kode og position. */
 @CapacitorPlugin(name = "WidgetBridge")
@@ -78,6 +84,75 @@ public class WidgetBridge extends Plugin {
         int[] ids = AppWidgetManager.getInstance(getContext()).getAppWidgetIds(new ComponentName(getContext(), FnugWidget.class));
         JSObject res = new JSObject();
         res.put("count", ids.length);
+        call.resolve(res);
+    }
+
+    /** Sæt en alarm i telefonens ur-app (uden at åbne den). days: 1=søn … 7=lør (Calendar-konstanter). */
+    @PluginMethod
+    public void setAlarm(PluginCall call) {
+        Integer hour = call.getInt("hour"), minute = call.getInt("minute", 0);
+        JSObject res = new JSObject();
+        if (hour == null || hour < 0 || hour > 23 || minute < 0 || minute > 59) { call.reject("Ugyldigt tidspunkt"); return; }
+        Intent i = new Intent(AlarmClock.ACTION_SET_ALARM)
+            .putExtra(AlarmClock.EXTRA_HOUR, hour)
+            .putExtra(AlarmClock.EXTRA_MINUTES, minute)
+            .putExtra(AlarmClock.EXTRA_MESSAGE, call.getString("label", "Fnug 🐹"))
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            com.getcapacitor.JSArray d = call.getArray("days");
+            if (d != null && d.length() > 0) {
+                ArrayList<Integer> days = new ArrayList<>();
+                for (int k = 0; k < d.length(); k++) days.add(d.getInt(k));
+                i.putExtra(AlarmClock.EXTRA_DAYS, days);
+            }
+        } catch (Exception ignored) { }
+        try { getContext().startActivity(i); res.put("ok", true); call.resolve(res); }
+        catch (Exception e) { call.reject("Telefonens ur-app kunne ikke sætte alarmen: " + e.getMessage()); }
+    }
+
+    /** Start en nedtælling (timer) i ur-appen. */
+    @PluginMethod
+    public void setTimer(PluginCall call) {
+        int sec = call.getInt("seconds", 0);
+        if (sec < 1 || sec > 86400) { call.reject("Ugyldig varighed"); return; }
+        Intent i = new Intent(AlarmClock.ACTION_SET_TIMER)
+            .putExtra(AlarmClock.EXTRA_LENGTH, sec)
+            .putExtra(AlarmClock.EXTRA_MESSAGE, call.getString("label", "Fnug 🐹"))
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { getContext().startActivity(i); JSObject r = new JSObject(); r.put("ok", true); call.resolve(r); }
+        catch (Exception e) { call.reject("Kunne ikke starte timeren: " + e.getMessage()); }
+    }
+
+    /** Åbn ur-appens liste over alarmer (fx for at slette en). */
+    @PluginMethod
+    public void showAlarms(PluginCall call) {
+        try { getContext().startActivity(new Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); call.resolve(); }
+        catch (Exception e) { call.reject(e.getMessage()); }
+    }
+
+    /** Telefonens egen talegenkendelse (dansk) – virker også hvor WebView ikke kan. */
+    @PluginMethod
+    public void recognize(PluginCall call) {
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "da-DK")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, call.getString("prompt", "Sig noget til Fnug 🐹"));
+        try { startActivityForResult(call, i, "speechResult"); }
+        catch (Exception e) { call.reject("Talegenkendelse findes ikke på telefonen"); }
+    }
+
+    @ActivityCallback
+    private void speechResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        JSObject res = new JSObject();
+        String text = "";
+        if (result.getResultCode() == android.app.Activity.RESULT_OK && result.getData() != null) {
+            ArrayList<String> m = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (m != null && !m.isEmpty()) text = m.get(0);
+        }
+        res.put("text", text);
         call.resolve(res);
     }
 }

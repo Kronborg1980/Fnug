@@ -123,3 +123,27 @@ test("baggrundsjob skriver hjerteslag og crasher ikke uden integrationer", async
   await Promise.all(waits);
   assert.ok(Number(await env.FNUG.get("log:heartbeat")) > 0);
 });
+
+test("chat: 'sæt en alarm til 9' giver et alarm-kort (AI mocket)", async () => {
+  const env = makeEnv({ GEMINI_API_KEY: "x" });
+  let n = 0;
+  fm = mockFetch([{ match: /generativelanguage/, reply: () => (++n === 1
+    ? { candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "set_alarm", args: { kind: "alarm", time: "9", label: "Vågn op" } } }] } }] }
+    : { candidates: [{ content: { role: "model", parts: [{ text: "Alarmen er sat til 09:00 ⏰" }] } }] }) }]);
+  const r = await (await call(env, "/chat", { body: { messages: [{ role: "user", parts: [{ text: "Hey Fnug, sæt en alarm til klokken 09" }] }] } })).json();
+  assert.equal(r.reply, "Alarmen er sat til 09:00 ⏰");
+  assert.deepEqual(r.cards[0], { type: "alarm", kind: "alarm", hour: 9, minute: 0, time: "09:00", label: "Vågn op", days: [] });
+});
+
+test("chat: ugyldig alarm afvises af værktøjet", async () => {
+  const env = makeEnv({ GEMINI_API_KEY: "x" });
+  let n = 0, toolResult = "";
+  fm = mockFetch([{ match: /generativelanguage/, reply: (u, o) => {
+    if (++n === 1) return { candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "set_alarm", args: { kind: "alarm", time: "25:99" } } }] } }] };
+    toolResult = JSON.stringify(JSON.parse(o.body).contents.at(-1));
+    return { candidates: [{ content: { role: "model", parts: [{ text: "Det tidspunkt findes ikke." }] } }] };
+  } }]);
+  const r = await (await call(env, "/chat", { body: { messages: [{ role: "user", parts: [{ text: "alarm 25:99" }] }] } })).json();
+  assert.equal(r.cards.length, 0);
+  assert.match(toolResult, /Ugyldigt klokkeslæt/);
+});

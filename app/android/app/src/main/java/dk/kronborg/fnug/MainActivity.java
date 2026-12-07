@@ -53,6 +53,11 @@ public class MainActivity extends BridgeActivity {
     private void openHash(Intent intent, long delay) {
         if (intent == null) return;
         String hash = intent.getStringExtra("hash");
+        String act = intent.getAction();
+        if ((hash == null || hash.isEmpty()) && (Intent.ACTION_ASSIST.equals(act) || "android.intent.action.VOICE_COMMAND".equals(act))) {
+            hash = "#lyt"; // åbnet som assistent → lyt med det samme
+            intent.setAction(Intent.ACTION_MAIN);
+        }
         if (hash == null || hash.isEmpty()) return;
         intent.removeExtra("hash");
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
