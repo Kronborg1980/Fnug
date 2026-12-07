@@ -18,9 +18,12 @@ OWNER_NAME = "Lasse"
 ELPRIS_AREA = "DK1"
 BATTERY_KWH = "15"
 MORNING_TIME = "07:00"
+LANG_TIME = "19:30"
+GITHUB_OWNER = "Kronborg1980"
+TOSA_URL = "https://kronborg1980.github.io/Tosa/"
 MODEL = "gemini-3.5-flash"   # gratis. Virker den ikke: "gemini-2.5-flash"
 
 # Hemmeligheder sættes med "npx wrangler secret put NAVN":
-#   GEMINI_API_KEY, APP_TOKEN, GROWATT_API_TOKEN,
+#   GEMINI_API_KEY, APP_TOKEN, GROWATT_API_TOKEN, GITHUB_TOKEN (valgfri, read-only),
 #   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
 #   MS_CLIENT_ID, MS_CLIENT_SECRET

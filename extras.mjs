@@ -322,5 +322,101 @@ export async function runCron(env, { listEvents }) {
     msgs.push({ title: "God morgen ☀️", body: parts.join(" · ") || "Fnug er klar til en ny dag", tag: "brief", url: "./" });
   }
 
+  msgs.push(...(await githubCron(env).catch(() => [])));
+  msgs.push(...(await languageCron(env).catch(() => [])));
   await pushSend(env, msgs);
+}
+
+/* ================= GitHub-overblik ================= */
+
+async function gh(env, path) {
+  const r = await fetch("https://api.github.com" + path, {
+    headers: {
+      accept: "application/vnd.github+json",
+      "user-agent": "Fnug",
+      ...(env.GITHUB_TOKEN ? { authorization: "Bearer " + env.GITHUB_TOKEN } : {}),
+    },
+  });
+  if (!r.ok) throw new Error("GitHub svarede " + r.status + (r.status === 403 ? " (for mange opslag – tilføj GITHUB_TOKEN)" : ""));
+  return r.json();
+}
+
+export async function githubOverview(env, { repo, limit = 8 } = {}) {
+  const owner = env.GITHUB_OWNER || "Kronborg1980";
+  const tz = tzOf(env);
+  let repos = env.GITHUB_TOKEN
+    ? await gh(env, "/user/repos?sort=pushed&per_page=40&affiliation=owner")
+    : await gh(env, `/users/${owner}/repos?sort=pushed&per_page=40`);
+  if (repo) repos = repos.filter((r) => r.name.toLowerCase().includes(String(repo).toLowerCase()));
+  const pick = repos.slice(0, repo ? 3 : Math.min(limit, 12));
+  const out = await Promise.all(
+    pick.map(async (r) => {
+      const item = {
+        name: r.name,
+        private: r.private,
+        updated: fmtLocal(r.pushed_at, tz),
+        open_issues: r.open_issues_count,
+        site: r.has_pages ? `https://${owner.toLowerCase()}.github.io/${r.name}/` : undefined,
+      };
+      try {
+        const c = await gh(env, `/repos/${r.full_name}/commits?per_page=1`);
+        item.last_change = String(c[0]?.commit?.message || "").split("\n")[0].slice(0, 90);
+      } catch {}
+      try {
+        const runs = await gh(env, `/repos/${r.full_name}/actions/runs?per_page=1`);
+        const run = runs.workflow_runs?.[0];
+        if (run) item.build = run.status !== "completed" ? "kører" : run.conclusion === "success" ? "ok" : "FEJL: " + run.name;
+      } catch {}
+      return item;
+    })
+  );
+  return { total_repos: repos.length, repos: out };
+}
+
+// Hver ~30 min: giv besked hvis en build er fejlet siden sidst
+export async function githubCron(env) {
+  if (!env.GITHUB_TOKEN) return [];
+  const last = Number((await env.FNUG.get("gh:lastrun")) || 0);
+  if (Date.now() - last < 29 * 60000) return [];
+  await env.FNUG.put("gh:lastrun", String(Date.now()));
+  const repos = (await gh(env, "/user/repos?sort=pushed&per_page=15&affiliation=owner")).filter((r) => Date.now() - Date.parse(r.pushed_at) < 3 * 86400000);
+  const msgs = [];
+  for (const r of repos) {
+    try {
+      const runs = await gh(env, `/repos/${r.full_name}/actions/runs?per_page=1&status=completed`);
+      const run = runs.workflow_runs?.[0];
+      if (!run || run.conclusion === "success" || run.conclusion === "skipped") continue;
+      const key = "gh:run:" + run.id;
+      if (await env.FNUG.get(key)) continue;
+      await env.FNUG.put(key, "1", { expirationTtl: 7 * 86400 });
+      msgs.push({ title: `⚠️ ${r.name}`, body: `"${run.name}" fejlede: ${String(run.head_commit?.message || "").split("\n")[0].slice(0, 80)}`, tag: "gh-" + r.name, url: run.html_url });
+    } catch {}
+  }
+  return msgs;
+}
+
+/* ================= Sprogtræning ================= */
+
+export async function languageCron(env) {
+  const now = nowLocal(env);
+  const day = now.slice(0, 10), hm = now.slice(11, 16);
+  if (hm < (env.LANG_TIME || "19:30") || hm >= "22:00" || (await env.FNUG.get("lang:" + day))) return [];
+  await env.FNUG.put("lang:" + day, "1", { expirationTtl: 172800 });
+  const prompt = `Lav "dagens sætning" til en dansker, der lærer spansk og færøsk. Én hverdagssætning på hvert sprog (let-mellem niveau, variér emner), med dansk oversættelse. Svar KUN med JSON: {"es":"...","es_da":"...","fo":"...","fo_da":"..."}`;
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.MODEL || "gemini-3.5-flash"}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", maxOutputTokens: 400 } }),
+    });
+    const d = await r.json();
+    const t = (d.candidates?.[0]?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join("");
+    const j = JSON.parse(t.replace(/^```json|```$/g, "").trim());
+    const msgs = [];
+    if (j.es) msgs.push({ title: "🇪🇸 Dagens spanske", body: `“${j.es}” – ${j.es_da}`, tag: "lang-es", url: env.HABLA_URL || "./#chat", actions: [{ action: "open", title: "Øv i Habla" }] });
+    if (j.fo) msgs.push({ title: "🇫🇴 Dagens færøske", body: `“${j.fo}” – ${j.fo_da}`, tag: "lang-fo", url: env.TOSA_URL || "https://kronborg1980.github.io/Tosa/", actions: [{ action: "open", title: "Øv i Tosa" }] });
+    return msgs;
+  } catch {
+    return [];
+  }
 }

@@ -10,7 +10,7 @@
 
 import {
   getReminders, addReminder, updateReminder, deleteReminder, openReminders,
-  priceSummary, houseEnergy, pushKey, pushSubscribe, pushSend, runCron,
+  priceSummary, houseEnergy, pushKey, pushSubscribe, pushSend, runCron, githubOverview,
 } from "./extras.mjs";
 
 const GOOGLE_SCOPES = [
@@ -838,6 +838,11 @@ TOOLS.push(
     },
   },
   {
+    name: "get_github_overview",
+    description: "Overblik over Lasses GitHub-projekter (Kronborg1980): senest ændret, sidste ændring, om builds er ok/fejlet, åbne issues og link til siden. Angiv repo for et bestemt projekt.",
+    input_schema: { type: "object", properties: { repo: { type: "string", description: "Del af repo-navnet, fx 'growatt' eller 'tosa'" }, limit: { type: "integer" } } },
+  },
+  {
     name: "get_house_energy",
     description: "Live-data fra Growatt: solcelleproduktion nu, husets forbrug, batteri (procent og kWh) og om der købes/sælges strøm.",
     input_schema: { type: "object", properties: {} },
@@ -868,6 +873,8 @@ async function runTool(name, input, env, ctx) {
       return priceSummary(env, input);
     case "get_house_energy":
       return houseEnergy(env);
+    case "get_github_overview":
+      return githubOverview(env, input);
     case "search_emails": {
       const accts = connectedAccounts(input.account, ctx.status);
       const res = await Promise.all(
@@ -1163,6 +1170,8 @@ Regler:
 - Hvis en konto ikke er forbundet, så sig at ${name} kan forbinde den under ⚙️.
 - Husk-listen: når ${name} siger "husk…", "mind mig om…" eller dikterer noget, så brug add_reminder med det samme (ingen godkendelse). Udled tidspunkt fra hans ord ("i morgen", "kl. 10", "i aften" = 18:00, "om en time"). Bekræft kort med tidspunktet.
 - Strøm: elpriserne er spotpris inkl. moms uden nettarif – sig det kort første gang. Tøjvask/opvask ≈ 2 timer, elbil ≈ 4-6 timer. Giv et konkret tidspunkt ("Vask kl. 13-15, ca. 45 øre").
+- Projekter: ${name} bygger mange apps (GitHub Kronborg1980). Brug get_github_overview ved spørgsmål om hans projekter, builds eller hvad han sidst har lavet.
+- Sprog: ${name} lærer spansk (appen Habla) og færøsk (appen Tosa). Han kan bede dig om at øve – stil så korte spørgsmål ét ad gangen, ret venligt og ros fremskridt.
 - Solceller/batteri: brug get_house_energy og svar med tal (kW, %, kWh). Er der overskud af sol, så foreslå at bruge strømmen nu.`;
 }
 
