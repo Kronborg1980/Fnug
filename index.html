@@ -921,6 +921,7 @@ function openSettings() {
     ${row("google", "📮", "Gmail + Google Kalender")}
     ${row("microsoft", "📘", "Outlook")}
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
+    <div class="acct"><span class="ic">📬</span><span class="nm">Besked om vigtige mails<small>Fnug opsummerer nye mails (ikke kl. 22–7)</small></span><button class="sw ${prefs.mailAlerts !== false ? "on" : ""}" id="sMail"></button></div>
     <div class="acct"><span class="ic">🔊</span><span class="nm">Læs svar højt<small>Fnug taler dansk</small></span><button class="sw ${prefs.speak ? "on" : ""}" id="sSpeak"></button></div>
     <div class="acct" style="flex-wrap:wrap"><span class="ic">🎤</span><span class="nm">Fnugs stemme<small>Tryk for at høre den</small></span>
       <div class="whenchips" style="width:100%;margin:6px 0 0">${[["Leda","Sød"],["Puck","Glad"],["Laomedeia","Frisk"],["Achird","Venlig"],["Sulafat","Varm"],["phone","Telefonens"]].map(([v,l]) => `<button class="wc ${(prefs.voice || "Leda") === v ? "on" : ""}" data-voice="${v}">${l}</button>`).join("")}</div></div>
@@ -928,6 +929,11 @@ function openSettings() {
   $("#sheet").querySelectorAll("[data-on]").forEach((b) => (b.onclick = () => connect(b.dataset.on)));
   $("#sheet").querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => { await call("/disconnect", { provider: b.dataset.off }).catch(() => {}); await loadToday(true); openSettings(); }));
   $("#sPush").onclick = enablePush;
+  $("#sMail").onclick = async (e) => {
+    prefs.mailAlerts = prefs.mailAlerts === false; store.set("fnug.prefs", prefs);
+    e.target.classList.toggle("on", prefs.mailAlerts);
+    try { await call("/settings", { mailAlerts: prefs.mailAlerts }); } catch (err) { toast(err.message); }
+  };
   $("#sSpeak").onclick = (e) => { prefs.speak = !prefs.speak; store.set("fnug.prefs", prefs); e.target.classList.toggle("on", prefs.speak); if (prefs.speak) speak(`Hej ${NAME}! Nu kan du høre mig.`); else stopSpeak(); };
   $("#sheet").querySelectorAll("[data-voice]").forEach((b) => (b.onclick = () => {
     prefs.voice = b.dataset.voice; store.set("fnug.prefs", prefs);
@@ -1002,6 +1008,21 @@ function demoCall(path, body) {
   }, path === "/chat" ? 900 : 200));
 }
 
+/* ================= Links fra beskeder ================= */
+function handleHash() {
+  const hsh = location.hash;
+  if (hsh === "#husk") setTab("vHusk");
+  else if (hsh === "#chat") setTab("vChat");
+  else if (hsh.startsWith("#mail=") || hsh.startsWith("#svar=")) {
+    const reply = hsh.startsWith("#svar=");
+    const [account, id, from, subject] = decodeURIComponent(hsh.slice(6)).split("|");
+    history.replaceState(null, "", location.pathname);
+    setTimeout(() => send(reply
+      ? `Hjælp mig med at svare på mailen fra ${from} med emnet "${subject}" (konto: ${account}, id: ${id}). Læs den og skriv et forslag til svar, som jeg kan godkende.`
+      : `Læs og opsummer mailen fra ${from} med emnet "${subject}" (konto: ${account}, id: ${id}).`), 300);
+  }
+}
+
 /* ================= Start ================= */
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 (async function init() {
@@ -1010,7 +1031,8 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
   if (p.get("connected")) toast(p.get("connected") === "google" ? "Gmail & Kalender forbundet! 🎉" : "Outlook forbundet! 🎉");
   if (p.get("error")) toast("Login mislykkedes – prøv igen");
   if (p.toString()) history.replaceState(null, "", location.pathname + location.hash);
-  if (location.hash === "#husk") setTab("vHusk"); else if (location.hash === "#chat") setTab("vChat");
+  handleHash();
+  addEventListener("hashchange", handleHash);
   renderToday(); renderWhen();
   if (todayData) greetFromData();
   if (!cfg.url) { say(`Hej ${NAME}! Jeg er Fnug 🐹`); openSetup(); }

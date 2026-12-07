@@ -1,5 +1,5 @@
 // Fnug service worker: hurtig opstart, offline-skal og push-beskeder
-const CACHE = "fnug-v3";
+const CACHE = "fnug-v4";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./favicon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -27,14 +27,16 @@ self.addEventListener("push", (e) => {
     tag: d.tag || undefined,
     renotify: !!d.tag,
     icon: "icon-192.png",
-    badge: "icon-192.png",
-    data: { url: d.url || "./" },
+    badge: "badge-96.png",
+    actions: Array.isArray(d.actions) ? d.actions.slice(0, 2) : [],
+    data: { url: d.url || "./", replyUrl: d.replyUrl || d.url || "./" },
     vibrate: [80, 40, 80],
   }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const target = new URL(e.notification.data?.url || "./", self.registration.scope).href;
+  const d = e.notification.data || {};
+  const target = new URL(e.action === "reply" ? d.replyUrl : d.url || "./", self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
     for (const c of list) if (c.url.startsWith(self.registration.scope)) { c.navigate(target); return c.focus(); }
     return self.clients.openWindow(target);
