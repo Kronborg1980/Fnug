@@ -1,0 +1,326 @@
+// Fnug – husk-liste, strøm (elpris + Growatt) og push-beskeder
+import { sendWebPush, createVapidKeys, validateSubscription } from "./web-push.mjs";
+import { normalizeMinTelemetry, normalizeWitTelemetry, witLastData } from "./growatt-telemetry.mjs";
+
+const TZ_DEFAULT = "Atlantic/Faroe";
+const tzOf = (env) => env.TIMEZONE || TZ_DEFAULT;
+
+function fmtLocal(d, tz) {
+  const date = d instanceof Date ? d : new Date(d);
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(date);
+}
+const nowLocal = (env) => fmtLocal(new Date(), tzOf(env)).replace(" ", "T"); // "2026-12-07T18:15"
+
+/* ================= Husk-liste ================= */
+
+export async function getReminders(env) {
+  return JSON.parse((await env.FNUG.get("reminders")) || "[]");
+}
+async function saveReminders(env, list) {
+  await env.FNUG.put("reminders", JSON.stringify(list.slice(-300)));
+}
+// due: "2026-12-08T10:00" eller "2026-12-08" (=> kl. 09:00), lokal tid
+function normDue(due) {
+  if (!due) return null;
+  let s = String(due).trim().replace(" ", "T");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) s += "T09:00";
+  const m = s.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})/);
+  return m ? m[1] : null;
+}
+
+export async function addReminder(env, { text, due }) {
+  text = String(text || "").trim().slice(0, 300);
+  if (!text) throw new Error("Tom påmindelse");
+  const list = await getReminders(env);
+  const item = { id: crypto.randomUUID().slice(0, 8), text, due: normDue(due), done: false, created: nowLocal(env), nags: 0 };
+  list.push(item);
+  await saveReminders(env, list);
+  return item;
+}
+
+export async function updateReminder(env, { id, done, text, due }) {
+  const list = await getReminders(env);
+  const r = list.find((x) => x.id === id);
+  if (!r) throw new Error("Findes ikke");
+  if (done !== undefined) {
+    r.done = !!done;
+    r.doneAt = r.done ? nowLocal(env) : null;
+  }
+  if (text) r.text = String(text).slice(0, 300);
+  if (due !== undefined) {
+    r.due = normDue(due);
+    r.nags = 0;
+    r.lastNag = null;
+  }
+  await saveReminders(env, list);
+  return r;
+}
+
+export async function deleteReminder(env, id) {
+  const list = (await getReminders(env)).filter((x) => x.id !== id);
+  await saveReminders(env, list);
+  return { ok: true };
+}
+
+export async function openReminders(env) {
+  const now = nowLocal(env);
+  return (await getReminders(env))
+    .filter((r) => !r.done)
+    .map((r) => ({ ...r, overdue: !!(r.due && r.due <= now) }))
+    .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+}
+
+/* ================= Elpris ================= */
+
+let priceCache = null; // { at, hours }
+
+async function fetchHourlyPrices(env) {
+  if (priceCache && Date.now() - priceCache.at < 30 * 60000) return priceCache.hours;
+  const area = env.ELPRIS_AREA === "DK2" ? "DK2" : "DK1";
+  let points = [];
+  // 1) Din egen Growatt-app (offentlig prisprognose)
+  try {
+    const base = env.GROWATT_APP_URL || "https://growatt-ai-public.kronborgnielsen.workers.dev";
+    const r = await fetch(`${base}/api/public/price-forecast?area=${area}`, { signal: AbortSignal.timeout(12000) });
+    const j = await r.json();
+    if (j.ok) for (const d of j.days || []) for (const p of d.points || []) points.push({ t: Date.parse(p.time), spot: p.spot, forecast: d.kind === "forecast" });
+  } catch {}
+  // 2) Reserve: Elprisen Lige Nu (i dag + i morgen)
+  if (!points.length) {
+    for (const off of [0, 1]) {
+      const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Copenhagen" }).format(new Date(Date.now() + off * 86400000));
+      const [y, m, d] = day.split("-");
+      try {
+        const r = await fetch(`https://www.elprisenligenu.dk/api/v1/prices/${y}/${m}-${d}_${area}.json`, { signal: AbortSignal.timeout(10000) });
+        if (!r.ok) continue;
+        for (const row of await r.json()) points.push({ t: Date.parse(row.time_start), spot: row.DKK_per_kWh, forecast: false });
+      } catch {}
+    }
+  }
+  // Saml til timer (kilden kan være kvarterspriser)
+  const byHour = new Map();
+  for (const p of points) {
+    if (!Number.isFinite(p.t) || !Number.isFinite(p.spot)) continue;
+    const h = Math.floor(p.t / 3600000) * 3600000;
+    const cur = byHour.get(h) || { t: h, sum: 0, n: 0, forecast: false };
+    cur.sum += p.spot;
+    cur.n++;
+    cur.forecast = cur.forecast || p.forecast;
+    byHour.set(h, cur);
+  }
+  const hours = [...byHour.values()].map((h) => ({ t: h.t, spot: h.sum / h.n, forecast: h.forecast })).sort((a, b) => a.t - b.t);
+  if (!hours.length) throw new Error("Elpriserne kunne ikke hentes lige nu");
+  priceCache = { at: Date.now(), hours };
+  return hours;
+}
+
+const ore = (spot) => Math.round(spot * 1.25 * 1000) / 10; // øre/kWh inkl. moms
+
+function cheapestWindow(hours, duration) {
+  let best = null;
+  for (let i = 0; i + duration <= hours.length; i++) {
+    const w = hours.slice(i, i + duration);
+    if (w[w.length - 1].t - w[0].t !== (duration - 1) * 3600000) continue;
+    const avg = w.reduce((s, h) => s + h.spot, 0) / duration;
+    if (!best || avg < best.avg) best = { avg, start: w[0].t, end: w[w.length - 1].t + 3600000, forecast: w.some((h) => h.forecast) };
+  }
+  return best;
+}
+
+export async function priceSummary(env, { duration_hours = 2, within_hours = 24 } = {}) {
+  const tz = tzOf(env);
+  const all = await fetchHourlyPrices(env);
+  const curStart = Math.floor(Date.now() / 3600000) * 3600000;
+  const ahead = all.filter((h) => h.t >= curStart && h.t < curStart + within_hours * 3600000);
+  const cur = all.find((h) => h.t === curStart);
+  const sorted = ahead.map((h) => h.spot).sort((a, b) => a - b);
+  const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : null;
+  const level = !cur || median === null ? null : cur.spot <= sorted[Math.floor(sorted.length * 0.25)] ? "billig" : cur.spot >= sorted[Math.floor(sorted.length * 0.75)] ? "dyr" : "normal";
+  const win = (n) => {
+    const w = cheapestWindow(ahead, Math.max(1, Math.min(12, Math.round(n))));
+    return w ? { start: fmtLocal(w.start, tz), end: fmtLocal(w.end, tz).slice(11), avg_ore: ore(w.avg), forecast: w.forecast } : null;
+  };
+  return {
+    unit: "øre/kWh, spotpris inkl. moms – uden nettarif og elafgift (nettarif er typisk højest kl. 17–21)",
+    area: env.ELPRIS_AREA || "DK1",
+    now: cur ? { ore: ore(cur.spot), level } : null,
+    cheapest: win(duration_hours),
+    cheapest_2h: win(2),
+    cheapest_4h: win(4),
+    next_hours: ahead.slice(0, 24).map((h) => ({ time: fmtLocal(h.t, tz).slice(11), ore: ore(h.spot), forecast: h.forecast || undefined })),
+  };
+}
+
+/* ================= Growatt: sol, forbrug, batteri ================= */
+
+const GROWATT = "https://openapi.growatt.com";
+let energyCache = null;
+
+async function growattPost(env, path, body) {
+  const r = await fetch(GROWATT + path, {
+    method: "POST",
+    headers: { token: env.GROWATT_API_TOKEN, accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(body),
+    signal: AbortSignal.timeout(13000),
+  });
+  if (!r.ok) throw new Error("Growatt HTTP " + r.status);
+  const j = await r.json();
+  const code = Number(j?.code ?? j?.error_code ?? 0);
+  if (code === 10012) throw new Error("Growatt beder om en lille pause – prøv igen om et minut");
+  if (code !== 0) throw new Error("Growatt afviste (kode " + code + ")");
+  return j;
+}
+
+async function findDevice(env) {
+  if (env.GROWATT_DEVICE_SN) return { sn: env.GROWATT_DEVICE_SN, type: (env.GROWATT_DEVICE_TYPE || "min").toLowerCase() };
+  const saved = JSON.parse((await env.FNUG.get("growatt:device")) || "null");
+  if (saved) return saved;
+  const list = await growattPost(env, "/v4/new-api/queryDeviceList", { page: "1" });
+  const found = [];
+  const walk = (v, depth = 0) => {
+    if (depth > 4 || !v || typeof v !== "object") return;
+    if (Array.isArray(v)) return v.forEach((x) => walk(x, depth + 1));
+    if (typeof v.deviceSn === "string" && v.deviceType) found.push({ sn: v.deviceSn, type: String(v.deviceType).toLowerCase() });
+    else Object.values(v).forEach((x) => walk(x, depth + 1));
+  };
+  walk(list.data);
+  const dev = found.find((d) => ["min", "tlx", "wit", "sph", "mix"].includes(d.type)) || found[0];
+  if (!dev) throw new Error("Fandt ingen inverter på din Growatt-konto");
+  await env.FNUG.put("growatt:device", JSON.stringify(dev));
+  return dev;
+}
+
+export async function houseEnergy(env) {
+  if (!env.GROWATT_API_TOKEN) throw new Error("GROWATT_API_TOKEN mangler i Fnugs worker");
+  if (energyCache && Date.now() - energyCache.at < 2 * 60000) return energyCache.data;
+  const dev = await findDevice(env);
+  const type = dev.type === "tlx" ? "min" : dev.type;
+  const j = await growattPost(env, "/v4/new-api/queryLastData", { deviceType: type, deviceSn: dev.sn });
+  let t;
+  if (type === "wit") t = normalizeWitTelemetry(witLastData(j));
+  else {
+    const d = j.data;
+    const list = Array.isArray(d?.min) ? d.min : Array.isArray(d?.tlx) ? d.tlx : Array.isArray(d?.[type]) ? d[type] : Array.isArray(d) ? d : d ? [d] : [];
+    t = normalizeMinTelemetry(list[0]);
+  }
+  const capacity = Number(env.BATTERY_KWH || 15);
+  const data = {
+    solar_kw: t.solarKw,
+    house_kw: t.homeKw,
+    grid_kw: t.gridKw,
+    grid: t.gridDirection,
+    battery_pct: t.socPct,
+    battery_kw: t.batteryKw,
+    battery: t.batteryDirection,
+    battery_kwh_left: t.socPct != null ? Math.round((capacity * t.socPct) / 10) / 10 : null,
+    battery_capacity_kwh: capacity,
+    solar_today_kwh: t.pvTodayKwh,
+    measured: t.measurementTime,
+  };
+  energyCache = { at: Date.now(), data };
+  return data;
+}
+
+/* ================= Push-beskeder ================= */
+
+async function vapid(env) {
+  let keys = JSON.parse((await env.FNUG.get("vapid")) || "null");
+  if (!keys) {
+    keys = await createVapidKeys();
+    await env.FNUG.put("vapid", JSON.stringify(keys));
+  }
+  return keys;
+}
+export async function pushKey(env) {
+  return { publicKey: (await vapid(env)).publicKey };
+}
+export async function pushSubscribe(env, sub) {
+  const clean = validateSubscription(sub);
+  const subs = JSON.parse((await env.FNUG.get("push:subs")) || "[]").filter((s) => s.endpoint !== clean.endpoint);
+  subs.push(clean);
+  await env.FNUG.put("push:subs", JSON.stringify(subs.slice(-10)));
+  return { ok: true, devices: subs.length };
+}
+export async function pushSend(env, msgs) {
+  if (!msgs.length) return [];
+  const subs = JSON.parse((await env.FNUG.get("push:subs")) || "[]");
+  if (!subs.length) return [];
+  const keys = await vapid(env);
+  const results = [];
+  const keep = [];
+  for (const s of subs) {
+    let expired = false;
+    for (const m of msgs) {
+      const r = await sendWebPush(s, keys, m);
+      results.push(r.state);
+      if (r.state === "expired") expired = true;
+    }
+    if (!expired) keep.push(s);
+  }
+  if (keep.length !== subs.length) await env.FNUG.put("push:subs", JSON.stringify(keep));
+  return results;
+}
+
+/* ================= Cron (hver 5. minut) ================= */
+
+export async function runCron(env, { listEvents }) {
+  const subs = JSON.parse((await env.FNUG.get("push:subs")) || "[]");
+  if (!subs.length) return;
+  const tz = tzOf(env);
+  const now = nowLocal(env);
+  const msgs = [];
+
+  // 1) Husk-liste: ved tidspunkt + "har du glemt det?" efter 2 timer (højst 3 gange)
+  const list = await getReminders(env);
+  let changed = false;
+  for (const r of list) {
+    if (r.done || !r.due || r.due > now) continue;
+    const last = r.lastNag ? Date.parse(r.lastNagUtc || 0) : 0;
+    if (!r.nags || (r.nags < 3 && Date.now() - last >= 2 * 3600000)) {
+      msgs.push({ title: r.nags ? "Har du glemt det? 🐹" : "Husk 🐹", body: r.text, tag: "rem-" + r.id, url: "./#husk" });
+      r.nags = (r.nags || 0) + 1;
+      r.lastNag = now;
+      r.lastNagUtc = new Date().toISOString();
+      changed = true;
+    }
+  }
+  if (changed) await saveReminders(env, list);
+
+  // 2) Aftaler: besked ca. 10-15 min før
+  try {
+    const soon = fmtLocal(new Date(Date.now() + 16 * 60000), tz).replace(" ", "T");
+    const events = await listEvents(now, soon);
+    for (const e of events) {
+      if (e.allDay || !e.start || e.error) continue;
+      const start = e.start.replace(" ", "T");
+      if (start <= now || start > soon) continue;
+      const key = `evn:${e.id}:${start}`;
+      if (await env.FNUG.get(key)) continue;
+      await env.FNUG.put(key, "1", { expirationTtl: 86400 });
+      const mins = Math.max(1, Math.round((Date.parse(start + ":00Z") - Date.parse(now + ":00Z")) / 60000));
+      msgs.push({ title: `Om ${mins} min: ${e.title}`, body: e.location ? "📍 " + e.location : "Fnug minder dig om din aftale", tag: "ev-" + e.id, url: "./" });
+    }
+  } catch {}
+
+  // 3) Morgenbrief én gang om dagen
+  const day = now.slice(0, 10);
+  const hm = now.slice(11, 16);
+  if (hm >= (env.MORNING_TIME || "07:00") && hm < "11:00" && !(await env.FNUG.get("brief:" + day))) {
+    await env.FNUG.put("brief:" + day, "1", { expirationTtl: 172800 });
+    const parts = [];
+    try {
+      const ev = (await listEvents(day + "T00:00", day + "T23:59")).filter((e) => !e.error);
+      parts.push(ev.length ? `${ev.length} aftale${ev.length > 1 ? "r" : ""} i dag – første: ${(ev[0].start || "").slice(11) || "hele dagen"} ${ev[0].title}` : "Ingen aftaler i dag");
+    } catch {}
+    const open = await openReminders(env);
+    const todayTodo = open.filter((r) => r.due && r.due.slice(0, 10) <= day).length;
+    if (todayTodo) parts.push(`${todayTodo} ting at huske`);
+    try {
+      const p = await priceSummary(env, { duration_hours: 2, within_hours: 16 });
+      if (p.cheapest) parts.push(`Billigst strøm: ${p.cheapest.start.slice(11)}–${p.cheapest.end}`);
+    } catch {}
+    msgs.push({ title: "God morgen ☀️", body: parts.join(" · ") || "Fnug er klar til en ny dag", tag: "brief", url: "./" });
+  }
+
+  await pushSend(env, msgs);
+}

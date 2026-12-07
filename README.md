@@ -68,6 +68,21 @@ Tjek `APP_URL` og `ALLOWED_ORIGIN` i `wrangler.toml`, så de passer til din GitH
 
 Du kan trykke **Prøv demo** for at se Fnug uden opsætning.
 
+
+## Nyt: dagshjælper 🐹
+- **I dag**: næste aftale med nedtælling, dagens plan, mails, strøm og husk-liste
+- **Husk**: skriv eller indtal (🎙️) – Fnug forstår "i morgen kl. 10" og sender push, når det er tid. Er det ikke krydset af, spørger Fnug igen efter 2 timer (højst 3 gange)
+- **Strøm**: elpris nu + billigste tid til tøjvask (2 t) og elbil (4 t) – hentet fra din Growatt-apps offentlige prisprognose
+- **Solceller/batteri**: live fra Growatt (kræver secret `GROWATT_API_TOKEN` – samme token som i din Growatt-app)
+- **Morgenbrief** som push kl. 07 (ændres med `MORNING_TIME`)
+- **Tale**: tal til Fnug, og slå "Læs svar højt" til under ⚙️
+
+### Installér på telefonen
+- **iPhone**: åbn siden i Safari → Del → *Føj til hjemmeskærm*. Åbn Fnug fra ikonet → ⚙️ → *Push-påmindelser: Slå til*
+- **Android**: åbn i Chrome → ⋮ → *Installér app* → ⚙️ → *Slå til*
+
+> En "rigtig" hjemmeskærm-widget kræver en native app (fx Capacitor som NeuroMatrix). Web-appen giver i stedet push-beskeder og genveje (tryk længe på ikonet).
+
 ## Det kan Fnug
 | Opgave | Sker |
 |---|---|

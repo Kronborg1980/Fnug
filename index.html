@@ -3,221 +3,359 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FFF6EC">
+<meta name="theme-color" content="#FFF3E6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Fnug">
-<title>Fnug – din lille hjælper</title>
+<meta name="description" content="Fnug – din lille hjælper til mail, kalender, husk-liste og strøm">
+<title>Fnug 🐹</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#FFF6EC; --card:#FFFFFF; --ink:#3B2F4A; --soft:#8A7F96;
-  --peach:#FFB38A; --peach2:#FFD9C2; --mint:#7FD6C2; --mint2:#5BBFA8; --mint3:#E6F7F2;
-  --pink:#FF8FA3; --line:#F1E4D6; --shadow:0 6px 20px rgba(59,47,74,.08);
+  --bg:#FFF3E6; --bg2:#FFE6D3; --card:#FFFFFF; --ink:#3B2F4A; --soft:#8A7F96;
+  --peach:#FFB38A; --mint:#7FD6C2; --mint2:#5BBFA8; --mint3:#E4F6F0;
+  --pink:#FF8FA3; --red:#E5566E; --sun:#FFC94D; --line:#F1E2D3;
+  --shadow:0 8px 24px rgba(59,47,74,.08), 0 1px 3px rgba(59,47,74,.05);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif}
-body{display:flex;justify-content:center}
-.app{width:100%;max-width:560px;height:100dvh;display:flex;flex-direction:column;position:relative}
+body{display:flex;justify-content:center;overscroll-behavior-y:none}
+button{font-family:inherit;color:inherit}
+.app{width:100%;max-width:560px;height:100dvh;display:flex;flex-direction:column;position:relative;overflow:hidden}
 
-/* Header */
-header{padding:calc(10px + env(safe-area-inset-top)) 16px 8px;display:flex;align-items:flex-end;gap:10px;
-  background:linear-gradient(180deg,#FFEBDD 0%,var(--bg) 100%);border-bottom:1px solid var(--line)}
-.mascot{width:96px;height:96px;flex:0 0 auto;cursor:pointer}
-.hello{flex:1;min-width:0;padding-bottom:6px;padding-right:44px}
-.bubble-top{background:var(--card);border-radius:18px 18px 18px 4px;padding:10px 14px;box-shadow:var(--shadow);
-  font-weight:700;font-size:15px;line-height:1.35;position:relative}
+/* ---------- Header med Fnug ---------- */
+header{position:relative;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;display:flex;align-items:center;gap:6px;
+  background:radial-gradient(120% 100% at 20% 0%,#FFE1CC 0%,var(--bg) 70%)}
+.stage{width:118px;height:118px;flex:0 0 auto;perspective:520px;cursor:pointer;touch-action:manipulation}
+.tilt{width:100%;height:100%;transform-style:preserve-3d;transition:transform .12s ease-out;will-change:transform}
+.tilt svg{width:100%;height:100%;overflow:visible}
+.hello{flex:1;min-width:0;padding-right:40px}
+.bubble{position:relative;background:var(--card);border-radius:20px 20px 20px 6px;padding:11px 14px;box-shadow:var(--shadow);
+  font-weight:800;font-size:15px;line-height:1.35;animation:pop .35s ease-out}
 .chips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-.chip{font-size:12px;font-weight:800;padding:4px 10px;border-radius:99px;background:#fff;border:1.5px solid var(--line);color:var(--soft);cursor:pointer}
+.chip{font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:99px;background:#fff;border:1.5px solid var(--line);color:var(--soft);cursor:pointer}
 .chip.on{background:var(--mint3);border-color:var(--mint);color:#2E8C77}
 .gear{position:absolute;right:12px;top:calc(10px + env(safe-area-inset-top));border:0;background:#fff;width:38px;height:38px;border-radius:50%;
-  box-shadow:var(--shadow);font-size:18px;cursor:pointer}
+  box-shadow:var(--shadow);font-size:17px;cursor:pointer}
 
-/* Chat */
-main{flex:1;overflow-y:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
-.msg{max-width:86%;padding:10px 14px;border-radius:18px;line-height:1.45;font-size:15px;white-space:normal;word-wrap:break-word;animation:pop .25s ease-out}
+/* ---------- Visninger ---------- */
+.views{flex:1;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;overflow-y:auto;padding:8px 14px 16px;display:none;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}
+.view.on{display:block;animation:fade .25s ease-out}
+#vChat.on{display:flex;flex-direction:column;gap:10px}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes pop{from{transform:translateY(6px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+
+/* ---------- Kort ---------- */
+.card{background:var(--card);border-radius:22px;padding:14px 16px;box-shadow:var(--shadow);margin-bottom:12px;animation:pop .3s ease-out}
+.card h3{margin:0 0 8px;font-size:13px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:var(--soft);display:flex;align-items:center;gap:6px}
+.card h3 .more{margin-left:auto;text-transform:none;letter-spacing:0;font-size:12px;color:var(--mint2);cursor:pointer}
+.big{font-size:22px;font-weight:900;line-height:1.2}
+.sub{color:var(--soft);font-weight:700;font-size:14px}
+.empty{color:var(--soft);font-weight:700;font-size:14px;padding:4px 0}
+
+.next{display:flex;align-items:center;gap:12px}
+.next .count{min-width:66px;height:66px;border-radius:20px;background:linear-gradient(145deg,#FFD2B6,#FFB38A);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;font-weight:900;box-shadow:inset 0 -3px 0 rgba(0,0,0,.06)}
+.next .count b{font-size:22px;line-height:1}.next .count small{font-size:11px;opacity:.8}
+
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line);font-weight:700;font-size:15px}
+.tl li:last-child{border:0}
+.tl .t{min-width:48px;font-weight:900;color:var(--mint2)}
+.tl li.past{opacity:.45}
+.tl li.now .t{color:var(--red)}
+.tl .loc{display:block;color:var(--soft);font-size:12.5px;font-weight:700}
+
+/* Strøm */
+.energy{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+.en{background:var(--bg);border-radius:16px;padding:10px 8px;text-align:center}
+.en .ic{font-size:20px}.en b{display:block;font-size:18px;font-weight:900}.en small{color:var(--soft);font-weight:800;font-size:11.5px}
+.batt{height:8px;border-radius:9px;background:#EFE4DA;overflow:hidden;margin-top:6px}
+.batt i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--mint),var(--mint2))}
+.price-now{display:flex;align-items:baseline;gap:8px;margin:2px 0 8px}
+.lvl{font-size:12px;font-weight:900;padding:3px 9px;border-radius:99px}
+.lvl.billig{background:var(--mint3);color:#2E8C77}.lvl.normal{background:#FFF1D6;color:#A26A00}.lvl.dyr{background:#FFE3E8;color:var(--red)}
+.bars{display:flex;align-items:flex-end;gap:2px;height:56px;margin:6px 0 4px}
+.bars i{flex:1;border-radius:4px 4px 2px 2px;background:#E9DCCF;min-height:4px}
+.bars i.cheap{background:var(--mint)}.bars i.cur{background:var(--peach)}.bars i.fc{opacity:.55}
+.bars-x{display:flex;justify-content:space-between;color:var(--soft);font-size:11px;font-weight:800}
+.tips{display:grid;gap:6px;margin-top:8px}
+.tip{display:flex;gap:10px;align-items:center;background:var(--bg);border-radius:14px;padding:9px 12px;font-weight:800;font-size:14px}
+.tip span{font-size:20px}.tip small{display:block;color:var(--soft);font-weight:700;font-size:12px}
+
+/* Mails */
+.mail{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);cursor:pointer}
+.mail:last-child{border:0}
+.mail .av{width:34px;height:34px;border-radius:12px;background:var(--mint3);display:flex;align-items:center;justify-content:center;font-weight:900;color:#2E8C77;flex:0 0 auto}
+.mail .tx{min-width:0;flex:1}.mail .tx b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail .tx small{display:block;color:var(--soft);font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{display:inline-flex;gap:6px;align-items:center;background:var(--bg);border-radius:99px;padding:5px 10px;font-weight:800;font-size:13px;margin-right:6px}
+
+.brief-btn{width:100%;border:0;border-radius:18px;padding:14px;font-weight:900;font-size:15px;cursor:pointer;
+  background:linear-gradient(135deg,#FFD2B6,#FFB38A);box-shadow:var(--shadow)}
+.refresh{display:block;margin:4px auto 0;border:0;background:none;color:var(--soft);font-weight:800;font-size:13px;cursor:pointer}
+
+/* ---------- Husk ---------- */
+.add{display:flex;gap:8px;align-items:center}
+.add input{flex:1;border:2px solid var(--line);border-radius:16px;padding:12px 14px;font:700 16px Nunito,sans-serif;color:var(--ink);background:#fff;outline:none;min-width:0}
+.add input:focus{border-color:var(--mint)}
+.whenchips{display:flex;gap:6px;overflow-x:auto;margin:10px 0 2px;scrollbar-width:none}
+.whenchips::-webkit-scrollbar{display:none}
+.wc{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:6px 11px;font-weight:800;font-size:13px;cursor:pointer}
+.wc.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.dict{width:100%;margin-top:10px;border:0;border-radius:18px;padding:14px;font-weight:900;font-size:15px;cursor:pointer;background:var(--mint3);color:#2E8C77}
+.dict.rec{background:var(--red);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(229,86,110,.45)}50%{box-shadow:0 0 0 10px rgba(229,86,110,0)}}
+.todo{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line);animation:pop .25s ease-out}
+.todo:last-child{border:0}
+.chk{width:28px;height:28px;border-radius:10px;border:2.5px solid var(--mint);background:#fff;flex:0 0 auto;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff}
+.todo.done .chk{background:var(--mint2);border-color:var(--mint2)}
+.todo.done .tt{text-decoration:line-through;opacity:.5}
+.todo .tt{flex:1;font-weight:800;font-size:15px;min-width:0}
+.todo .tt small{display:block;font-weight:800;font-size:12px;color:var(--soft)}
+.todo.over .tt small{color:var(--red)}
+.todo .x{border:0;background:none;color:#C9BDB1;font-size:20px;cursor:pointer;padding:4px}
+.grp{font-size:12px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;margin:6px 0 0;color:var(--soft)}
+.grp.red{color:var(--red)}
+
+/* ---------- Chat ---------- */
+.msg{max-width:86%;padding:10px 14px;border-radius:18px;line-height:1.45;font-size:15px;word-wrap:break-word;animation:pop .25s ease-out}
 .msg.user{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:6px}
 .msg.bot{align-self:flex-start;background:var(--card);box-shadow:var(--shadow);border-bottom-left-radius:6px}
 .msg.err{background:#FFE9EC;color:#B23A50}
-.msg b{font-weight:800}
+.msg b{font-weight:900}
 .typing{align-self:flex-start;background:var(--card);box-shadow:var(--shadow);border-radius:18px;padding:12px 16px;display:flex;gap:5px}
 .typing i{width:8px;height:8px;border-radius:50%;background:var(--peach);animation:dot 1s infinite ease-in-out}
 .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
 @keyframes dot{0%,80%,100%{transform:translateY(0);opacity:.5}40%{transform:translateY(-5px);opacity:1}}
-@keyframes pop{from{transform:translateY(6px) scale(.98);opacity:0}to{transform:none;opacity:1}}
-
-/* Handlingskort */
 .action{align-self:stretch;background:#fff;border:2px solid var(--mint);border-radius:18px;padding:12px 14px;box-shadow:var(--shadow);animation:pop .25s ease-out}
 .action h4{margin:0 0 6px;font-size:15px;font-weight:900}
-.action .ln{font-size:14px;color:var(--ink);opacity:.85}
-.action .ln:first-of-type{font-weight:800;opacity:1}
+.action .ln{font-size:14px;opacity:.85}.action .ln:first-of-type{font-weight:800;opacity:1}
 .action pre{white-space:pre-wrap;font-family:inherit;font-size:14px;background:var(--mint3);border-radius:12px;padding:10px;margin:8px 0 0;max-height:220px;overflow:auto}
 .action .btns{display:flex;gap:8px;margin-top:10px}
 .action .state{margin-top:8px;font-weight:800;font-size:14px}
 .action.done{border-color:var(--line);opacity:.75}
 .btn{border:0;border-radius:14px;padding:10px 16px;font:800 15px Nunito,sans-serif;cursor:pointer}
-.btn.yes{background:var(--mint2);color:#fff;flex:1}
-.btn.no{background:#F3ECE4;color:var(--ink)}
-.btn.peach{background:var(--peach);color:var(--ink)}
+.btn.yes{background:var(--mint2);color:#fff;flex:1}.btn.no{background:#F3ECE4}.btn.peach{background:var(--peach)}
 .btn:disabled{opacity:.5}
-
-/* Hurtigknapper + input */
-.quick{display:flex;gap:8px;overflow-x:auto;padding:6px 14px;scrollbar-width:none}
+.dock{border-top:1px solid var(--line);background:rgba(255,243,230,.92);backdrop-filter:blur(10px)}
+.quick{display:flex;gap:8px;overflow-x:auto;padding:8px 14px 0;scrollbar-width:none}
 .quick::-webkit-scrollbar{display:none}
-.q{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:8px 13px;font:800 13px Nunito,sans-serif;color:var(--ink);cursor:pointer}
-.q:active{transform:scale(.96)}
-.composer{display:flex;gap:8px;padding:8px 14px calc(12px + env(safe-area-inset-bottom));align-items:flex-end}
-textarea{flex:1;resize:none;border:2px solid var(--line);border-radius:20px;padding:11px 14px;font:600 16px Nunito,sans-serif;
-  color:var(--ink);background:#fff;max-height:140px;outline:none}
+.q{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:7px 12px;font-weight:800;font-size:13px;cursor:pointer}
+.composer{display:flex;gap:8px;padding:8px 14px;align-items:flex-end}
+textarea{flex:1;resize:none;border:2px solid var(--line);border-radius:20px;padding:11px 14px;font:700 16px Nunito,sans-serif;color:var(--ink);background:#fff;max-height:140px;outline:none}
 textarea:focus{border-color:var(--mint)}
-.send{width:46px;height:46px;border-radius:50%;border:0;background:var(--peach);font-size:20px;cursor:pointer;flex:0 0 auto;box-shadow:var(--shadow)}
+.round{width:46px;height:46px;border-radius:50%;border:0;font-size:19px;cursor:pointer;flex:0 0 auto;box-shadow:var(--shadow);background:#fff}
+.round.send{background:var(--peach)}
+.round.rec{background:var(--red);color:#fff;animation:pulse 1.2s infinite}
+#chatDock{display:none}
+#chatDock.on{display:block}
 
-/* Ark (indstillinger) */
+/* ---------- Faneblade ---------- */
+nav{display:flex;justify-content:space-around;padding:6px 10px calc(6px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+nav button{flex:1;border:0;background:none;padding:6px 0;border-radius:14px;font-weight:900;font-size:12px;color:var(--soft);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+nav button span{font-size:21px;line-height:1;transition:transform .2s}
+nav button.on{color:var(--ink)}
+nav button.on span{transform:translateY(-2px) scale(1.12)}
+nav .badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:10.5px;min-width:17px;height:17px;border-radius:9px;display:none;align-items:center;justify-content:center;padding:0 4px}
+nav .badge.show{display:flex}
+
+/* ---------- Ark ---------- */
 .sheet-bg{position:fixed;inset:0;background:rgba(59,47,74,.35);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .sheet-bg.show{display:flex}
-.sheet{width:100%;max-width:560px;background:var(--bg);border-radius:26px 26px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));
-  animation:up .25s ease-out;max-height:90dvh;overflow:auto}
+.sheet{width:100%;max-width:560px;background:var(--bg);border-radius:26px 26px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));animation:up .25s ease-out;max-height:90dvh;overflow:auto}
 @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 .sheet h3{margin:0 0 4px;font-weight:900;font-size:20px}
 .sheet p{margin:0 0 14px;color:var(--soft);font-size:14px}
 .sheet label{display:block;font-weight:800;font-size:13px;margin:10px 0 4px}
-.sheet input{width:100%;border:2px solid var(--line);border-radius:14px;padding:11px 12px;font:600 15px Nunito,sans-serif;background:#fff;color:var(--ink);outline:none}
-.sheet input:focus{border-color:var(--mint)}
+.sheet input{width:100%;border:2px solid var(--line);border-radius:14px;padding:11px 12px;font:700 15px Nunito,sans-serif;background:#fff;color:var(--ink);outline:none}
 .acct{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:12px;margin-top:8px;box-shadow:var(--shadow)}
-.acct .ic{font-size:22px}
-.acct .nm{flex:1;font-weight:800;font-size:15px}
-.acct .nm small{display:block;font-weight:600;color:var(--soft);font-size:12px}
-.row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
-.toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:99px;
-  font-weight:800;font-size:14px;z-index:20;animation:pop .2s ease-out}
+.acct .ic{font-size:22px}.acct .nm{flex:1;font-weight:800;font-size:15px}
+.acct .nm small{display:block;font-weight:700;color:var(--soft);font-size:12px}
+.sw{width:48px;height:28px;border-radius:99px;background:#E3D8CD;position:relative;border:0;cursor:pointer;flex:0 0 auto}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.sw.on{background:var(--mint2)}.sw.on::after{left:23px}
+.rowb{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:99px;font-weight:800;font-size:14px;z-index:20;animation:pop .2s ease-out;max-width:90vw;text-align:center}
 
 /* ---------- Fnug-animationer ---------- */
-.fnug .float{transform-origin:100px 180px;animation:bob 2.6s ease-in-out infinite}
-.fnug .eyes{transform-origin:100px 104px;animation:blink 4.2s infinite}
-.fnug .ear-l{transform-origin:58px 70px}
-.fnug .ear-r{transform-origin:142px 70px}
-.fnug .arm-r{transform-origin:156px 120px}
-.fnug .shadow{transform-origin:100px 186px;animation:shadow 2.6s ease-in-out infinite}
-.fnug .zz{opacity:0}
+.fnug .float{transform-origin:100px 182px;animation:bob 3s ease-in-out infinite}
+.fnug .blink{transform-origin:100px 104px;animation:blink 4.6s infinite}
+.fnug .ear-l{transform-origin:56px 72px}.fnug .ear-r{transform-origin:144px 72px}
+.fnug .arm-r{transform-origin:154px 118px}
+.fnug .gshadow{transform-origin:100px 190px;animation:shadow 3s ease-in-out infinite}
+.fnug .dots,.fnug .zz,.fnug .ring{opacity:0;transition:opacity .2s}
+.fnug .face{transition:transform .15s ease-out}
 @keyframes bob{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-5px) scale(.985,1.015)}}
-@keyframes shadow{0%,100%{transform:scale(1)}50%{transform:scale(.9)}}
-@keyframes blink{0%,46%,50%,100%{transform:scaleY(1)}48%{transform:scaleY(.1)}}
+@keyframes shadow{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(.88);opacity:.6}}
+@keyframes blink{0%,45%,49%,100%{transform:scaleY(1)}47%{transform:scaleY(.08)}}
 .fnug.thinking .float{animation:sway 1.1s ease-in-out infinite}
-.fnug.thinking .ear-l{animation:earL .55s ease-in-out infinite alternate}
-.fnug.thinking .ear-r{animation:earR .55s ease-in-out infinite alternate}
-.fnug.thinking .zz{opacity:1}
-.fnug.thinking .zz circle{animation:dot 1s infinite ease-in-out}
-.fnug.thinking .zz circle:nth-child(2){animation-delay:.15s}
-.fnug.thinking .zz circle:nth-child(3){animation-delay:.3s}
+.fnug.thinking .ear-l{animation:earL .5s ease-in-out infinite alternate}
+.fnug.thinking .ear-r{animation:earR .5s ease-in-out infinite alternate}
+.fnug.thinking .dots{opacity:1}
+.fnug.thinking .dots circle{animation:dot 1s infinite ease-in-out}
+.fnug.thinking .dots circle:nth-child(2){animation-delay:.15s}.fnug.thinking .dots circle:nth-child(3){animation-delay:.3s}
 @keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
-@keyframes earL{to{transform:rotate(-14deg)}}
-@keyframes earR{to{transform:rotate(14deg)}}
-.fnug.happy .float{animation:hop .5s ease-out 2}
-.fnug.happy .arm-r{animation:wave .25s ease-in-out 4 alternate}
-.fnug.happy .eyes{animation:none}
-.fnug .smile-eyes{opacity:0}
-.fnug.happy .smile-eyes{opacity:1}
-.fnug.happy .open-eyes{opacity:0}
-@keyframes hop{0%,100%{transform:translateY(0) scale(1,1)}30%{transform:translateY(0) scale(1.06,.92)}60%{transform:translateY(-16px) scale(.96,1.05)}}
-@keyframes wave{from{transform:rotate(0)}to{transform:rotate(-28deg)}}
+@keyframes earL{to{transform:rotate(-14deg)}}@keyframes earR{to{transform:rotate(14deg)}}
+.fnug.happy .float{animation:hop .55s ease-out 2}
+.fnug.happy .arm-r{animation:wave .22s ease-in-out 6 alternate}
+.fnug.happy .blink{animation:none}
+.fnug .smile-eyes{opacity:0}.fnug.happy .smile-eyes{opacity:1}.fnug.happy .open-eyes{opacity:0}
+@keyframes hop{0%,100%{transform:translateY(0) scale(1,1)}30%{transform:translateY(0) scale(1.07,.9)}60%{transform:translateY(-18px) scale(.95,1.06)}}
+@keyframes wave{from{transform:rotate(0)}to{transform:rotate(-30deg)}}
+.fnug.listening .ring{opacity:1}
+.fnug.listening .ring circle{animation:ring 1.4s ease-out infinite;transform-origin:100px 110px}
+.fnug.listening .ring circle:nth-child(2){animation-delay:.7s}
+.fnug.listening .ear-l{transform:rotate(-10deg)}.fnug.listening .ear-r{transform:rotate(10deg)}
+@keyframes ring{from{transform:scale(.7);opacity:.7}to{transform:scale(1.25);opacity:0}}
+.fnug.sleepy .open-eyes{opacity:0}.fnug.sleepy .sleep-eyes{opacity:1}.fnug.sleepy .zz{opacity:1}
+.fnug .sleep-eyes{opacity:0}
+.fnug.sleepy .zz text{animation:zz 2.4s ease-in-out infinite}
+.fnug.sleepy .zz text:nth-child(2){animation-delay:.8s}
+@keyframes zz{0%{opacity:0;transform:translate(0,6px)}40%{opacity:1}100%{opacity:0;transform:translate(8px,-10px)}}
 @media (prefers-reduced-motion:reduce){.fnug *{animation:none!important}}
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <svg class="mascot fnug" id="fnug" viewBox="0 0 200 200" aria-label="Fnug">
-      <defs>
-        <radialGradient id="fBody" cx="38%" cy="32%" r="75%">
-          <stop offset="0" stop-color="#FFE3D1"/><stop offset=".6" stop-color="#FFC09C"/><stop offset="1" stop-color="#FFA97E"/>
-        </radialGradient>
-        <linearGradient id="fCap" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#9BE3D2"/><stop offset="1" stop-color="#6CCBB5"/>
-        </linearGradient>
-      </defs>
-      <ellipse class="shadow" cx="100" cy="188" rx="50" ry="7" fill="#3B2F4A" opacity=".12"/>
-      <g class="zz">
-        <circle cx="160" cy="34" r="5" fill="#FFB38A"/><circle cx="174" cy="24" r="5" fill="#FFB38A"/><circle cx="188" cy="14" r="5" fill="#FFB38A"/>
-      </g>
-      <g class="float">
-        <!-- fødder -->
-        <ellipse cx="76" cy="178" rx="15" ry="8" fill="#F59A6E"/>
-        <ellipse cx="124" cy="178" rx="15" ry="8" fill="#F59A6E"/>
-        <!-- ører -->
-        <g class="ear-l"><circle cx="54" cy="62" r="19" fill="#FFAF85"/><circle cx="54" cy="62" r="10.5" fill="#FF8FA3" opacity=".65"/></g>
-        <g class="ear-r"><circle cx="146" cy="62" r="19" fill="#FFAF85"/><circle cx="146" cy="62" r="10.5" fill="#FF8FA3" opacity=".65"/></g>
-        <!-- arm (venstre) -->
-        <ellipse cx="42" cy="132" rx="10" ry="15" fill="#FFAF85" transform="rotate(18 42 132)"/>
-        <!-- krop -->
-        <ellipse cx="100" cy="114" rx="64" ry="64" fill="url(#fBody)"/>
-        <ellipse cx="100" cy="138" rx="40" ry="33" fill="#FFF4E6"/>
-        <!-- ansigt -->
-        <g class="eyes">
-          <g class="open-eyes">
-            <ellipse cx="78" cy="104" rx="9.5" ry="11.5" fill="#3B2F4A"/>
-            <circle cx="81.5" cy="99" r="3.8" fill="#fff"/><circle cx="75" cy="109" r="1.7" fill="#fff"/>
-            <ellipse cx="122" cy="104" rx="9.5" ry="11.5" fill="#3B2F4A"/>
-            <circle cx="125.5" cy="99" r="3.8" fill="#fff"/><circle cx="119" cy="109" r="1.7" fill="#fff"/>
+    <div class="stage" id="stage" aria-label="Fnug">
+      <div class="tilt" id="tilt">
+        <svg class="fnug" id="fnug" viewBox="0 0 200 200">
+          <defs>
+            <radialGradient id="gBody" cx="36%" cy="28%" r="82%">
+              <stop offset="0" stop-color="#FFF4EA"/><stop offset=".3" stop-color="#FFD6BC"/><stop offset=".7" stop-color="#FFB28A"/><stop offset="1" stop-color="#E5835B"/>
+            </radialGradient>
+            <radialGradient id="gBelly" cx="45%" cy="32%" r="75%">
+              <stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#FFF5EA"/><stop offset="1" stop-color="#F3D9C2"/>
+            </radialGradient>
+            <radialGradient id="gEar" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#FFD1B4"/><stop offset="1" stop-color="#E5835B"/></radialGradient>
+            <radialGradient id="gEarIn" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#FFC2CE"/><stop offset="1" stop-color="#F07892"/></radialGradient>
+            <radialGradient id="gEye" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#6E5D86"/><stop offset=".6" stop-color="#2F2442"/><stop offset="1" stop-color="#1A1226"/></radialGradient>
+            <radialGradient id="gCheek" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FF8FA3" stop-opacity=".8"/><stop offset="1" stop-color="#FF8FA3" stop-opacity="0"/></radialGradient>
+            <radialGradient id="gCap" cx="34%" cy="22%" r="90%"><stop offset="0" stop-color="#D2FAF0"/><stop offset=".45" stop-color="#86DCC8"/><stop offset="1" stop-color="#3C9883"/></radialGradient>
+            <linearGradient id="gBand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5EC3AC"/><stop offset="1" stop-color="#3A927E"/></linearGradient>
+            <linearGradient id="gBrim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4AAA94"/><stop offset="1" stop-color="#2F7D6B"/></linearGradient>
+            <radialGradient id="gPom" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FFD0DA"/><stop offset="1" stop-color="#EE6F8B"/></radialGradient>
+            <radialGradient id="gFoot" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#FFC3A0"/><stop offset="1" stop-color="#D9714B"/></radialGradient>
+            <radialGradient id="gBag" cx="35%" cy="25%" r="85%"><stop offset="0" stop-color="#B8F2E4"/><stop offset=".5" stop-color="#7FD6C2"/><stop offset="1" stop-color="#3E9B86"/></radialGradient>
+            <radialGradient id="gNose" cx="40%" cy="30%" r="70%"><stop offset="0" stop-color="#FFB7A3"/><stop offset="1" stop-color="#D9674F"/></radialGradient>
+            <filter id="fBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+            <filter id="fSoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
+            <filter id="fDrop" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#8A4A2E" flood-opacity=".25"/></filter>
+          </defs>
+          <ellipse class="gshadow" cx="100" cy="190" rx="54" ry="8" fill="#5A3A2A" opacity=".22" filter="url(#fBlur)"/>
+          <g class="ring" fill="none" stroke="#7FD6C2" stroke-width="3"><circle cx="100" cy="110" r="80"/><circle cx="100" cy="110" r="80"/></g>
+          <g class="dots"><circle cx="160" cy="30" r="5" fill="#FFB38A"/><circle cx="174" cy="20" r="5" fill="#FFB38A"/><circle cx="188" cy="10" r="5" fill="#FFB38A"/></g>
+          <g class="zz" fill="#8A7F96" font-family="Nunito,sans-serif" font-weight="900"><text x="150" y="40" font-size="16">z</text><text x="164" y="26" font-size="20">Z</text></g>
+          <g class="float">
+            <ellipse cx="74" cy="180" rx="16" ry="9" fill="url(#gFoot)"/>
+            <ellipse cx="126" cy="180" rx="16" ry="9" fill="url(#gFoot)"/>
+            <ellipse cx="70" cy="177" rx="6" ry="2.5" fill="#fff" opacity=".35"/><ellipse cx="122" cy="177" rx="6" ry="2.5" fill="#fff" opacity=".35"/>
+            <g class="ear-l"><circle cx="52" cy="62" r="20" fill="url(#gEar)"/><circle cx="53" cy="63" r="11" fill="url(#gEarIn)"/><ellipse cx="46" cy="54" rx="6" ry="4" fill="#fff" opacity=".45" filter="url(#fSoft)"/></g>
+            <g class="ear-r"><circle cx="148" cy="62" r="20" fill="url(#gEar)"/><circle cx="147" cy="63" r="11" fill="url(#gEarIn)"/><ellipse cx="142" cy="54" rx="6" ry="4" fill="#fff" opacity=".45" filter="url(#fSoft)"/></g>
+            <ellipse cx="42" cy="132" rx="10.5" ry="16" fill="url(#gEar)" transform="rotate(18 42 132)"/>
+            <ellipse cx="100" cy="114" rx="65" ry="65" fill="url(#gBody)" filter="url(#fDrop)"/>
+            <ellipse cx="100" cy="140" rx="41" ry="34" fill="url(#gBelly)"/>
+            <ellipse cx="70" cy="78" rx="20" ry="11" fill="#fff" opacity=".55" filter="url(#fSoft)" transform="rotate(-28 70 78)"/>
+            <ellipse cx="62" cy="88" rx="5" ry="3" fill="#fff" opacity=".8" filter="url(#fSoft)"/>
+            <path d="M154 96 Q166 122 152 154" stroke="#FFE7D6" stroke-width="4" fill="none" opacity=".45" stroke-linecap="round" filter="url(#fSoft)"/>
+            <g class="face">
+              <ellipse cx="100" cy="76" rx="44" ry="7" fill="#7A3E26" opacity=".18" filter="url(#fSoft)"/>
+              <g class="blink">
+                <g class="open-eyes">
+                  <ellipse cx="78" cy="105" rx="10.5" ry="12.5" fill="url(#gEye)"/>
+                  <ellipse cx="122" cy="105" rx="10.5" ry="12.5" fill="url(#gEye)"/>
+                  <circle cx="82" cy="99.5" r="4.2" fill="#fff"/><circle cx="126" cy="99.5" r="4.2" fill="#fff"/>
+                  <circle cx="74.5" cy="110" r="1.9" fill="#fff" opacity=".9"/><circle cx="118.5" cy="110" r="1.9" fill="#fff" opacity=".9"/>
+                  <path d="M71 113 Q78 118 85 113" stroke="#9D8BB8" stroke-width="1.6" fill="none" opacity=".7" stroke-linecap="round"/>
+                  <path d="M115 113 Q122 118 129 113" stroke="#9D8BB8" stroke-width="1.6" fill="none" opacity=".7" stroke-linecap="round"/>
+                </g>
+              </g>
+              <g class="smile-eyes" stroke="#2F2442" stroke-width="4.2" fill="none" stroke-linecap="round"><path d="M68 107 Q78 95 88 107"/><path d="M112 107 Q122 95 132 107"/></g>
+              <g class="sleep-eyes" stroke="#2F2442" stroke-width="3.6" fill="none" stroke-linecap="round"><path d="M69 105 Q78 111 87 105"/><path d="M113 105 Q122 111 131 105"/></g>
+              <ellipse cx="60" cy="123" rx="12" ry="8" fill="url(#gCheek)"/><ellipse cx="140" cy="123" rx="12" ry="8" fill="url(#gCheek)"/>
+              <ellipse cx="100" cy="115" rx="4.3" ry="3.1" fill="url(#gNose)"/><ellipse cx="98.8" cy="114" rx="1.4" ry=".9" fill="#fff" opacity=".8"/>
+              <path d="M91.5 120 Q95.8 126 100 120.6 Q104.2 126 108.5 120" stroke="#2F2442" stroke-width="2.7" fill="none" stroke-linecap="round"/>
+            </g>
+            <g>
+              <rect x="136" y="133" width="24" height="16" rx="2" fill="#fff" stroke="#E7D9CB" stroke-width="1.5" transform="rotate(-8 148 141)"/>
+              <path d="M137 135 L148 143 L159 132" stroke="#FF8FA3" stroke-width="2" fill="none" transform="rotate(-8 148 141)"/>
+              <path d="M136 144 Q149 118 162 144" stroke="#4FAE98" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <rect x="129" y="142" width="40" height="29" rx="10" fill="url(#gBag)" filter="url(#fDrop)"/>
+              <path d="M129 151 Q149 161 169 151 L169 149 Q169 142 162 142 L136 142 Q129 142 129 149 Z" fill="#4AAA94"/>
+              <circle cx="149" cy="155" r="3.2" fill="#FFF4E6"/>
+              <ellipse cx="139" cy="160" rx="5" ry="2.5" fill="#fff" opacity=".35" filter="url(#fSoft)"/>
+            </g>
+            <g class="arm-r"><ellipse cx="160" cy="127" rx="10.5" ry="16" fill="url(#gEar)" transform="rotate(-24 160 127)"/></g>
+            <g filter="url(#fDrop)">
+              <path d="M59 64 Q60 26 100 24 Q140 26 141 64 Z" fill="url(#gCap)"/>
+              <rect x="56" y="55" width="88" height="12" rx="6" fill="url(#gBand)"/>
+              <path d="M68 66 Q100 82 132 66 Q100 73 68 66 Z" fill="url(#gBrim)"/>
+              <circle cx="100" cy="24" r="6" fill="url(#gPom)"/>
+              <ellipse cx="80" cy="38" rx="11" ry="6" fill="#fff" opacity=".5" filter="url(#fSoft)" transform="rotate(-25 80 38)"/>
+              <rect x="89" y="36" width="22" height="15" rx="3" fill="#fff"/>
+              <path d="M89.5 37 L100 45 L110.5 37" stroke="#5BBFA8" stroke-width="2" fill="none" stroke-linejoin="round"/>
+            </g>
           </g>
-          <g class="smile-eyes" stroke="#3B2F4A" stroke-width="4" fill="none" stroke-linecap="round">
-            <path d="M69 106 Q78 95 87 106"/><path d="M113 106 Q122 95 131 106"/>
-          </g>
-        </g>
-        <ellipse cx="62" cy="122" rx="9" ry="5.5" fill="#FF8FA3" opacity=".55"/>
-        <ellipse cx="138" cy="122" rx="9" ry="5.5" fill="#FF8FA3" opacity=".55"/>
-        <ellipse cx="100" cy="114" rx="3.6" ry="2.6" fill="#E8806A"/>
-        <path d="M92 119 Q96 124.5 100 119.5 Q104 124.5 108 119" stroke="#3B2F4A" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-        <!-- taske med brev -->
-        <g>
-          <rect x="136" y="134" width="24" height="16" rx="2" fill="#fff" stroke="#E7D9CB" stroke-width="1.5" transform="rotate(-8 148 142)"/>
-          <path d="M137 136 L148 144 L159 133" stroke="#FF8FA3" stroke-width="2" fill="none" transform="rotate(-8 148 142)"/>
-          <path d="M136 144 Q149 118 162 144" stroke="#5BBFA8" stroke-width="5" fill="none" stroke-linecap="round"/>
-          <rect x="130" y="142" width="38" height="28" rx="9" fill="#7FD6C2"/>
-          <path d="M130 151 Q149 160 168 151 L168 148 Q168 142 162 142 L136 142 Q130 142 130 148 Z" fill="#5BBFA8"/>
-          <circle cx="149" cy="154" r="3" fill="#FFF4E6"/>
-        </g>
-        <!-- arm (højre, vinker) -->
-        <g class="arm-r"><ellipse cx="160" cy="128" rx="10" ry="15" fill="#FFAF85" transform="rotate(-24 160 128)"/></g>
-        <!-- kasket -->
-        <g>
-          <path d="M60 64 Q62 30 100 28 Q138 30 140 64 Z" fill="url(#fCap)"/>
-          <rect x="57" y="56" width="86" height="11" rx="5.5" fill="#4FAE98"/>
-          <path d="M70 66 Q100 80 130 66 Q100 72 70 66 Z" fill="#3E9B86"/>
-          <circle cx="100" cy="29" r="5" fill="#FF8FA3"/>
-          <rect x="89" y="38" width="22" height="14" rx="2.5" fill="#fff"/>
-          <path d="M89.5 39 L100 46.5 L110.5 39" stroke="#5BBFA8" stroke-width="2" fill="none" stroke-linejoin="round"/>
-        </g>
-      </g>
-    </svg>
+        </svg>
+      </div>
+    </div>
     <div class="hello">
-      <div class="bubble-top" id="greet">Hej! Jeg er Fnug 🐹</div>
+      <div class="bubble" id="bubble">Hej! Jeg er Fnug 🐹</div>
       <div class="chips" id="chips"></div>
     </div>
     <button class="gear" id="gear" aria-label="Indstillinger">⚙️</button>
   </header>
 
-  <main id="chat"></main>
-
-  <div class="quick" id="quick">
-    <button class="q" data-p="Giv mig dagens overblik: vigtige ulæste mails og dagens aftaler på alle konti.">☀️ Dagens overblik</button>
-    <button class="q" data-p="Hvilke ulæste mails har jeg? Giv en kort opsummering, vigtigste først.">📬 Ulæste mails</button>
-    <button class="q" data-p="Hvad har jeg i kalenderen resten af ugen?">📅 Min uge</button>
-    <button class="q" data-p="Hvad har jeg i morgen?">🌙 I morgen</button>
-    <button class="q" data-fill="Skriv en mail til ">✍️ Ny mail</button>
-    <button class="q" data-fill="Book en aftale ">➕ Ny aftale</button>
+  <div class="views">
+    <section class="view on" id="vToday"></section>
+    <section class="view" id="vHusk">
+      <div class="card">
+        <h3>📝 Husk</h3>
+        <div class="add">
+          <input id="todoIn" placeholder="Hvad skal du huske?" enterkeyhint="done">
+          <button class="round send" id="todoAdd" aria-label="Tilføj">＋</button>
+        </div>
+        <div class="whenchips" id="when"></div>
+        <button class="dict" id="dictBtn">🎙️ Indtal – fx "husk at ringe til mor i morgen kl. 10"</button>
+      </div>
+      <div class="card" id="todoList"><div class="empty">Indlæser…</div></div>
+    </section>
+    <section class="view" id="vChat"></section>
   </div>
 
-  <div class="composer">
-    <textarea id="input" rows="1" placeholder="Spørg Fnug om mail eller kalender…"></textarea>
-    <button class="send" id="send" aria-label="Send">➤</button>
+  <div class="dock" id="chatDock">
+    <div class="quick" id="quick">
+      <button class="q" data-p="Giv mig en kort morgenbrief: aftaler i dag, vigtige mails, husk-listen og strøm.">☀️ Morgenbrief</button>
+      <button class="q" data-p="Hvilke ulæste mails har jeg? Kort opsummering, vigtigste først.">📬 Ulæste</button>
+      <button class="q" data-p="Hvad har jeg i kalenderen resten af ugen?">📅 Min uge</button>
+      <button class="q" data-p="Hvornår er det billigst at vaske tøj og lade bilen i dag?">⚡ Billig strøm</button>
+      <button class="q" data-p="Hvordan står det til med solceller og batteri lige nu?">☀️ Solceller</button>
+      <button class="q" data-fill="Skriv en mail til ">✍️ Ny mail</button>
+    </div>
+    <div class="composer">
+      <button class="round" id="micChat" aria-label="Tal">🎙️</button>
+      <textarea id="input" rows="1" placeholder="Spørg Fnug…"></textarea>
+      <button class="round send" id="send" aria-label="Send">➤</button>
+    </div>
   </div>
+
+  <nav>
+    <button data-tab="vToday" class="on"><span>☀️</span>I dag</button>
+    <button data-tab="vHusk"><span>📝</span>Husk<i class="badge" id="huskBadge"></i></button>
+    <button data-tab="vChat"><span>💬</span>Chat</button>
+  </nav>
 </div>
 
-<!-- Opsætning / indstillinger -->
-<div class="sheet-bg" id="sheetBg">
-  <div class="sheet" id="sheet"></div>
-</div>
+<div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet"></div></div>
 
 <script>
 const $ = (s) => document.querySelector(s);
@@ -225,113 +363,86 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-
 let cfg = store.get("fnug.cfg", { url: "", token: "" });
-let convo = store.get("fnug.history2", []);   // beskeder til Claude
-let view = store.get("fnug.view", []);         // det der vises i chatten
-let notes = store.get("fnug.notes", []);       // godkendte handlinger, sendes med næste besked
+let prefs = store.get("fnug.prefs", { speak: false });
+let convo = store.get("fnug.history2", []);
+let view = store.get("fnug.view", []);
+let notes = store.get("fnug.notes", []);
+let todayData = store.get("fnug.today", null);
+let reminders = [];
 let accounts = { google: null, microsoft: null };
-let busy = false;
+let busy = false, tab = "vToday", clockSkew = 0;
 const isDemo = () => cfg.url === "demo";
+const NAME = "Lasse";
 
-/* ---------- Fnug ---------- */
+/* ================= Fnug: stemning + 3D ================= */
 let moodTimer;
-function mood(m) {
+function mood(m, ms) {
   const el = $("#fnug");
-  el.classList.remove("thinking", "happy");
+  el.classList.remove("thinking", "happy", "listening", "sleepy");
   clearTimeout(moodTimer);
   if (m) el.classList.add(m);
-  if (m === "happy") moodTimer = setTimeout(() => el.classList.remove("happy"), 1400);
+  if (m === "happy") moodTimer = setTimeout(() => mood(baseMood()), ms || 1500);
 }
-$("#fnug").addEventListener("click", () => { mood("happy"); say(randomPick(PATS)); });
-const PATS = ["Hihi, det kilder! 🐹", "Klar til at hjælpe!", "Skal vi tømme indbakken sammen?", "Jeg har pudset min kasket ✨", "Fnug, til tjeneste!"];
-const randomPick = (a) => a[Math.floor(Math.random() * a.length)];
-function say(t) { $("#greet").textContent = t; }
+function baseMood() { const h = new Date().getHours(); return h >= 23 || h < 6 ? "sleepy" : null; }
+function say(t) { const b = $("#bubble"); b.textContent = t; b.style.animation = "none"; b.offsetHeight; b.style.animation = ""; }
+const PATS = ["Hihi, det kilder! 🐹", "Fnug, til tjeneste!", "Skal vi tage dagen sammen?", "Jeg har pudset min kasket ✨", "Du klarer det super i dag!"];
 
-function greeting() {
-  const h = new Date().getHours();
-  const name = "Lasse";
-  if (h < 5) return `Sent oppe, ${name}? Jeg er her 🌙`;
-  if (h < 10) return `God morgen, ${name}! Hvad skal vi ordne?`;
-  if (h < 17) return `Hej ${name}! Hvad kan jeg hjælpe med?`;
-  return `God aften, ${name}! Skal vi lige kigge på i morgen?`;
+// 3D-tilt: følger finger/mus og telefonens hældning
+let tx = 0, ty = 0, cx = 0, cy = 0;
+function applyTilt() {
+  cx += (tx - cx) * 0.12; cy += (ty - cy) * 0.12;
+  $("#tilt").style.transform = `rotateY(${cx * 18}deg) rotateX(${-cy * 14}deg)`;
+  const f = document.querySelector(".fnug .face");
+  if (f) f.style.transform = `translate(${cx * 4}px, ${cy * 3}px)`;
+  requestAnimationFrame(applyTilt);
 }
+requestAnimationFrame(applyTilt);
+addEventListener("pointermove", (e) => {
+  const r = $("#stage").getBoundingClientRect();
+  tx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / 300));
+  ty = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / 300));
+});
+addEventListener("deviceorientation", (e) => {
+  if (e.gamma == null) return;
+  tx = Math.max(-1, Math.min(1, e.gamma / 30));
+  ty = Math.max(-1, Math.min(1, (e.beta - 40) / 30));
+});
+$("#stage").addEventListener("click", async () => {
+  if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) {
+    try { await DeviceOrientationEvent.requestPermission(); } catch {}
+  }
+  mood("happy");
+  say(PATS[Math.floor(Math.random() * PATS.length)]);
+});
 
-/* ---------- Visning ---------- */
+/* ================= Hjælpere ================= */
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function md(t) {
-  return esc(t)
-    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
-    .replace(/^#{1,4}\s*(.+)$/gm, "<b>$1</b>")
-    .replace(/^[-*•]\s+/gm, "• ")
-    .replace(/\n/g, "<br>");
+  return esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^#{1,4}\s*(.+)$/gm, "<b>$1</b>").replace(/^[-*•]\s+/gm, "• ").replace(/\n/g, "<br>");
+}
+function toast(t) { const el = document.createElement("div"); el.className = "toast"; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2800); }
+const pad = (n) => String(n).padStart(2, "0");
+const localStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const naive = (s) => Date.parse(String(s).replace(" ", "T").slice(0, 16) + ":00");
+const nowNaive = () => Date.now() + clockSkew;
+function rel(mins) {
+  if (mins < 60) return `${mins} min`;
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return m ? `${h} t ${m} min` : `${h} t`;
+}
+function whenLabel(due) {
+  if (!due) return "";
+  const d = due.slice(0, 10), t = due.slice(11, 16);
+  const today = localStr(new Date(nowNaive())).slice(0, 10);
+  const tom = localStr(new Date(nowNaive() + 864e5)).slice(0, 10);
+  if (d === today) return `I dag ${t}`;
+  if (d === tom) return `I morgen ${t}`;
+  const dt = new Date(d + "T12:00");
+  return dt.toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" }) + " " + t;
 }
 
-function render() {
-  const chat = $("#chat");
-  chat.innerHTML = "";
-  if (!view.length) {
-    view.push({ type: "bot", text: "Hej! Jeg er **Fnug**, din lille mail- og kalenderhjælper. Tryk på en knap herunder, eller skriv hvad du har brug for." });
-  }
-  for (const v of view) chat.appendChild(renderItem(v));
-  if (busy) {
-    const t = document.createElement("div");
-    t.className = "typing";
-    t.innerHTML = "<i></i><i></i><i></i>";
-    chat.appendChild(t);
-  }
-  requestAnimationFrame(() => (chat.scrollTop = chat.scrollHeight));
-}
-
-function renderItem(v) {
-  if (v.type === "action") {
-    const d = document.createElement("div");
-    d.className = "action" + (v.state ? " done" : "");
-    d.innerHTML =
-      `<h4>${esc(v.icon)} ${esc(v.title)}</h4>` +
-      (v.lines || []).map((l) => `<div class="ln">${esc(l)}</div>`).join("") +
-      (v.body ? `<pre>${esc(v.body)}</pre>` : "") +
-      (v.state
-        ? `<div class="state">${esc(v.state)}</div>`
-        : `<div class="btns"><button class="btn yes">Ja, gør det</button><button class="btn no">Nej tak</button></div>`);
-    if (!v.state) {
-      d.querySelector(".yes").onclick = (e) => decide(v, true, e.target);
-      d.querySelector(".no").onclick = (e) => decide(v, false, e.target);
-    }
-    return d;
-  }
-  const d = document.createElement("div");
-  d.className = "msg " + (v.type === "user" ? "user" : v.type === "err" ? "bot err" : "bot");
-  d.innerHTML = v.type === "user" ? esc(v.text).replace(/\n/g, "<br>") : md(v.text);
-  return d;
-}
-
-function save() {
-  if (view.length > 120) view = view.slice(-120);
-  store.set("fnug.view", view);
-  store.set("fnug.history2", convo);
-  store.set("fnug.notes", notes);
-}
-
-function trimHistory(msgs) {
-  const MAX = 30;
-  if (msgs.length <= MAX) return msgs;
-  for (let i = msgs.length - MAX; i < msgs.length; i++) {
-    const p = msgs[i].parts || [];
-    if (msgs[i].role === "user" && p.length && p[0].text) return msgs.slice(i);
-  }
-  return msgs.slice(-2);
-}
-
-function toast(t) {
-  const el = document.createElement("div");
-  el.className = "toast";
-  el.textContent = t;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2600);
-}
-
-/* ---------- Server ---------- */
+/* ================= Server ================= */
 async function call(path, body) {
   if (isDemo()) return demoCall(path, body);
   const res = await fetch(cfg.url.replace(/\/+$/, "") + path, {
@@ -344,52 +455,345 @@ async function call(path, body) {
   return data;
 }
 
-async function refreshStatus() {
+/* ================= Faneblade ================= */
+function setTab(id) {
+  tab = id;
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === id));
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === id));
+  $("#chatDock").classList.toggle("on", id === "vChat");
+  if (id === "vChat") renderChat();
+  if (id === "vHusk") loadReminders();
+  if (id === "vToday") renderToday();
+}
+document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
+
+/* ================= I DAG ================= */
+async function loadToday(quiet) {
+  if (!cfg.url) return;
+  if (!quiet) mood("thinking");
   try {
-    accounts = await call("/status");
+    const d = await call("/today");
+    todayData = d;
+    clockSkew = naive(d.now) - Date.now();
+    accounts = d.accounts || accounts;
+    reminders = d.reminders || reminders;
+    store.set("fnug.today", d);
+    renderChips(); renderToday(); updateBadge(); greetFromData(); scheduleLocalAlerts();
+    mood(baseMood());
   } catch (e) {
-    accounts = { google: null, microsoft: null };
+    mood(baseMood());
+    if (!quiet) toast(e.message);
   }
-  renderChips();
 }
 
-function renderChips() {
-  const c = $("#chips");
-  const mk = (on, label) => `<span class="chip ${on ? "on" : ""}">${on ? "✓ " : "+ "}${label}</span>`;
-  c.innerHTML = mk(accounts.google, "Gmail & Kalender") + mk(accounts.microsoft, "Outlook");
-  c.querySelectorAll(".chip").forEach((el) => (el.onclick = openSettings));
+function greetFromData() {
+  const d = todayData; if (!d) return;
+  const h = new Date(nowNaive()).getHours();
+  const hi = h < 5 ? `Sent oppe, ${NAME}? 🌙` : h < 10 ? `God morgen, ${NAME}!` : h < 17 ? `Hej ${NAME}!` : `God aften, ${NAME}!`;
+  const over = (d.reminders || []).filter((r) => r.overdue).length;
+  const nxt = nextEvent();
+  let line = "";
+  if (over) line = ` Du har ${over} ting, du måske har glemt 👀`;
+  else if (nxt && nxt.mins <= 120) line = ` ${nxt.e.title} om ${rel(nxt.mins)}.`;
+  else if (d.energy && d.energy.solar_kw > 1) line = ` Solen giver ${d.energy.solar_kw} kW lige nu ☀️`;
+  else if (d.prices && d.prices.now && d.prices.now.level === "billig") line = " Strømmen er billig lige nu ⚡";
+  say(hi + line);
 }
 
-/* ---------- Chat ---------- */
+function nextEvent() {
+  const d = todayData; if (!d) return null;
+  const now = nowNaive();
+  for (const e of d.events || []) {
+    if (e.allDay || e.error || !e.start) continue;
+    const t = naive(e.start);
+    if (t >= now - 5 * 60e3) return { e, mins: Math.max(0, Math.round((t - now) / 60e3)) };
+  }
+  return null;
+}
+
+function renderToday() {
+  const v = $("#vToday");
+  const d = todayData;
+  if (!cfg.url) { v.innerHTML = `<div class="card"><div class="big">Velkommen 🐹</div><p class="sub">Tryk ⚙️ for at forbinde Fnug.</p></div>`; return; }
+  if (!d) { v.innerHTML = `<div class="card"><div class="empty">Fnug henter din dag…</div></div>`; return; }
+  const now = nowNaive();
+  const todayStr = d.today, tomStr = d.tomorrow;
+  const evToday = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) <= todayStr && String(e.end || e.start).slice(0, 10) >= todayStr);
+  const evTom = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) === tomStr);
+  let html = "";
+
+  // Næste aftale
+  const nx = nextEvent();
+  html += `<div class="card"><h3>⏰ Næste</h3>`;
+  if (nx) {
+    html += `<div class="next"><div class="count"><b>${nx.mins < 60 ? nx.mins : Math.floor(nx.mins / 60)}</b><small>${nx.mins < 60 ? "min" : "timer"}</small></div>
+      <div><div class="big">${esc(nx.e.title)}</div><div class="sub">${esc(String(nx.e.start).slice(11))}${nx.e.location ? " · 📍 " + esc(nx.e.location) : ""}</div></div></div>`;
+  } else html += `<div class="empty">Ingen flere aftaler i dag 🎉</div>`;
+  html += `</div>`;
+
+  // Strøm & hus
+  const en = d.energy, pr = d.prices;
+  if ((en && !en.error) || (pr && !pr.error)) {
+    html += `<div class="card"><h3>⚡ Strøm <span class="more" data-ask="Giv mig råd om strøm i dag: hvornår skal jeg vaske tøj og lade bilen?">Spørg Fnug</span></h3>`;
+    if (en && !en.error) {
+      const bp = en.battery_pct ?? 0;
+      html += `<div class="energy">
+        <div class="en"><div class="ic">☀️</div><b>${en.solar_kw ?? "–"}</b><small>kW sol</small></div>
+        <div class="en"><div class="ic">🏠</div><b>${en.house_kw ?? "–"}</b><small>kW hus</small></div>
+        <div class="en"><div class="ic">🔋</div><b>${en.battery_pct ?? "–"}%</b><small>${en.battery_kwh_left ?? "–"} kWh</small><div class="batt"><i style="width:${bp}%"></i></div></div>
+      </div>`;
+      if (en.grid) html += `<div class="sub" style="margin-top:8px">${en.grid === "Eksport til net" ? "🔼 Sælger" : en.grid.startsWith("Import") ? "🔽 Køber" : "⚖️"} ${en.grid_kw ?? ""} kW · Batteri: ${esc(en.battery || "–")}</div>`;
+    } else if (en && en.error) html += `<div class="sub">Solceller: ${esc(en.error)}</div>`;
+    if (pr && !pr.error && pr.now) {
+      html += `<div class="price-now" style="margin-top:12px"><span class="big">${pr.now.ore} øre</span>${pr.now.level ? `<span class="lvl ${pr.now.level}">${pr.now.level}</span>` : ""}</div>`;
+      const hrs = (pr.next_hours || []).slice(0, 24);
+      if (hrs.length) {
+        const max = Math.max(...hrs.map((h) => h.ore), 1);
+        const cs = pr.cheapest_2h ? pr.cheapest_2h.start.slice(11) : null;
+        const ce = pr.cheapest_2h ? pr.cheapest_2h.end : null;
+        html += `<div class="bars">${hrs.map((h, i) => `<i class="${i === 0 ? "cur" : cs && h.time >= cs && h.time < ce ? "cheap" : ""} ${h.forecast ? "fc" : ""}" style="height:${Math.max(6, (h.ore / max) * 100)}%" title="${h.time}: ${h.ore} øre"></i>`).join("")}</div>
+          <div class="bars-x"><span>Nu</span><span>${hrs[Math.floor(hrs.length / 2)]?.time || ""}</span><span>${hrs[hrs.length - 1]?.time || ""}</span></div>`;
+      }
+      html += `<div class="tips">`;
+      if (pr.cheapest_2h) html += `<div class="tip"><span>👕</span><div>Vask tøj ${pr.cheapest_2h.start.slice(11)}–${pr.cheapest_2h.end}<small>${dayWord(pr.cheapest_2h.start)} · ca. ${pr.cheapest_2h.avg_ore} øre</small></div></div>`;
+      if (pr.cheapest_4h) html += `<div class="tip"><span>🚗</span><div>Lad bilen ${pr.cheapest_4h.start.slice(11)}–${pr.cheapest_4h.end}<small>${dayWord(pr.cheapest_4h.start)} · ca. ${pr.cheapest_4h.avg_ore} øre</small></div></div>`;
+      html += `</div><div class="sub" style="font-size:11.5px;margin-top:6px">Spotpris inkl. moms, uden nettarif.</div>`;
+    }
+    html += `</div>`;
+  }
+
+  // Husk i dag
+  const rem = (d.reminders || []).filter((r) => r.overdue || (r.due && r.due.slice(0, 10) === todayStr));
+  if (rem.length) {
+    html += `<div class="card"><h3>📝 Husk i dag <span class="more" data-tab="vHusk">Se alle</span></h3>${rem.map((r) => todoHtml(r)).join("")}</div>`;
+  }
+
+  // Dagens plan
+  html += `<div class="card"><h3>📅 Dagens plan</h3>`;
+  if (evToday.length) {
+    html += `<ul class="tl">${evToday.map((e) => {
+      const t = e.allDay ? "Hele" : String(e.start).slice(11);
+      const st = naive(e.start), en2 = naive(e.end || e.start);
+      const cls = !e.allDay && en2 < now ? "past" : !e.allDay && st <= now && en2 >= now ? "now" : "";
+      return `<li class="${cls}"><span class="t">${t}</span><span>${esc(e.title)}${e.location ? `<span class="loc">📍 ${esc(e.location)}</span>` : ""}</span></li>`;
+    }).join("")}</ul>`;
+  } else html += `<div class="empty">Kalenderen er tom i dag.</div>`;
+  html += `</div>`;
+
+  // Mails
+  const un = d.unread || {};
+  if (accounts.google || accounts.microsoft) {
+    html += `<div class="card"><h3>📬 Mails <span class="more" data-ask="Opsummer mine ulæste mails kort, vigtigste først.">Opsummer</span></h3>`;
+    html += `<div style="margin-bottom:6px">${un.google != null ? `<span class="pill">📮 ${un.google} ulæste</span>` : ""}${un.outlook != null ? `<span class="pill">📘 ${un.outlook} ulæste</span>` : ""}</div>`;
+    html += (d.mails || []).slice(0, 5).map((m) => {
+      const from = String(m.from || "").replace(/<.*>/, "").replace(/"/g, "").trim() || m.from;
+      return `<div class="mail" data-ask="${esc(`Læs og opsummer mailen fra ${from} med emnet "${m.subject}" (konto: ${m.account}, id: ${m.id}). Foreslå et svar hvis relevant.`)}">
+        <div class="av">${esc((from || "?").slice(0, 1).toUpperCase())}</div>
+        <div class="tx"><b>${esc(from)}</b><small>${esc(m.subject)}</small></div></div>`;
+    }).join("") || `<div class="empty">Ingen ulæste – flot! ✨</div>`;
+    html += `</div>`;
+  }
+
+  // I morgen
+  if (evTom.length) {
+    html += `<div class="card"><h3>🌙 I morgen</h3><ul class="tl">${evTom.map((e) => `<li><span class="t">${e.allDay ? "Hele" : String(e.start).slice(11)}</span><span>${esc(e.title)}</span></li>`).join("")}</ul></div>`;
+  }
+
+  html += `<button class="brief-btn" data-ask="Giv mig en kort, venlig brief om min dag: aftaler, vigtige mails, husk-listen og strøm. Slut med ét godt råd.">☀️ Snak min dag igennem</button>`;
+  html += `<button class="refresh" id="refreshBtn">↻ Opdatér · ${esc(String(d.now).slice(11))}</button>`;
+  v.innerHTML = html;
+  bindTodos(v);
+  v.querySelectorAll("[data-ask]").forEach((el) => (el.onclick = () => { setTab("vChat"); send(el.dataset.ask); }));
+  v.querySelectorAll("[data-tab]").forEach((el) => (el.onclick = () => setTab(el.dataset.tab)));
+  $("#refreshBtn").onclick = () => loadToday();
+}
+function dayWord(s) {
+  const d = String(s).slice(0, 10);
+  return todayData && d === todayData.today ? "I dag" : todayData && d === todayData.tomorrow ? "I morgen" : d;
+}
+
+/* ================= HUSK ================= */
+let whenSel = null;
+function whenOptions() {
+  const n = new Date(nowNaive());
+  const at = (dayOff, hh, mm = 0) => { const d = new Date(n); d.setDate(d.getDate() + dayOff); d.setHours(hh, mm, 0, 0); return localStr(d); };
+  const inH = (h) => localStr(new Date(n.getTime() + h * 3600e3));
+  const opts = [["Ingen tid", null], ["Om 1 time", inH(1)]];
+  if (n.getHours() < 17) opts.push(["I aften 18:00", at(0, 18)]);
+  const sat = (() => { const d = new Date(n); d.setDate(d.getDate() + (((6 - d.getDay() + 7) % 7) || 7)); d.setHours(10, 0, 0, 0); return localStr(d); })();
+  opts.push(["I morgen 08:00", at(1, 8)], ["I morgen 12:00", at(1, 12)], ["Lørdag 10:00", sat]);
+  return opts;
+}
+function renderWhen() {
+  const w = $("#when");
+  w.innerHTML = whenOptions().map(([l, v], i) => `<button class="wc ${(whenSel === v) || (!whenSel && i === 0) ? "on" : ""}" data-v="${v || ""}">${l}</button>`).join("");
+  w.querySelectorAll(".wc").forEach((b) => (b.onclick = () => { whenSel = b.dataset.v || null; renderWhen(); }));
+}
+async function loadReminders() {
+  renderWhen();
+  if (!cfg.url) return;
+  try { reminders = (await call("/reminders")).reminders || []; } catch (e) { toast(e.message); }
+  renderReminders(); updateBadge();
+}
+function todoHtml(r) {
+  const over = !r.done && r.due && r.due <= localStr(new Date(nowNaive()));
+  return `<div class="todo ${r.done ? "done" : ""} ${over ? "over" : ""}" data-id="${r.id}">
+    <button class="chk" aria-label="Klaret">${r.done ? "✓" : ""}</button>
+    <div class="tt">${esc(r.text)}${r.due ? `<small>${over ? "⚠️ " : "⏰ "}${whenLabel(r.due)}${over && r.nags ? " · glemt?" : ""}</small>` : ""}</div>
+    <button class="x" aria-label="Slet">×</button></div>`;
+}
+function renderReminders() {
+  const box = $("#todoList");
+  const now = localStr(new Date(nowNaive()));
+  const today = now.slice(0, 10);
+  const open = reminders.filter((r) => !r.done);
+  const over = open.filter((r) => r.due && r.due <= now);
+  const tday = open.filter((r) => r.due && r.due > now && r.due.slice(0, 10) === today);
+  const later = open.filter((r) => r.due && r.due.slice(0, 10) > today).sort((a, b) => a.due.localeCompare(b.due));
+  const none = open.filter((r) => !r.due);
+  const done = reminders.filter((r) => r.done).slice(-5).reverse();
+  const grp = (t, list, red) => list.length ? `<div class="grp ${red ? "red" : ""}">${t}</div>${list.map(todoHtml).join("")}` : "";
+  box.innerHTML = (grp("Glemt? 👀", over, true) + grp("I dag", tday) + grp("Senere", later) + grp("Uden tid", none) + grp("Klaret ✨", done)) ||
+    `<div class="empty">Listen er tom. Skriv eller indtal noget, så husker Fnug det for dig 🐹</div>`;
+  bindTodos(box);
+}
+function bindTodos(root) {
+  root.querySelectorAll(".todo").forEach((el) => {
+    const id = el.dataset.id;
+    el.querySelector(".chk").onclick = async () => {
+      const r = reminders.find((x) => x.id === id) || (todayData?.reminders || []).find((x) => x.id === id);
+      const done = !(r && r.done);
+      el.classList.toggle("done", done);
+      if (done) { mood("happy"); say(["Godt klaret! ✨", "Sådan! 🎉", "Én ting mindre 🐹"][Math.floor(Math.random() * 3)]); }
+      try {
+        await call("/reminders/update", { id, done });
+        reminders = reminders.map((x) => (x.id === id ? { ...x, done } : x));
+        if (todayData) todayData.reminders = (todayData.reminders || []).filter((x) => x.id !== id || !done);
+        if (tab === "vHusk") renderReminders(); else renderToday();
+        updateBadge();
+      } catch (e) { toast(e.message); }
+    };
+    el.querySelector(".x").onclick = async () => {
+      el.remove();
+      try { await call("/reminders/delete", { id }); reminders = reminders.filter((x) => x.id !== id); updateBadge(); } catch (e) { toast(e.message); }
+    };
+  });
+}
+async function addTodo() {
+  const text = $("#todoIn").value.trim();
+  if (!text) return;
+  $("#todoIn").value = "";
+  try {
+    const r = await call("/reminders/add", { text, due: whenSel });
+    reminders.push(r);
+    whenSel = null; renderWhen(); renderReminders(); updateBadge();
+    mood("happy"); say(r.due ? `Jeg minder dig om det ${whenLabel(r.due).toLowerCase()} 🐹` : "Skrevet ned! 📝");
+  } catch (e) { toast(e.message); }
+}
+$("#todoAdd").onclick = addTodo;
+$("#todoIn").addEventListener("keydown", (e) => { if (e.key === "Enter") addTodo(); });
+function updateBadge() {
+  const now = localStr(new Date(nowNaive()));
+  const n = (reminders.length ? reminders : todayData?.reminders || []).filter((r) => !r.done && r.due && r.due <= now).length;
+  const b = $("#huskBadge"); b.textContent = n; b.classList.toggle("show", n > 0);
+}
+
+/* ================= Tale (diktafon + chat) ================= */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function listen(onText, btn) {
+  if (!SR) { toast("Din browser understøtter ikke tale – brug tastaturets mikrofon 🎙️"); return; }
+  if (rec) { rec.stop(); return; }
+  rec = new SR();
+  rec.lang = "da-DK"; rec.interimResults = true; rec.continuous = false;
+  let final = "";
+  btn.classList.add("rec"); mood("listening"); say("Jeg lytter… 👂");
+  rec.onresult = (e) => {
+    let interim = "";
+    final = "";
+    for (const r of e.results) (r.isFinal ? (final += r[0].transcript) : (interim += r[0].transcript));
+    say("“" + (final + interim).trim() + "”");
+  };
+  rec.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") toast("Mikrofon: " + e.error); };
+  rec.onend = () => { btn.classList.remove("rec"); rec = null; mood(baseMood()); if (final.trim()) onText(final.trim()); };
+  rec.start();
+}
+$("#dictBtn").onclick = (e) => listen(async (text) => {
+  say("Skriver det ned…"); mood("thinking");
+  try {
+    const r = await call("/chat", { messages: [{ role: "user", parts: [{ text: `Tilføj dette til min husk-liste (brug add_reminder, udled evt. tidspunkt), og svar med én kort sætning: "${text}"` }] }] });
+    mood("happy"); say(r.reply || "Skrevet ned! 📝");
+    loadReminders();
+  } catch (err) { mood(baseMood()); toast(err.message); }
+}, e.currentTarget);
+$("#micChat").onclick = (e) => listen((text) => send(text), e.currentTarget);
+
+function speak(text) {
+  if (!prefs.speak || !window.speechSynthesis) return;
+  const clean = text.replace(/\*\*/g, "").replace(/[•#]/g, "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "");
+  const u = new SpeechSynthesisUtterance(clean);
+  u.lang = "da-DK"; u.rate = 1.05; u.pitch = 1.25;
+  const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.startsWith("da"));
+  if (v) u.voice = v;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+
+/* ================= CHAT ================= */
+function renderChat() {
+  const chat = $("#vChat");
+  chat.innerHTML = "";
+  if (!view.length) view.push({ type: "bot", text: `Hej ${NAME}! Spørg mig om mail, kalender, husk-listen eller strøm. Du kan også trykke 🎙️ og tale til mig.` });
+  for (const v of view) chat.appendChild(renderItem(v));
+  if (busy) { const t = document.createElement("div"); t.className = "typing"; t.innerHTML = "<i></i><i></i><i></i>"; chat.appendChild(t); }
+  requestAnimationFrame(() => (chat.scrollTop = chat.scrollHeight));
+}
+function renderItem(v) {
+  if (v.type === "action") {
+    const d = document.createElement("div");
+    d.className = "action" + (v.state ? " done" : "");
+    d.innerHTML = `<h4>${esc(v.icon)} ${esc(v.title)}</h4>` + (v.lines || []).map((l) => `<div class="ln">${esc(l)}</div>`).join("") +
+      (v.body ? `<pre>${esc(v.body)}</pre>` : "") +
+      (v.state ? `<div class="state">${esc(v.state)}</div>` : `<div class="btns"><button class="btn yes">Ja, gør det</button><button class="btn no">Nej tak</button></div>`);
+    if (!v.state) { d.querySelector(".yes").onclick = (e) => decide(v, true, e.target); d.querySelector(".no").onclick = (e) => decide(v, false, e.target); }
+    return d;
+  }
+  const d = document.createElement("div");
+  d.className = "msg " + (v.type === "user" ? "user" : v.type === "err" ? "bot err" : "bot");
+  d.innerHTML = v.type === "user" ? esc(v.text).replace(/\n/g, "<br>") : md(v.text);
+  return d;
+}
+function save() {
+  if (view.length > 120) view = view.slice(-120);
+  store.set("fnug.view", view); store.set("fnug.history2", convo); store.set("fnug.notes", notes);
+}
+function trimHistory(msgs) {
+  const MAX = 30;
+  if (msgs.length <= MAX) return msgs;
+  for (let i = msgs.length - MAX; i < msgs.length; i++) { const p = msgs[i].parts || []; if (msgs[i].role === "user" && p.length && p[0].text) return msgs.slice(i); }
+  return msgs.slice(-2);
+}
 async function send(text) {
   text = (text || "").trim();
   if (!text || busy) return;
   if (!cfg.url) return openSetup();
+  if (tab !== "vChat") setTab("vChat");
   view.push({ type: "user", text });
   let content = text;
-  if (notes.length) {
-    content = `(Note fra appen: ${notes.join(" ")})\n\n${text}`;
-    notes = [];
-  }
-  busy = true;
-  mood("thinking");
-  render();
+  if (notes.length) { content = `(Note fra appen: ${notes.join(" ")})\n\n${text}`; notes = []; }
+  busy = true; mood("thinking"); renderChat();
   try {
     const r = await call("/chat", { messages: [...convo, { role: "user", parts: [{ text: content }] }] });
     convo = trimHistory(r.messages || []);
-    if (r.reply) view.push({ type: "bot", text: r.reply });
+    if (r.reply) { view.push({ type: "bot", text: r.reply }); speak(r.reply); }
     for (const p of r.pending || []) view.push({ type: "action", ...p });
-    busy = false;
-    mood("happy");
+    busy = false; mood("happy");
+    if (/_reminder/.test(JSON.stringify((r.messages || []).slice(-4)))) loadReminders();
   } catch (e) {
-    busy = false;
-    mood();
+    busy = false; mood(baseMood());
     view.push({ type: "err", text: "Ups: " + e.message });
   }
-  save();
-  render();
+  save(); renderChat();
 }
-
 async function decide(v, yes, btn) {
   btn.parentElement.querySelectorAll("button").forEach((b) => (b.disabled = true));
   try {
@@ -397,159 +801,182 @@ async function decide(v, yes, btn) {
       mood("thinking");
       const r = await call("/confirm", { id: v.id });
       v.state = r.ok ? "✓ " + r.message : "⚠️ " + r.message;
-      notes.push(`Lasse godkendte "${v.title}" (${(v.lines || [])[0] || ""}) – ${r.ok ? "udført" : "ikke udført"}.`);
+      notes.push(`${NAME} godkendte "${v.title}" (${(v.lines || [])[0] || ""}) – ${r.ok ? "udført" : "ikke udført"}.`);
       mood("happy");
     } else {
       await call("/cancel", { id: v.id });
       v.state = "Annulleret";
-      notes.push(`Lasse afviste "${v.title}" (${(v.lines || [])[0] || ""}).`);
-      mood();
+      notes.push(`${NAME} afviste "${v.title}" (${(v.lines || [])[0] || ""}).`);
+      mood(baseMood());
     }
-  } catch (e) {
-    v.state = "⚠️ " + e.message;
-    mood();
+  } catch (e) { v.state = "⚠️ " + e.message; mood(baseMood()); }
+  save(); renderChat();
+}
+const input = $("#input");
+input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; });
+input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); go(); } });
+function go() { const t = input.value; input.value = ""; input.style.height = "auto"; send(t); }
+$("#send").onclick = go;
+document.querySelectorAll(".q").forEach((b) => (b.onclick = () => { if (b.dataset.fill) { input.value = b.dataset.fill; input.focus(); } else send(b.dataset.p); }));
+
+/* ================= Påmindelser ================= */
+let alertTimers = [];
+function scheduleLocalAlerts() {
+  alertTimers.forEach(clearTimeout); alertTimers = [];
+  const now = nowNaive();
+  for (const e of todayData?.events || []) {
+    if (e.allDay || e.error || !e.start) continue;
+    const ms = naive(e.start) - 10 * 60e3 - now;
+    if (ms > 0 && ms < 12 * 3600e3) alertTimers.push(setTimeout(() => { mood("happy", 3000); say(`Om 10 min: ${e.title} ⏰`); }, ms));
   }
-  save();
-  render();
+}
+async function enablePush() {
+  if (isDemo()) return toast("Ikke i demo-tilstand");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    return toast(/iPhone|iPad/.test(navigator.userAgent) ? "Føj Fnug til hjemmeskærmen først (Del → Føj til hjemmeskærm)" : "Din browser understøtter ikke push");
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") return toast("Du skal tillade beskeder for at få påmindelser");
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const { publicKey } = await call("/push/key");
+    const b64 = publicKey.replace(/-/g, "+").replace(/_/g, "/");
+    const key = Uint8Array.from(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await call("/push/subscribe", { subscription: sub.toJSON() });
+    prefs.push = true; store.set("fnug.prefs", prefs);
+    await call("/push/test");
+    toast("Påmindelser er slået til 🔔");
+    openSettings();
+  } catch (e) { toast("Push fejlede: " + e.message); }
 }
 
-/* ---------- Opsætning ---------- */
-function openSheet(html) {
-  $("#sheet").innerHTML = html;
-  $("#sheetBg").classList.add("show");
+/* ================= Opsætning ================= */
+function renderChips() {
+  const c = $("#chips");
+  const mk = (on, label) => `<span class="chip ${on ? "on" : ""}">${on ? "✓ " : "+ "}${label}</span>`;
+  c.innerHTML = mk(accounts.google, "Gmail") + mk(accounts.microsoft, "Outlook");
+  c.querySelectorAll(".chip").forEach((el) => (el.onclick = openSettings));
 }
+function openSheet(html) { $("#sheet").innerHTML = html; $("#sheetBg").classList.add("show"); }
 function closeSheet() { $("#sheetBg").classList.remove("show"); }
 $("#sheetBg").addEventListener("click", (e) => { if (e.target.id === "sheetBg" && cfg.url) closeSheet(); });
-
 function openSetup() {
-  openSheet(`
-    <h3>Velkommen til Fnug 🐹</h3>
-    <p>Indtast adressen på din Cloudflare Worker og den app-kode, du valgte. Eller prøv en demo først.</p>
-    <label>Worker-adresse</label>
-    <input id="fUrl" placeholder="https://fnug.kronborgnielsen.workers.dev" value="${esc(isDemo() ? "" : cfg.url)}">
-    <label>App-kode</label>
-    <input id="fTok" type="password" placeholder="Din hemmelige app-kode" value="${esc(cfg.token)}">
-    <div class="row">
-      <button class="btn yes" id="fSave">Gem</button>
-      <button class="btn no" id="fDemo">Prøv demo</button>
-    </div>`);
+  openSheet(`<h3>Velkommen til Fnug 🐹</h3>
+    <p>Skriv adressen på din Cloudflare Worker og din app-kode. Eller prøv en demo.</p>
+    <label>Worker-adresse</label><input id="fUrl" placeholder="https://fnug.dit-navn.workers.dev" value="${esc(isDemo() ? "" : cfg.url)}" autocapitalize="off" autocorrect="off">
+    <label>App-kode</label><input id="fTok" type="password" value="${esc(cfg.token)}" autocapitalize="off" autocorrect="off">
+    <div class="rowb"><button class="btn yes" id="fSave">Gem</button><button class="btn no" id="fDemo">Prøv demo</button></div>`);
   $("#fSave").onclick = async () => {
     cfg = { url: $("#fUrl").value.trim(), token: $("#fTok").value.trim() };
-    if (!cfg.url) return toast("Mangler worker-adresse");
-    store.set("fnug.cfg", cfg);
-    closeSheet();
-    await refreshStatus();
+    if (!cfg.url) return toast("Skriv worker-adressen");
+    store.set("fnug.cfg", cfg); closeSheet();
+    await loadToday();
     if (!accounts.google && !accounts.microsoft) openSettings();
   };
-  $("#fDemo").onclick = () => {
-    cfg = { url: "demo", token: "" };
-    store.set("fnug.cfg", cfg);
-    closeSheet();
-    refreshStatus();
-    toast("Demo-tilstand – intet rigtigt sendes");
-  };
+  $("#fDemo").onclick = () => { cfg = { url: "demo", token: "" }; store.set("fnug.cfg", cfg); closeSheet(); loadToday(); toast("Demo – intet rigtigt sendes"); };
 }
-
 function openSettings() {
   const row = (key, icon, name) => {
     const a = accounts[key];
-    return `<div class="acct"><span class="ic">${icon}</span>
-      <span class="nm">${name}<small>${a ? esc(a.email || "Forbundet") : "Ikke forbundet"}</small></span>
-      ${a ? `<button class="btn no" data-off="${key}">Fjern</button>` : `<button class="btn peach" data-on="${key}">Forbind</button>`}
-    </div>`;
+    return `<div class="acct"><span class="ic">${icon}</span><span class="nm">${name}<small>${a ? esc(a.email || "Forbundet") : "Ikke forbundet"}</small></span>
+      ${a ? `<button class="btn no" data-off="${key}">Fjern</button>` : `<button class="btn peach" data-on="${key}">Forbind</button>`}</div>`;
   };
-  openSheet(`
-    <h3>Indstillinger</h3>
-    <p>${isDemo() ? "Du er i demo-tilstand." : "Forbind de konti, Fnug må hjælpe med."}</p>
+  openSheet(`<h3>Indstillinger</h3><p>${isDemo() ? "Demo-tilstand." : "Konti og påmindelser."}</p>
     ${row("google", "📮", "Gmail + Google Kalender")}
-    ${row("microsoft", "📘", "Outlook (mail + kalender)")}
-    <div class="row">
-      <button class="btn no" id="sClear">Ryd chat</button>
-      <button class="btn no" id="sSetup">Skift worker</button>
-      <button class="btn yes" id="sClose">Luk</button>
-    </div>`);
+    ${row("microsoft", "📘", "Outlook")}
+    <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
+    <div class="acct"><span class="ic">🔊</span><span class="nm">Læs svar højt<small>Fnug taler dansk</small></span><button class="sw ${prefs.speak ? "on" : ""}" id="sSpeak"></button></div>
+    <div class="rowb"><button class="btn no" id="sClear">Ryd chat</button><button class="btn no" id="sSetup">Skift worker</button><button class="btn yes" id="sClose">Luk</button></div>`);
   $("#sheet").querySelectorAll("[data-on]").forEach((b) => (b.onclick = () => connect(b.dataset.on)));
-  $("#sheet").querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => {
-    await call("/disconnect", { provider: b.dataset.off }).catch(() => {});
-    await refreshStatus();
-    openSettings();
-  }));
-  $("#sClear").onclick = () => { convo = []; view = []; notes = []; save(); render(); closeSheet(); };
+  $("#sheet").querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => { await call("/disconnect", { provider: b.dataset.off }).catch(() => {}); await loadToday(true); openSettings(); }));
+  $("#sPush").onclick = enablePush;
+  $("#sSpeak").onclick = (e) => { prefs.speak = !prefs.speak; store.set("fnug.prefs", prefs); e.target.classList.toggle("on", prefs.speak); if (prefs.speak) speak("Hej! Nu kan du høre mig."); };
+  $("#sClear").onclick = () => { convo = []; view = []; notes = []; save(); renderChat(); closeSheet(); };
   $("#sSetup").onclick = openSetup;
   $("#sClose").onclick = closeSheet;
 }
-
 async function connect(provider) {
-  if (isDemo()) {
-    demoAccounts[provider] = { email: provider === "google" ? "kronborgnielsen@gmail.com" : "lasse@outlook.com" };
-    await refreshStatus();
-    openSettings();
-    return;
-  }
-  try {
-    const r = await call("/auth/start", { provider });
-    location.href = r.url;
-  } catch (e) {
-    toast(e.message);
-  }
+  if (isDemo()) { demo.accounts[provider] = { email: "demo-konto" }; await loadToday(true); openSettings(); return; }
+  try { const r = await call("/auth/start", { provider }); location.href = r.url; } catch (e) { toast(e.message); }
 }
+$("#gear").onclick = () => (cfg.url ? openSettings() : openSetup());
 
-/* ---------- Demo ---------- */
-const demoAccounts = { google: { email: "kronborgnielsen@gmail.com" }, microsoft: null };
+/* ================= Demo ================= */
+const demo = (() => {
+  const n = new Date();
+  const L = (h, m = 0, off = 0) => { const d = new Date(n); d.setDate(d.getDate() + off); d.setHours(h, m, 0, 0); return localStr(d).replace("T", " "); };
+  const plus = (min) => localStr(new Date(Date.now() + min * 60e3)).replace("T", " ");
+  const hrs = [];
+  for (let i = 0; i < 24; i++) { const d = new Date(n); d.setMinutes(0); d.setHours(d.getHours() + i); hrs.push({ time: localStr(d).slice(11), ore: [180, 160, 120, 90, 70, 60, 55, 60, 80, 110, 150, 210, 260, 240, 190, 140, 110, 90, 75, 65, 70, 95, 130, 170][d.getHours()] }); }
+  const cheap = (len) => { let best = 0, bi = 0; for (let i = 0; i + len <= 24; i++) { const s = hrs.slice(i, i + len).reduce((a, h) => a + h.ore, 0); if (!bi && !best || s < best) { best = s; bi = i; } } const st = new Date(n); st.setMinutes(0, 0, 0); st.setHours(st.getHours() + bi); return { start: localStr(st).replace("T", " "), end: hrs[(bi + len) % 24].time, avg_ore: Math.round(best / len) }; };
+  return {
+    accounts: { google: { email: "demo-konto" }, microsoft: null },
+    reminders: [
+      { id: "r1", text: "Tag skraldespanden ind", due: localStr(new Date(Date.now() - 90 * 60e3)), done: false, nags: 1 },
+      { id: "r2", text: "Ring til mor", due: localStr(new Date(Date.now() + 150 * 60e3)), done: false },
+      { id: "r3", text: "Køb kaffebønner", due: L(10, 0, 1).replace(" ", "T"), done: false },
+      { id: "r4", text: "Bestil nye dæk til bilen", due: null, done: false },
+    ],
+    today() {
+      return {
+        now: localStr(new Date()).replace("T", " "), today: L(0).slice(0, 10), tomorrow: L(0, 0, 1).slice(0, 10), accounts: this.accounts,
+        events: [
+          { id: "e0", title: "Morgenmøde", start: L(8), end: L(8, 30) },
+          { id: "e1", title: "Kaffe med kollega", start: plus(35), end: plus(80), location: "Kantinen" },
+          { id: "e2", title: "Leverandørmøde", start: plus(180), end: plus(240) },
+          { id: "e3", title: "Vagtplan-gennemgang", start: L(9, 0, 1), end: L(10, 0, 1) },
+        ],
+        unread: { google: 3 },
+        mails: [{ account: "google", id: "m1", from: "Kollega", subject: "Præsentation torsdag" }, { account: "google", id: "m2", from: "IT-afdelingen", subject: "Ny adgangskode-politik" }, { account: "google", id: "m3", from: "Webshop", subject: "2 nye ordrer 🎉" }],
+        reminders: this.reminders.filter((r) => !r.done).map((r) => ({ ...r, overdue: !!(r.due && r.due <= localStr(new Date())) })),
+        prices: { now: { ore: hrs[0].ore, level: "dyr" }, next_hours: hrs, cheapest_2h: cheap(2), cheapest_4h: cheap(4) },
+        energy: { solar_kw: 2.4, house_kw: 0.7, grid_kw: 0.9, grid: "Eksport til net", battery_pct: 78, battery_kwh_left: 11.7, battery: "Opladning" },
+      };
+    },
+  };
+})();
 function demoCall(path, body) {
   return new Promise((ok) => setTimeout(() => {
-    if (path === "/status") return ok(demoAccounts);
-    if (path === "/disconnect") { demoAccounts[body.provider] = null; return ok({ ok: true }); }
-    if (path === "/confirm") return ok({ ok: true, message: "Klaret! (demo – intet blev sendt)" });
+    if (path === "/today") return ok(demo.today());
+    if (path === "/reminders") return ok({ reminders: demo.reminders });
+    if (path === "/reminders/add") { const r = { id: "d" + Date.now(), text: body.text, due: body.due, done: false }; demo.reminders.push(r); return ok(r); }
+    if (path === "/reminders/update") { const r = demo.reminders.find((x) => x.id === body.id); if (r) r.done = body.done; return ok(r); }
+    if (path === "/reminders/delete") { demo.reminders = demo.reminders.filter((x) => x.id !== body.id); return ok({ ok: true }); }
+    if (path === "/disconnect") { demo.accounts[body.provider] = null; return ok({ ok: true }); }
+    if (path === "/confirm") return ok({ ok: true, message: "Klaret! (demo)" });
     if (path === "/cancel") return ok({ ok: true });
     if (path === "/chat") {
-      const msgs = body.messages;
-      const q = String(msgs[msgs.length - 1].parts[0].text).toLowerCase();
+      const msgs = body.messages; const q = String(msgs[msgs.length - 1].parts[0].text).toLowerCase();
       let reply, pending = [];
-      if (q.includes("overblik") || q.includes("ulæste")) {
-        reply = "Her er dit overblik ☀️\n\n**Mails (3 ulæste)**\n• **Kirsten** – crew-præsentation: vil gerne mødes torsdag\n• **Smyril Line IT** – ny adgangskode-politik fra 1. januar\n• **PBM Breaks** – 2 nye ordrer\n\n**I dag**\n• 10:00 F&B-møde\n• 14:30 Kaffe med Kirsten";
-      } else if (q.includes("uge") || q.includes("morgen")) {
-        reply = "**Resten af ugen**\n• Tir 09:00 – Vagtplan-gennemgang\n• Ons 13:00 – Leverandørmøde\n• Tor 15:00 – Crew-præsentation med Kirsten\n• Fre – fri 🎉";
-      } else if (q.includes("mail")) {
-        reply = "Jeg har skrevet et udkast. Tryk Ja for at sende.";
-        pending.push({ id: "demo1", icon: "✉️", title: "Send mail", lines: ["Fra: Google", "Til: kirsten@smyrilline.fo", "Emne: Torsdag"],
-          body: "Hej Kirsten\n\nTorsdag kl. 15 passer mig fint. Vi ses i messen.\n\nKh Lasse" });
-      } else if (q.includes("aftale") || q.includes("book")) {
-        reply = "Jeg har lagt aftalen klar – tryk Ja, så kommer den i kalenderen.";
-        pending.push({ id: "demo2", icon: "📅", title: "Ny aftale", lines: ["Kaffe med Kirsten", "2026-12-10 15:00 → 2026-12-10 16:00", "📍 Messen", "Kalender: Google"] });
-      } else {
-        reply = "Det er demo-tilstand, så jeg kan kun lege 🐹 Prøv knapperne herunder, eller forbind din worker under ⚙️.";
-      }
+      if (q.includes("husk-liste")) { demo.reminders.push({ id: "v" + Date.now(), text: "Indtalt påmindelse", due: null, done: false }); reply = "Skrevet ned! 📝"; }
+      else if (q.includes("sol")) reply = "Solcellerne giver **2,4 kW**, huset bruger **0,7 kW**, og batteriet er på **78 %** (11,7 kWh). Du har overskud – godt tidspunkt at starte opvaskeren ☀️";
+      else if (q.includes("strøm") || q.includes("vaske")) reply = "Strømmen er dyr lige nu. Billigst i nat:\n• 👕 Vask tøj om natten (ca. 57 øre)\n• 🚗 Lad bilen i 4 timer i nat (ca. 61 øre)";
+      else if (q.includes("mail")) { reply = "Jeg har skrevet et udkast. Tryk Ja for at sende."; pending.push({ id: "demo1", icon: "✉️", title: "Send mail", lines: ["Fra: Google", "Til: kollega@firma.dk", "Emne: Torsdag"], body: "Hej\n\nTorsdag passer fint.\n\nKh Lasse" }); }
+      else reply = "God dag i dag! Du har kaffe om lidt, 3 ulæste mails, og strømmen er billigst i nat ⚡ Husk skraldespanden 😉";
       return ok({ reply, pending, messages: [...msgs, { role: "model", parts: [{ text: reply }] }] });
     }
     ok({});
-  }, path === "/chat" ? 1100 : 250));
+  }, path === "/chat" ? 900 : 200));
 }
 
-/* ---------- Input ---------- */
-const input = $("#input");
-input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; });
-input.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); go(); }
-});
-function go() { const t = input.value; input.value = ""; input.style.height = "auto"; send(t); }
-$("#send").onclick = go;
-$("#gear").onclick = () => (cfg.url ? openSettings() : openSetup());
-document.querySelectorAll(".q").forEach((b) => (b.onclick = () => {
-  if (b.dataset.fill) { input.value = b.dataset.fill; input.focus(); }
-  else send(b.dataset.p);
-}));
-
-/* ---------- Start ---------- */
+/* ================= Start ================= */
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 (async function init() {
-  say(greeting());
+  mood(baseMood());
   const p = new URLSearchParams(location.search);
   if (p.get("connected")) toast(p.get("connected") === "google" ? "Gmail & Kalender forbundet! 🎉" : "Outlook forbundet! 🎉");
   if (p.get("error")) toast("Login mislykkedes – prøv igen");
-  if (p.toString()) window.history.replaceState(null, "", location.pathname);
-  render();
-  if (!cfg.url) openSetup();
-  else await refreshStatus();
+  if (p.toString()) history.replaceState(null, "", location.pathname + location.hash);
+  if (location.hash === "#husk") setTab("vHusk"); else if (location.hash === "#chat") setTab("vChat");
+  renderToday(); renderWhen();
+  if (todayData) greetFromData();
+  if (!cfg.url) { say(`Hej ${NAME}! Jeg er Fnug 🐹`); openSetup(); }
+  else await loadToday(!!todayData);
+  setInterval(() => { if (document.visibilityState === "visible") { renderToday(); updateBadge(); } }, 60e3);
+  setInterval(() => { if (document.visibilityState === "visible") loadToday(true); }, 10 * 60e3);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cfg.url) loadToday(true); });
 })();
 </script>
 </body>

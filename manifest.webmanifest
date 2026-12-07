@@ -1,0 +1,21 @@
+{
+  "name": "Fnug – din lille hjælper",
+  "short_name": "Fnug",
+  "description": "Mail, kalender, husk-liste og strøm – med Fnug 🐹",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF3E6",
+  "theme_color": "#FFF3E6",
+  "lang": "da",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Husk-liste", "short_name": "Husk", "url": "./#husk", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Spørg Fnug", "short_name": "Chat", "url": "./#chat", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}
