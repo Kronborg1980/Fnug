@@ -7,7 +7,7 @@ compatibility_date = "2026-12-01"
 binding = "FNUG"
 
 [vars]
-APP_URL = "https://kronborg1980.github.io/fnug/"
+APP_URL = "https://kronborg1980.github.io/Fnug/"
 ALLOWED_ORIGIN = "https://kronborg1980.github.io"
 TIMEZONE = "Atlantic/Faroe"
 OWNER_NAME = "Lasse"
