@@ -351,7 +351,8 @@ nav .badge.show{display:flex}
       <button class="q" data-p="Lad bilen når strømmen er billigst, så den er færdig kl. 07:00.">🚗 Lad bilen billigt</button>
       <button class="q" data-p="Hvordan går det med bilens opladning?">🚗 Bil-status</button>
       <button class="q" data-p="Giv mig en nem og sund opskrift til aftensmad i dag med en video.">🍳 Opskrift</button>
-      <button class="q" data-p="Giv mig et kort træningsprogram på 20 minutter hjemme uden udstyr, med videoer til øvelserne.">💪 Træning</button>
+      <button class="q" data-p="Giv mig et kort træningsprogram på 20 minutter hjemme uden udstyr, tilpasset hvor aktiv jeg har været i dag, med videoer til øvelserne.">💪 Træning</button>
+      <button class="q" data-p="Hvor mange skridt har jeg gået i dag, og hvordan ser ugen ud?">👟 Skridt</button>
       <button class="q" data-fill="Skriv en mail til ">✍️ Ny mail</button>
     </div>
     <div class="composer">
@@ -508,6 +509,7 @@ async function loadToday(quiet) {
     reminders = d.reminders || reminders;
     store.set("fnug.today", d);
     syncWidget();
+    syncHealth();
     renderChips(); renderToday(); updateBadge(); greetFromData(); scheduleLocalAlerts();
     mood(baseMood());
   } catch (e) {
@@ -560,6 +562,17 @@ function renderToday() {
       <div><div class="big">${esc(nx.e.title)}</div><div class="sub">${esc(String(nx.e.start).slice(11))}${nx.e.location ? " · 📍 " + esc(nx.e.location) : ""}</div></div></div>`;
   } else html += `<div class="empty">Ingen flere aftaler i dag 🎉</div>`;
   html += `</div>`;
+
+  // Skridt og træning
+  const hl = d.health;
+  if (hl && hl.date === todayStr && hl.steps != null) {
+    const goal = d.stepGoal || 8000, pct = Math.min(100, Math.round((hl.steps / goal) * 100));
+    const ex = (hl.exercise || []).map((x) => `${esc(x.title || "Træning")} ${x.min} min`).join(", ");
+    html += `<div class="card"><h3>👟 Aktivitet <span class="more" data-ask="Giv mig en træningsøvelse der passer til hvor aktiv jeg har været i dag, med video.">Øvelse til mig</span></h3>
+      <div class="price-now"><span class="big">${hl.steps.toLocaleString("da-DK")}</span><span class="sub">af ${goal.toLocaleString("da-DK")} skridt</span></div>
+      <div class="batt" style="height:10px"><i style="width:${pct}%;background:linear-gradient(90deg,#FFC94D,#FFB38A)"></i></div>
+      <div class="sub" style="margin-top:8px">${[hl.km != null ? hl.km + " km" : "", hl.activeKcal != null ? hl.activeKcal + " kcal" : "", hl.sleepMin ? "😴 " + Math.floor(hl.sleepMin / 60) + " t " + (hl.sleepMin % 60) + " min" : "", ex ? "🏋️ " + ex : ""].filter(Boolean).join(" · ")}</div></div>`;
+  }
 
   // Strøm & hus
   const en = d.energy, pr = d.prices;
@@ -953,6 +966,7 @@ function openSettings() {
   openSheet(`<h3>Indstillinger</h3><p>${isDemo() ? "Demo-tilstand." : "Konti og påmindelser."}</p>
     ${row("google", "📮", "Gmail + Google Kalender")}
     ${row("microsoft", "📘", "Outlook")}
+    ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button></div>` : ""}
     ${WB ? `<div class="acct"><span class="ic">📱</span><span class="nm">Fnug-widget<small>Ur, vejr og din dag på hjemmeskærmen</small></span><button class="btn peach" id="sWidget">Tilføj</button></div>` : ""}
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
     <div class="acct"><span class="ic">📬</span><span class="nm">Besked om vigtige mails<small>Fnug opsummerer nye mails (ikke kl. 22–7)</small></span><button class="sw ${prefs.mailAlerts !== false ? "on" : ""}" id="sMail"></button></div>
@@ -965,6 +979,7 @@ function openSettings() {
   $("#sheet").querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => { await call("/disconnect", { provider: b.dataset.off }).catch(() => {}); await loadToday(true); openSettings(); }));
   $("#sPush").onclick = enablePush;
   if (WB) $("#sWidget").onclick = pinWidget;
+  if (HB) $("#sHealth").onclick = connectHealth;
   $("#sEnergy").onclick = async (e) => {
     prefs.energyAlerts = prefs.energyAlerts === false; store.set("fnug.prefs", prefs);
     e.target.classList.toggle("on", prefs.energyAlerts);
@@ -1055,6 +1070,34 @@ const WB = (() => {
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;
   return (C.Plugins && C.Plugins.WidgetBridge) || (C.registerPlugin ? C.registerPlugin("WidgetBridge") : null);
 })();
+const HB = (() => {
+  const C = window.Capacitor;
+  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;
+  return (C.Plugins && C.Plugins.HealthBridge) || (C.registerPlugin ? C.registerPlugin("HealthBridge") : null);
+})();
+let healthSynced = 0;
+async function syncHealth(force) {
+  if (!HB || !cfg.url || isDemo()) return null;
+  if (!force && Date.now() - healthSynced < 5 * 60e3) return null;
+  try {
+    const st = await HB.status();
+    if (!st || !st.available || !st.granted) return null;
+    const d = await HB.today();
+    healthSynced = Date.now();
+    await call("/health", d);
+    if (todayData) { todayData.health = d; renderToday(); }
+    return d;
+  } catch { return null; }
+}
+async function connectHealth() {
+  if (!HB) return toast("Kun i Fnug-appen");
+  try {
+    const r = await HB.requestPermissions();
+    if (r && r.install) return toast("Installér Health Connect, og prøv igen");
+    if (r && r.ok) { toast("Uret er forbundet ⌚"); await syncHealth(true); openSettings(); }
+    else toast("Giv adgang til mindst skridt");
+  } catch (e) { toast("Health Connect: " + e.message); }
+}
 function syncWidget() {
   if (!WB || !cfg.url || isDemo()) return;
   WB.setConfig({ url: cfg.url, token: cfg.token }).catch(() => {});

@@ -84,6 +84,16 @@ export default {
           return json(await houseEnergy(env), 200, cors);
         case "/prices":
           return json(await priceSummary(env, body), 200, cors);
+        case "/health": {
+          // Skridt/træning/søvn fra telefonens Health Connect
+          const day = String(body.date || "").slice(0, 10);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return json({ error: "Mangler dato" }, 400, cors);
+          const rec = { date: day, steps: body.steps ?? null, km: body.km ?? null, activeKcal: body.activeKcal ?? null, sleepMin: body.sleepMin ?? null, hrRest: body.hrRest ?? null,
+            exercise: Array.isArray(body.exercise) ? body.exercise.slice(0, 10) : [], at: Date.now() };
+          await env.FNUG.put("health:" + day, JSON.stringify(rec), { expirationTtl: 40 * 86400 });
+          await env.FNUG.put("health:last", JSON.stringify(rec));
+          return json({ ok: true }, 200, cors);
+        }
         case "/inbox":
           return json(await inboxGet(env, body.since), 200, cors);
         case "/push/key":
@@ -877,6 +887,11 @@ TOOLS.push(
     },
   },
   {
+    name: "get_health",
+    description: "Lasses aktivitet fra uret (Health Connect): skridt, km, aktive kalorier, træning og søvn. Brug ved spørgsmål om skridt, træning, søvn – og til at tilpasse træningsforslag. days=7 giver den seneste uge.",
+    input_schema: { type: "object", properties: { days: { type: "integer", description: "1 = i dag (standard), op til 14" } } },
+  },
+  {
     name: "find_youtube_videos",
     description: "Find YouTube-videoer, fx til en opskrift ('lasagne opskrift') eller en træningsøvelse ('squat korrekt teknik'). Returnerer videoer med links. Sæt altid links ind i dit svar som markdown [titel](url).",
     input_schema: { type: "object", properties: { query: { type: "string" }, max: { type: "integer", description: "1-5, standard 3" } }, required: ["query"] },
@@ -921,6 +936,18 @@ async function runTool(name, input, env, ctx) {
       return githubOverview(env, input);
     case "find_youtube_videos":
       return youtubeSearch(env, input);
+    case "get_health": {
+      const n = Math.min(Math.max(Number(input.days) || 1, 1), 14);
+      const tzz = tzOf(env);
+      let d = fmtLocal(new Date(), tzz).slice(0, 10);
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const r = await env.FNUG.get("health:" + d);
+        if (r) out.push(JSON.parse(r));
+        const dt = new Date(d + "T12:00:00Z"); dt.setUTCDate(dt.getUTCDate() - 1); d = dt.toISOString().slice(0, 10);
+      }
+      return out.length ? { step_goal: Number(env.STEP_GOAL || 8000), days: out } : { note: "Ingen data endnu – åbn Fnug-appen og forbind Health Connect under ⚙️." };
+    }
     case "get_car_status":
       return carStatus(env, input);
     case "search_emails": {
@@ -1084,12 +1111,13 @@ async function today(env) {
     })
   );
   events.sort((x, y) => String(x.start).localeCompare(String(y.start)));
+  const healthRaw = await env.FNUG.get("health:" + d);
   const [reminders, prices, energy] = await Promise.all([
     openReminders(env).catch(() => []),
     priceSummary(env, { duration_hours: 2, within_hours: 24 }).catch((e) => ({ error: e.message })),
     env.GROWATT_API_TOKEN ? houseEnergy(env).catch((e) => ({ error: e.message })) : null,
   ]);
-  return { now, today: d, tomorrow: nextDay(d), tz, accounts: st, events, unread, mails: mails.slice(0, 8), reminders, prices, energy, errors };
+  return { now, today: d, tomorrow: nextDay(d), tz, accounts: st, events, unread, mails: mails.slice(0, 8), reminders, prices, energy, health: healthRaw ? JSON.parse(healthRaw) : null, stepGoal: Number(env.STEP_GOAL || 8000), errors };
 }
 
 /* ---------------- Widget (hjemmeskærm) ---------------- */
@@ -1294,7 +1322,8 @@ Regler:
 - Projekter: ${name} bygger mange apps (GitHub Kronborg1980). Brug get_github_overview ved spørgsmål om hans projekter, builds eller hvad han sidst har lavet.
 - Sprog: ${name} lærer spansk (appen Habla) og færøsk (appen Tosa). Han kan bede dig om at øve – stil så korte spørgsmål ét ad gangen, ret venligt og ros fremskridt.
 - Opskrifter: spørg kort om lyst/tid hvis uklart, ellers giv ét godt forslag: navn, tid, ingredienser (punktliste) og korte trin. Find altid en video med find_youtube_videos og sæt linket ind som [titel](url). Hold det hverdagsvenligt.
-- Træning: giv et kort program (3-6 øvelser med sæt × gentagelser eller tid) tilpasset hans ønske (hjemme/uden udstyr, tid). Find en video til de vigtigste øvelser med find_youtube_videos. Ingen medicinske råd – ved smerter: tal med en fagperson.
+- Aktivitet: brug get_health ved spørgsmål om skridt/træning/søvn. Skridtmål er ${env.STEP_GOAL || 8000}. Ros fremskridt, og foreslå fx en gåtur hvis han mangler skridt.
+- Træning: tjek gerne get_health først (har han trænet i dag?), og giv et kort program (3-6 øvelser med sæt × gentagelser eller tid) tilpasset hans ønske (hjemme/uden udstyr, tid). Find en video til de vigtigste øvelser med find_youtube_videos. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
 - Solceller/batteri: brug get_house_energy og svar med tal (kW, %, kWh). Er der overskud af sol, så foreslå at bruge strømmen nu.`;
 }

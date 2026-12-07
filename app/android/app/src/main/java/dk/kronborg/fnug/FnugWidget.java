@@ -147,11 +147,13 @@ public class FnugWidget extends AppWidgetProvider {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.fnug_widget);
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         String mood = d != null ? d.optString("mood", "normal") : ((hour >= 23 || hour < 6) ? "sleepy" : "normal");
-        int img = R.drawable.fnug_normal;
-        if ("happy".equals(mood)) img = R.drawable.fnug_happy;
-        else if ("sleepy".equals(mood)) img = R.drawable.fnug_sleepy;
-        else if ("alert".equals(mood)) img = R.drawable.fnug_alert;
-        v.setImageViewResource(R.id.fnug, img);
+        // Animeret Fnug: 10 billeder pr. stemning, som widgetten bladrer igennem
+        if (!"happy".equals(mood) && !"sleepy".equals(mood) && !"alert".equals(mood)) mood = "normal";
+        int[] ids = {R.id.f0, R.id.f1, R.id.f2, R.id.f3, R.id.f4, R.id.f5, R.id.f6, R.id.f7, R.id.f8, R.id.f9};
+        for (int k = 0; k < ids.length; k++) {
+            int res = ctx.getResources().getIdentifier("fnug_" + mood + "_" + k, "drawable", ctx.getPackageName());
+            if (res != 0) v.setImageViewResource(ids[k], res);
+        }
 
         // Vejr
         JSONObject cur = wx != null ? wx.optJSONObject("current") : null;
@@ -166,6 +168,13 @@ public class FnugWidget extends AppWidgetProvider {
         String line = notSetUp ? "Åbn Fnug-appen og log ind, så hjælper jeg dig 🐹" : "Jeg henter din dag… 🐹";
         String line2 = "";
         if (d != null) { line = d.optString("line", line); line2 = d.optString("line2", ""); }
+        // Skridt fra Health Connect (gemt når appen sidst var åben)
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS, 0);
+        String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
+        if (today.equals(sp.getString("stepsDate", "")) && sp.getLong("steps", -1) >= 0) {
+            String st = "👟 " + String.format(java.util.Locale.GERMANY, "%,d", sp.getLong("steps", 0));
+            line2 = line2.isEmpty() ? st : st + "  ·  " + line2;
+        }
         SpannableStringBuilder sb = new SpannableStringBuilder(line);
         if (!line2.isEmpty()) {
             int s = sb.length();

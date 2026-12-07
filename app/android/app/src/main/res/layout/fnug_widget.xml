@@ -86,13 +86,24 @@
             </LinearLayout>
         </LinearLayout>
 
-        <ImageView
+        <ViewFlipper
             android:id="@+id/fnug"
-            android:layout_width="96dp"
-            android:layout_height="96dp"
-            android:contentDescription="Fnug"
-            android:scaleType="fitCenter"
-            android:src="@drawable/fnug_normal" />
+            android:layout_width="104dp"
+            android:layout_height="104dp"
+            android:autoStart="true"
+            android:flipInterval="170"
+            android:contentDescription="Fnug">
+            <ImageView android:id="@+id/f0" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/fnug_normal_0" />
+            <ImageView android:id="@+id/f1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/fnug_normal_1" />
+            <ImageView android:id="@+id/f2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/fnug_normal_2" />
+            <ImageView android:id="@+id/f3" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/fnug_normal_3" />
+            <ImageView android:id="@+id/f4" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/fnug_normal_4" />
+            <ImageView android:id="@+id/f5" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/fnug_normal_5" />
+            <ImageView android:id="@+id/f6" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/fnug_normal_6" />
+            <ImageView android:id="@+id/f7" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/fnug_normal_7" />
+            <ImageView android:id="@+id/f8" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/fnug_normal_8" />
+            <ImageView android:id="@+id/f9" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/fnug_normal_9" />
+        </ViewFlipper>
     </LinearLayout>
 
     <TextView
