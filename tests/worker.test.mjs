@@ -147,3 +147,24 @@ test("chat: ugyldig alarm afvises af værktøjet", async () => {
   assert.equal(r.cards.length, 0);
   assert.match(toolResult, /Ugyldigt klokkeslæt/);
 });
+
+test("byg-ny-funktion: kræver godkendelse og opretter et GitHub-issue med label", async () => {
+  const env = makeEnv({ GITHUB_ISSUES_TOKEN: "ghx" });
+  await env.FNUG.put("pending:bld1", JSON.stringify({ name: "build_feature", input: { title: "Vandingsplan", request: "kan du vande haven", spec: "Tænd vandingen via ...", reason: "Lasse bad om det" } }));
+  let sent;
+  fm = mockFetch([{ match: /api\.github\.com\/repos\/Kronborg1980\/Fnug\/issues$/, reply: (u, o) => { sent = JSON.parse(o.body); return { number: 42 }; } }]);
+  const r = await (await call(env, "/confirm", { body: { id: "bld1" } })).json();
+  assert.equal(r.ok, true);
+  assert.match(r.message, /#42/);
+  assert.deepEqual(sent.labels, ["fnug-byg"]);
+  assert.match(sent.body, /kan du vande haven/);
+  assert.match(sent.body, /godkendelseskortet/);
+});
+
+test("byg-ny-funktion uden token giver forståelig fejl", async () => {
+  const env = makeEnv();
+  await env.FNUG.put("pending:bld2", JSON.stringify({ name: "build_feature", input: { title: "x", request: "y", spec: "z" } }));
+  const r = await (await call(env, "/confirm", { body: { id: "bld2" } })).json();
+  assert.equal(r.ok, false);
+  assert.match(r.message, /GITHUB_ISSUES_TOKEN/);
+});

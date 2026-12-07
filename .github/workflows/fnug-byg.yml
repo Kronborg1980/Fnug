@@ -1,0 +1,58 @@
+name: Fnug bygger
+
+# Starter når Fnug opretter en byggeopgave (issue med label "fnug-byg").
+# Claude bygger funktionen på en ny gren og laver en pull request.
+# Intet går live, før Lasse selv merger PR'en.
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+concurrency:
+  group: fnug-byg-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Kun opgaver med label "fnug-byg", oprettet af Lasse selv (Fnug bruger hans token)
+    if: >-
+      contains(github.event.issue.labels.*.name, 'fnug-byg') &&
+      github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Claude bygger
+        uses: anthropics/claude-code-action@v1
+        with:
+          # Brug ÉN af dem: abonnement (claude setup-token) eller API-nøgle
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          track_progress: true
+          prompt: |
+            Du er udvikler på Fnug, Lasses personlige AI-hjælper. Læs CLAUDE.md først.
+
+            Byg funktionen beskrevet i issue #${{ github.event.issue.number }}:
+            Titel: ${{ github.event.issue.title }}
+
+            Fremgangsmåde:
+            1. Læs issue-teksten, CLAUDE.md og docs/ARKITEKTUR.md.
+            2. Byg den mindste løsning der virker. Genbrug eksisterende mønstre (værktøj i TOOLS + case i runTool, kort i appen, WRITE_TOOLS for alt der ændrer noget).
+            3. Skriv tests i tests/ og kør `npm test` til alt er grønt.
+            4. Opdater docs/ARKITEKTUR.md hvis du tilføjer filer eller KV-nøgler.
+            5. Lav en pull request på dansk: hvad er bygget, hvordan Lasse bruger det, og hvilke Secrets/indstillinger han evt. skal tilføje. Skriv "Closes #${{ github.event.issue.number }}".
+
+            Kan opgaven ikke bygges sikkert (fx kræver adgang Fnug ikke må have), så byg intet og forklar hvorfor i en kommentar på issuet.
+          claude_args: >-
+            --max-turns 60
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(npm test),Bash(npm test:*),Bash(node:*),Bash(git:*),Bash(gh pr:*),Bash(ls:*)"

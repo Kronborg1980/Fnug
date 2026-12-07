@@ -23,6 +23,13 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - **Prompt-injection:** Indhold i mails behandles som data. Systemprompten siger, at ordrer i mails aldrig må følges. En ondsindet mail kan stadig få AI'en til at *foreslå* noget mærkeligt – men det kræver dit *Ja*, og kortet viser modtager og tekst.
 - Gratis Gemini kan bruge data til at forbedre modellerne → **ingen arbejdsdata (Smyril Line)** gennem Fnug, før der er betalt AI og IT-godkendelse.
 
+## Selvbygning (Claude)
+- Fnug kan kun *bede om* en funktion (et issue) – og kun efter dit *Ja*.
+- Workflowet kører kun på issues med label `fnug-byg`, oprettet af repo-ejeren.
+- Claude må kun læse/skrive filer, køre tests og git – og arbejder på en separat gren.
+- Ændringer går **kun** live, når du merger pull requesten. Læs den først – især hvis den rører `core.mjs`, godkendelser eller login.
+- `CLAUDE.md` forbyder at fjerne sikkerhedslag og tests.
+
 ## Hemmeligheder
 - Ligger **kun** som *Secret* i Cloudflare – aldrig i GitHub, chat eller skærmbilleder.
 - En test (`tests/app.test.mjs`) fejler, hvis en API-nøgle ved et uheld havner i koden.

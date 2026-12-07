@@ -66,3 +66,10 @@ Alle job kører gennem `guard()`, så en fejl i ét job ikke stopper de andre og
 - **App (web):** push til `main` → GitHub Pages. Appen henter altid nyeste HTML.
 - **APK:** kun når Android-delen ændres → workflow "Build APK" → ny release.
 - **Tests:** workflow "Tests" kører ved hver push. Rødt kryds = noget er gået i stykker.
+
+## Fnug bygger sig selv
+1. Du beder om noget, Fnug ikke kan → Fnug spørger "Skal jeg få det bygget?".
+2. Ja → kort med beskrivelse → dit *Ja* → Fnug opretter et issue med label `fnug-byg` (kræver `GITHUB_ISSUES_TOKEN`).
+3. Workflow **"Fnug bygger"** starter Claude (`CLAUDE_CODE_OAUTH_TOKEN` eller `ANTHROPIC_API_KEY` i GitHub-secrets). Claude følger `CLAUDE.md`, bygger på en `claude/…`-gren, skriver tests og laver en pull request.
+4. Testene kører automatisk på PR'en. Fnug sender en push, når forslaget er klar.
+5. **Du** læser og merger PR'en på GitHub → Cloudflare deployer. Intet går live uden dit merge.

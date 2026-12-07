@@ -1013,6 +1013,16 @@ TOOLS.push(
     }, required: ["title", "items"] },
   },
   {
+    name: "build_feature",
+    description: "Når Lasse beder om noget, Fnug IKKE kan (intet værktøj passer), så tilbyd at bygge det. Dette lægger et godkendelseskort frem; ved Ja oprettes en byggeopgave på GitHub, som Claude bygger som et forslag (pull request), Lasse selv godkender. Brug kun når han siger ja til at få det bygget, eller beder direkte om en ny funktion.",
+    input_schema: { type: "object", properties: {
+      reason: { type: "string", description: "Kort begrundelse (én sætning) – vises på kortet" },
+      title: { type: "string", description: "Kort titel på funktionen, fx 'Sæt alarmer på telefonen'" },
+      request: { type: "string", description: "Lasses ønske med hans egne ord" },
+      spec: { type: "string", description: "Hvad funktionen skal gøre, konkret: input, output, eksempler på hvad han kan sige, og hvad der kræver godkendelse" }
+    }, required: ["title", "request", "spec"] },
+  },
+  {
     name: "set_alarm",
     description: "Sæt en alarm/vækkeur eller en timer på Lasses telefon (ur-appen). Brug ved 'væk mig kl. 7', 'sæt en alarm til 09', 'timer på 10 minutter'. Sker med det samme på telefonen – ingen godkendelse. Tid i lokal tid (HH:MM, 24-timer).",
     input_schema: { type: "object", properties: {
@@ -1045,7 +1055,7 @@ TOOLS.push(
   }
 );
 
-const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car"]);
+const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car", "build_feature"]);
 
 async function runTool(name, input, env, ctx) {
   const tz = tzOf(env);
@@ -1190,6 +1200,8 @@ function describeAction(name, a) {
       const txt = { cheap: `Lad når strømmen er billigst – færdig senest kl. ${carUntilLabel(a.until)}`, now: "Lad nu fra nettet (husbatteriet holder pause)", solar: "Lad med overskud fra solen", stop: "Stop opladningen" }[a.mode];
       return { icon: "🚗", title: who, lines: [txt, "Via din Growatt-app"], body: "" };
     }
+    case "build_feature":
+      return { icon: "🛠️", title: "Byg ny funktion", lines: [a.title, "Claude bygger et forslag – du godkender det på GitHub, før det går live"], body: a.spec || "" };
     case "delete_event":
       return { icon: "🗑️", title: "Slet aftale", lines: [a.title, a.when, `Kalender: ${acct}`].filter(Boolean), body: "" };
   }
@@ -1237,6 +1249,37 @@ async function executePending({ name, input }, env) {
   }
 }
 
+// Opret en byggeopgave i Fnug-repoet. Workflowet "Fnug bygger" starter Claude på label "fnug-byg".
+async function createBuildIssue(env, input) {
+  const token = env.GITHUB_ISSUES_TOKEN || env.GITHUB_TOKEN;
+  if (!token) throw new Error("GITHUB_ISSUES_TOKEN mangler i workeren (et GitHub-token der må oprette issues i Fnug)");
+  const repo = env.FNUG_REPO || "Kronborg1980/Fnug";
+  const body = [
+    "## Ønske fra Lasse (via Fnug-chat)",
+    "> " + String(input.request || "").slice(0, 1500).replace(/\n/g, "\n> "),
+    "",
+    "## Hvad funktionen skal gøre",
+    String(input.spec || "").slice(0, 4000),
+    "",
+    "## Regler",
+    "- Følg `CLAUDE.md` i repoet.",
+    "- Alt der sender, sletter, ændrer eller koster penge skal gå gennem godkendelseskortet (WRITE_TOOLS).",
+    "- Skriv tests for den nye funktion. `npm test` skal være grøn.",
+    "- Ingen nye hemmeligheder i koden. Mangler der en nøgle, så skriv i PR'en hvilken Secret Lasse skal lægge i Cloudflare.",
+    "- Dansk i alt brugeren ser.",
+    "",
+    "_Oprettet automatisk af Fnug 🐹_",
+  ].join("\n");
+  const r = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+    method: "POST",
+    headers: { authorization: "Bearer " + token, accept: "application/vnd.github+json", "user-agent": "Fnug", "content-type": "application/json" },
+    body: JSON.stringify({ title: "🛠️ " + String(input.title || "Ny funktion").slice(0, 80), body, labels: ["fnug-byg"] }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("GitHub afviste opgaven (" + r.status + "): " + (j.message || "") + (r.status === 403 || r.status === 404 ? " – har tokenet adgang til at oprette issues i Fnug?" : ""));
+  return j;
+}
+
 async function runConfirmed(name, input, env) {
   const tz = tzOf(env);
   let message;
@@ -1253,6 +1296,9 @@ async function runConfirmed(name, input, env) {
   } else if (name === "delete_event") {
     await deleteEvent(env, input);
     message = "Aftalen er slettet 🗑️";
+  } else if (name === "build_feature") {
+    const issue = await createBuildIssue(env, input);
+    message = `🛠️ Opgaven er sendt til Claude (#${issue.number}). Du får besked, når forslaget er klar.`;
   } else if (name === "charge_car") {
     const untilMs = input.mode === "cheap" ? carUntilMs(input.until, tz) : null;
     message = "🚗 " + (await carCommand(env, input, untilMs));
@@ -1531,6 +1577,7 @@ Regler:
 - Sprog: ${name} lærer spansk (appen Habla) og færøsk (appen Tosa). Han kan bede dig om at øve – stil så korte spørgsmål ét ad gangen, ret venligt og ros fremskridt.
 - Opskrifter: spørg kort om lyst/tid hvis uklart, ellers giv ét godt forslag: navn, tid, ingredienser (punktliste) og korte trin. Find altid en video med find_youtube_videos og sæt linket ind som [titel](url). Hold det hverdagsvenligt.
 - Aktivitet: brug get_health ved spørgsmål om skridt/træning/søvn. Skridtmål er ${env.STEP_GOAL || 8000}. Ros fremskridt, og foreslå fx en gåtur hvis han mangler skridt.
+- Mangler du et værktøj til det, han beder om, så sig ærligt "Det kan jeg ikke endnu" og spørg kort: "Skal jeg få det bygget?" Siger han ja, så brug build_feature med en konkret beskrivelse (spec). Lov aldrig at funktionen virker før den er bygget og godkendt.
 - Alarmer: "væk mig", "sæt en alarm", "timer" → set_alarm med det samme (ingen godkendelse). "Kl. 9" om morgenen = 09:00; er klokken allerede forbi, er det i morgen – det klarer ur-appen selv.
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.

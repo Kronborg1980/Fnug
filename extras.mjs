@@ -421,8 +421,8 @@ export async function githubCron(env) {
   const last = Number((await env.FNUG.get("gh:lastrun")) || 0);
   if (Date.now() - last < 29 * 60000) return [];
   await env.FNUG.put("gh:lastrun", String(Date.now()));
+  const msgs = await buildPrCron(env);
   const repos = (await gh(env, "/user/repos?sort=pushed&per_page=15&affiliation=owner")).filter((r) => Date.now() - Date.parse(r.pushed_at) < 3 * 86400000);
-  const msgs = [];
   for (const r of repos) {
     try {
       const runs = await gh(env, `/repos/${r.full_name}/actions/runs?per_page=1&status=completed`);
@@ -435,6 +435,23 @@ export async function githubCron(env) {
     } catch {}
   }
   return msgs;
+}
+
+// Har Claude bygget et forslag (pull request) til Fnug? Giv besked én gang pr. forslag.
+export async function buildPrCron(env) {
+  const repo = env.FNUG_REPO || "Kronborg1980/Fnug";
+  const out = [];
+  try {
+    const prs = await gh(env, `/repos/${repo}/pulls?state=open&per_page=10`);
+    for (const pr of prs) {
+      if (!/^claude\//.test(pr.head?.ref || "")) continue;
+      const key = "gh:pr:" + pr.number;
+      if (await env.FNUG.get(key)) continue;
+      await env.FNUG.put(key, "1", { expirationTtl: 30 * 86400 });
+      out.push({ title: "🛠️ Ny Fnug-funktion er klar", body: `${pr.title.replace(/^🛠️\s*/, "")} – tjek og godkend på GitHub`, tag: "pr-" + pr.number, url: pr.html_url, actions: [{ action: "open", title: "Se forslaget" }] });
+    }
+  } catch (e) { console.warn("[fnug:github] PR-tjek fejlede", e && e.message); }
+  return out;
 }
 
 /* ================= Sprogtræning ================= */
