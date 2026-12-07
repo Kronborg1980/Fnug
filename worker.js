@@ -959,6 +959,17 @@ TOOLS.push(
     },
   },
   {
+    name: "show_workout",
+    description: "Vis et træningspas som et flot kort med Lasses egne animerede MadBasen-figurer og en Start-knap (afspiller med nedtælling). Brug ALTID dette til træningsforslag i stedet for YouTube. Øvelser (id=navn): jj=Sprællemand (tid); squat=Squat (gentagelser); pushup=Armstrækning (gent.); kneepush=Armstrækning på knæ (gent.); crunch=Mavebøjning (gent.); plank=Planke (tid); mclimb=Bjergbestiger (tid); lunge=Udfaldsskridt (gent.); bridge=Bækkenløft (gent.); hknees=Høje knæløft (tid); legraise=Benløft (gent.); superman=Superman (gent.); wallsit=Vægsiddning (tid); calf=Tåhævninger (gent.); burpee=Burpees (gent.); sqjump=Squat-hop (gent.); flutter=Saksespark (tid); arms=Armcirkler (tid); fold=Fremadbøjning (tid); cobra=Kobra (tid). amt = antal gentagelser, eller sekunder for tids-øvelser. 3-8 øvelser." ,
+    input_schema: { type: "object", properties: {
+      title: { type: "string", description: "Kort titel, fx 'Aften-boost'" },
+      emoji: { type: "string" },
+      rest: { type: "integer", description: "Pause mellem øvelser i sek (standard 15)" },
+      rounds: { type: "integer", description: "Antal runder (standard 1)" },
+      items: { type: "array", items: { type: "object", properties: { ex: { type: "string", enum: ["jj", "squat", "pushup", "kneepush", "crunch", "plank", "mclimb", "lunge", "bridge", "hknees", "legraise", "superman", "wallsit", "calf", "burpee", "sqjump", "flutter", "arms", "fold", "cobra"] }, amt: { type: "integer" } }, required: ["ex", "amt"] } }
+    }, required: ["title", "items"] },
+  },
+  {
     name: "get_health",
     description: "Lasses aktivitet fra uret (Health Connect): skridt, km, aktive kalorier, træning og søvn. Brug ved spørgsmål om skridt, træning, søvn – og til at tilpasse træningsforslag. days=7 giver den seneste uge.",
     input_schema: { type: "object", properties: { days: { type: "integer", description: "1 = i dag (standard), op til 14" } } },
@@ -999,6 +1010,14 @@ async function runTool(name, input, env, ctx) {
       return houseEnergy(env);
     case "get_github_overview":
       return githubOverview(env, input);
+    case "show_workout": {
+      const ok = new Set(["jj", "squat", "pushup", "kneepush", "crunch", "plank", "mclimb", "lunge", "bridge", "hknees", "legraise", "superman", "wallsit", "calf", "burpee", "sqjump", "flutter", "arms", "fold", "cobra"]);
+      const items = (input.items || []).filter((x) => x && ok.has(x.ex)).slice(0, 10).map((x) => ({ ex: x.ex, amt: Math.min(Math.max(Math.round(Number(x.amt) || 10), 3), 180) }));
+      if (!items.length) return { error: "Ingen gyldige øvelser" };
+      const rounds = Math.min(Math.max(Number(input.rounds) || 1, 1), 4);
+      ctx.cards.push({ type: "workout", title: String(input.title || "Træning").slice(0, 60), emoji: String(input.emoji || "💪").slice(0, 4), rest: Math.min(Math.max(Number(input.rest) || 15, 5), 60), rounds, items });
+      return { ok: true, shown: "Kortet med animerede øvelser vises nu i appen. Skriv kun en kort, varm intro (1-2 linjer) – gentag ikke listen." };
+    }
     case "find_youtube_videos":
       return youtubeSearch(env, input);
     case "get_health": {
@@ -1413,7 +1432,7 @@ Regler:
 - Sprog: ${name} lærer spansk (appen Habla) og færøsk (appen Tosa). Han kan bede dig om at øve – stil så korte spørgsmål ét ad gangen, ret venligt og ros fremskridt.
 - Opskrifter: spørg kort om lyst/tid hvis uklart, ellers giv ét godt forslag: navn, tid, ingredienser (punktliste) og korte trin. Find altid en video med find_youtube_videos og sæt linket ind som [titel](url). Hold det hverdagsvenligt.
 - Aktivitet: brug get_health ved spørgsmål om skridt/træning/søvn. Skridtmål er ${env.STEP_GOAL || 8000}. Ros fremskridt, og foreslå fx en gåtur hvis han mangler skridt.
-- Træning: tjek gerne get_health først (har han trænet i dag?), og giv et kort program (3-6 øvelser med sæt × gentagelser eller tid) tilpasset hans ønske (hjemme/uden udstyr, tid). Find en video til de vigtigste øvelser med find_youtube_videos. Ingen medicinske råd – ved smerter: tal med en fagperson.
+- Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
 - Solceller/batteri: brug get_house_energy og svar med tal (kW, %, kWh). Er der overskud af sol, så foreslå at bruge strømmen nu.`;
 }
@@ -1421,7 +1440,7 @@ Regler:
 async function chat(history, env) {
   if (!env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY mangler i workeren");
   const st = await status(env);
-  const ctx = { status: st, pending: [] };
+  const ctx = { status: st, pending: [], cards: [] };
   // Behold kun beskeder i Gemini-format, og kun de seneste – gamle "tanke-signaturer" fjernes (sparer tid og kvote)
   let contents = history.filter((m) => m && Array.isArray(m.parts) && (m.role === "user" || m.role === "model"));
   if (contents.length > 16) {
@@ -1486,5 +1505,5 @@ async function chat(history, env) {
   if (!last || last.role !== "model" || !last.parts.some((p) => p.text)) {
     contents.push({ role: "model", parts: [{ text: reply }] });
   }
-  return { reply, messages: contents, pending: ctx.pending };
+  return { reply, messages: contents, pending: ctx.pending, cards: ctx.cards };
 }
