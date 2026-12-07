@@ -187,16 +187,20 @@ public class FnugWidget extends AppWidgetProvider {
             v.setViewVisibility(R.id.temp, View.VISIBLE);
         }
 
-        // Næste alarm (inden for 24 timer) fra telefonens ur-app
+        // Næste alarm (inden for 24 timer) fra telefonens ur-app → skrives i boblen
+        String alarmTxt = "";
         try {
             android.app.AlarmManager am = (android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
             android.app.AlarmManager.AlarmClockInfo next = am != null ? am.getNextAlarmClock() : null;
             if (next != null && next.getTriggerTime() - System.currentTimeMillis() < 24 * 3600000L) {
-                String t = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date(next.getTriggerTime()));
-                v.setTextViewText(R.id.alarm, "⏰ " + t);
-                v.setViewVisibility(R.id.alarm, View.VISIBLE);
-            } else v.setViewVisibility(R.id.alarm, View.GONE);
+                java.util.Date at = new java.util.Date(next.getTriggerTime());
+                String t = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(at);
+                String dayNow = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(new java.util.Date());
+                String dayAt = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(at);
+                alarmTxt = "⏰ Vækker " + (dayNow.equals(dayAt) ? "kl. " : "i morgen kl. ") + t;
+            }
         } catch (Exception ignored) { }
+        v.setViewVisibility(R.id.alarm, View.GONE);
 
         // Boble: hovedlinje + lille info-linje
         String line = notSetUp ? "Åbn Fnug-appen og log ind, så hjælper jeg dig 🐹" : "Jeg henter din dag… 🐹";
@@ -209,6 +213,7 @@ public class FnugWidget extends AppWidgetProvider {
             String st = "👟 " + String.format(java.util.Locale.GERMANY, "%,d", sp.getLong("steps", 0));
             line2 = line2.isEmpty() ? st : st + "  ·  " + line2;
         }
+        if (!alarmTxt.isEmpty()) line2 = line2.isEmpty() ? alarmTxt : alarmTxt + "  ·  " + line2;
         SpannableStringBuilder sb = new SpannableStringBuilder(line);
         if (!line2.isEmpty()) {
             int s = sb.length();
