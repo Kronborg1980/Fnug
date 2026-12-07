@@ -1,0 +1,68 @@
+# Fnug – sådan hænger det sammen
+
+Fnug består af **tre dele**: appen på telefonen, en lille server i Cloudflare og de tjenester, Fnug taler med.
+
+```
+ Telefon                         Cloudflare                        Eksterne tjenester
+┌──────────────────────┐        ┌────────────────────────────┐     ┌──────────────────────┐
+│ Android-app (APK)    │ HTTPS  │ Worker "fnug"              │     │ Gemini (AI)          │
+│  └ viser index.html  │──────▶ │  worker.js   ruter + AI    │───▶ │ Gmail / Kalender     │
+│ Widget (Java)        │ Bearer │  extras.mjs  husk, strøm,  │     │ Growatt-appen (bil,  │
+│ Health Connect (ur)  │ app-   │              push, cron    │     │   priser, batteri)   │
+│ Notifikationer       │ kode   │  core.mjs    sikkerhed,    │     │ GitHub, YouTube,     │
+└──────────────────────┘        │              fejllog       │     │ Open-Meteo (vejr)    │
+         ▲                      │  KV "FNUG"   al data       │     └──────────────────────┘
+         │ GitHub Pages         │  Cron hvert 5. minut       │
+   kronborg1980.github.io/Fnug  └────────────────────────────┘
+```
+
+## Filerne
+
+| Fil | Hvad den gør |
+|---|---|
+| `index.html` | Hele appen (I dag, Husk, Chat, Indstillinger, Systemstatus). Ét HTML-dokument. |
+| `fig.js` | De animerede træningsfigurer (fra MadBasen) i Fnugs farver. |
+| `sw.js` | Service worker: offline-skal, push-beskeder, henter altid nyeste HTML. |
+| `worker.js` | Serveren: login (OAuth), Gmail, kalender, AI-chat med værktøjer, godkendelser. |
+| `extras.mjs` | Husk-liste, elpriser, Growatt, bil, push, GitHub, sprog og alle baggrundsjob. |
+| `core.mjs` | Sikkerhed (app-kode, kryptering, brute-force-værn), fejllog, systemstatus, handlingslog. |
+| `web-push.mjs`, `growatt-telemetry.mjs` | Delt kode fra Growatt-projektet. |
+| `app/` | Android-skallen (Capacitor): widget, Health Connect, notifikationer. |
+| `tests/` | Automatiske tests – kører på GitHub ved hver ændring. |
+
+## Sådan går en chat-besked
+
+1. Du skriver i appen → `POST /chat` med app-koden.
+2. `core.mjs` tjekker koden (og blokerer IP'en efter 10 forkerte forsøg).
+3. `worker.js` sender samtalen til Gemini sammen med en liste af **værktøjer** (søg mail, vis kalender, husk, strøm …).
+4. Gemini vælger værktøjer → worker kører dem → svaret går tilbage til Gemini → op til 8 runder.
+5. **Læse-værktøjer** kører med det samme. **Skrive-værktøjer** (send mail, kalender, bil) bliver kun til et **kort** med en begrundelse. Intet sker, før du trykker *Ja*.
+6. Ved *Ja* → `POST /confirm` → handlingen køres én gang og skrives i handlingsloggen.
+
+## Baggrundsjob (cron hvert 5. minut)
+
+`worker.scheduled` → hjerteslag → `runCron` (husk-nag, aftaler om 10-15 min, morgenbrief, GitHub-builds, batteri/bil, dagens sætning) → `mailDigest` (hvert kvarter) → **sundhedstjek**: hvis en integration har fejlet 3 gange i træk, får du én push-besked ("🛠️ Fnug har et problem").
+
+Alle job kører gennem `guard()`, så en fejl i ét job ikke stopper de andre og altid bliver logget.
+
+## Data i KV
+
+| Nøgle | Indhold |
+|---|---|
+| `accounts` | Liste over forbundne konti (id, mail, navn) |
+| `acct:<id>` / `acct:<id>:access` | Login-tokens – **krypteret** når `TOKEN_KEY` er sat |
+| `reminders` | Husk-listen |
+| `pending:<id>` | Handlinger der venter på dit *Ja* (udløber efter 24 t) |
+| `push:subs`, `inbox` | Push-abonnementer og beskeder til appen |
+| `health:<dato>` | Skridt/træning fra uret (40 dage) |
+| `log:errors` | De seneste 60 fejl |
+| `log:health` | Status pr. integration (ok / antal fejl i træk) |
+| `log:audit` | De seneste 100 ting Fnug har gjort – med begrundelse |
+| `log:heartbeat` | Hvornår baggrundsjobbet sidst kørte |
+
+## Deploy
+
+- **Worker:** push til `main` → Cloudflare bygger og deployer automatisk.
+- **App (web):** push til `main` → GitHub Pages. Appen henter altid nyeste HTML.
+- **APK:** kun når Android-delen ændres → workflow "Build APK" → ny release.
+- **Tests:** workflow "Tests" kører ved hver push. Rødt kryds = noget er gået i stykker.

@@ -1,0 +1,34 @@
+# Fnug – sikkerhed
+
+Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet – og hvad den **ikke** beskytter mod.
+
+## Adgang
+- Alle API-kald kræver **app-koden** (`APP_TOKEN`) som `Authorization: Bearer …`. Koden sammenlignes i konstant tid.
+- **Brute-force-værn:** 10 forkerte koder fra samme IP → blokeret i 15 min (logges).
+- Kun `kronborg1980.github.io` må kalde workeren fra en browser (CORS).
+- Svar har `nosniff`, `no-referrer` og `no-store`.
+- Beskeder over 256 KB afvises (beskytter CPU-tid og AI-kvote).
+
+## Login til Google
+- OAuth med tilfældig `state` (gemmes 10 min, bruges én gang) mod CSRF.
+- Rettigheder: `gmail.modify` (læse, kladder, markér læst, sende) og `calendar.events`. Det er brede rettigheder – derfor er alle *skrivende* handlinger bag godkendelse.
+- **Tokens krypteres i KV** med AES-GCM, når secret `TOKEN_KEY` er sat. Uden `TOKEN_KEY` ligger de i klartekst i din private KV.
+  - Gamle tokens krypteres automatisk første gang, de bruges.
+  - Ændrer du `TOKEN_KEY`, skal kontiene forbindes igen.
+- Udløbet/trukket adgang (`invalid_grant`) giver en tydelig besked og en push, i stedet for at fejle i stilhed.
+
+## AI'en
+- **Læse vs. skrive:** AI'en må læse mails, kalender, strøm osv. selv. Den kan **ikke** sende mails, ændre kalender eller styre bilen – den kan kun lægge et kort frem med en **begrundelse**, som du skal godkende.
+- Godkendte handlinger køres **én gang** (slettes før udførelse + dobbelttryk-værn) og skrives i **handlingsloggen** med hvorfor.
+- **Prompt-injection:** Indhold i mails behandles som data. Systemprompten siger, at ordrer i mails aldrig må følges. En ondsindet mail kan stadig få AI'en til at *foreslå* noget mærkeligt – men det kræver dit *Ja*, og kortet viser modtager og tekst.
+- Gratis Gemini kan bruge data til at forbedre modellerne → **ingen arbejdsdata (Smyril Line)** gennem Fnug, før der er betalt AI og IT-godkendelse.
+
+## Hemmeligheder
+- Ligger **kun** som *Secret* i Cloudflare – aldrig i GitHub, chat eller skærmbilleder.
+- En test (`tests/app.test.mjs`) fejler, hvis en API-nøgle ved et uheld havner i koden.
+- Lækket nøgle? Se `RUNBOOK.md` → "Nøgle lækket".
+
+## Kendte begrænsninger
+- Cloudflare KV er ikke transaktionel. Dobbelttryk-værnet virker inden for samme worker-instans; to tryk der rammer to forskellige datacentre på samme millisekund kan i teorien begge komme igennem. Appen deaktiverer også knappen efter første tryk.
+- Én fælles app-kode – ingen individuelle brugere. Fnug er bygget til én person.
+- Telefonen gemmer app-koden lokalt. Mistet telefon → skift `APP_TOKEN`.

@@ -1,5 +1,6 @@
 // Fnug – husk-liste, strøm (elpris + Growatt) og push-beskeder
 import { sendWebPush, createVapidKeys, validateSubscription } from "./web-push.mjs";
+import { logError, markHealth, guard } from "./core.mjs";
 import { normalizeMinTelemetry, normalizeWitTelemetry, witLastData } from "./growatt-telemetry.mjs";
 
 const TZ_DEFAULT = "Atlantic/Faroe";
@@ -96,7 +97,7 @@ async function fetchHourlyPrices(env) {
     const r = await growattApp(env, `/api/public/price-forecast?area=${area}`, { signal: AbortSignal.timeout(12000) });
     const j = await r.json();
     if (j.ok) for (const d of j.days || []) for (const p of d.points || []) points.push({ t: Date.parse(p.time), spot: p.spot, forecast: d.kind === "forecast" });
-  } catch {}
+  } catch (e) { console.warn("[fnug:prices] Growatt-prognose fejlede, bruger reserve", e && e.message); }
   // 2) Reserve: Elprisen Lige Nu (i dag + i morgen)
   if (!points.length) {
     for (const off of [0, 1]) {
@@ -106,9 +107,11 @@ async function fetchHourlyPrices(env) {
         const r = await fetch(`https://www.elprisenligenu.dk/api/v1/prices/${y}/${m}-${d}_${area}.json`, { signal: AbortSignal.timeout(10000) });
         if (!r.ok) continue;
         for (const row of await r.json()) points.push({ t: Date.parse(row.time_start), spot: row.DKK_per_kWh, forecast: false });
-      } catch {}
+      } catch (e) { console.warn("[fnug:prices] reserve fejlede", e && e.message); }
     }
   }
+  if (!points.length) await logError(env, "prices", "Ingen elpriser fra hverken Growatt-appen eller Elprisen Lige Nu");
+  else await markHealth(env, "prices", true);
   // Saml til timer (kilden kan være kvarterspriser)
   const byHour = new Map();
   for (const p of points) {
@@ -285,6 +288,7 @@ export async function pushSend(env, msgs) {
     for (const m of msgs) {
       const r = await sendWebPush(s, keys, m);
       results.push(r.state);
+      if (r.state === "failed") console.warn("[fnug:push]", r.detail || r.state);
       if (r.state === "expired") expired = true;
     }
     if (!expired) keep.push(s);
@@ -331,7 +335,9 @@ export async function runCron(env, { listEvents }) {
       const mins = Math.max(1, Math.round((Date.parse(start + ":00Z") - Date.parse(now + ":00Z")) / 60000));
       msgs.push({ title: `Om ${mins} min: ${e.title}`, body: e.location ? "📍 " + e.location : "Fnug minder dig om din aftale", tag: "ev-" + e.id, url: "./" });
     }
-  } catch {}
+    const bad = events.find((e) => e.error);
+    if (bad) await logError(env, "calendar", bad.error); else await markHealth(env, "calendar", true);
+  } catch (e) { await logError(env, "calendar", e); }
 
   // 3) Morgenbrief én gang om dagen
   const day = now.slice(0, 10);
@@ -357,10 +363,10 @@ export async function runCron(env, { listEvents }) {
     msgs.push({ title: "God morgen ☀️", body: parts.join(" · ") || "Fnug er klar til en ny dag", tag: "brief", url: "./" });
   }
 
-  msgs.push(...(await githubCron(env).catch(() => [])));
-  msgs.push(...(await energyCron(env).catch(() => [])));
-  msgs.push(...(await languageCron(env).catch(() => [])));
-  await pushSend(env, msgs);
+  msgs.push(...((await guard(env, "github", () => githubCron(env))) || []));
+  msgs.push(...((await guard(env, "growatt", () => energyCron(env))) || []));
+  msgs.push(...((await guard(env, "ai", () => languageCron(env))) || []));
+  await guard(env, "push", () => pushSend(env, msgs));
 }
 
 /* ================= GitHub-overblik ================= */
@@ -452,7 +458,8 @@ export async function languageCron(env) {
     if (j.es) msgs.push({ title: "🇪🇸 Dagens spanske", body: `“${j.es}” – ${j.es_da}`, tag: "lang-es", url: env.HABLA_URL || "./#chat", actions: [{ action: "open", title: "Øv i Habla" }] });
     if (j.fo) msgs.push({ title: "🇫🇴 Dagens færøske", body: `“${j.fo}” – ${j.fo_da}`, tag: "lang-fo", url: env.TOSA_URL || "https://kronborg1980.github.io/Tosa/", actions: [{ action: "open", title: "Øv i Tosa" }] });
     return msgs;
-  } catch {
+  } catch (e) {
+    await logError(env, "ai", "Dagens sætning: " + (e && e.message));
     return [];
   }
 }
@@ -466,7 +473,7 @@ export async function energyCron(env) {
   if (Date.now() - last < 9 * 60000) return []; // hvert ~10. minut (skåner Growatt)
   await env.FNUG.put("en:lastrun", String(Date.now()));
   let e;
-  try { e = await houseEnergy(env); } catch { return []; }
+  try { e = await houseEnergy(env); } catch (err) { await logError(env, "growatt", err); return []; }
   const prev = JSON.parse((await env.FNUG.get("en:state")) || "null") || {};
   const evKw = Number(env.EV_KW || 3.5);
   const charging = e.battery === "Opladning" && (e.battery_kw || 0) >= 0.5;
@@ -575,7 +582,7 @@ export async function carCommand(env, input, untilMs) {
 export async function carCron(env, prev) {
   if (!env.GROWATT_APP_KEY) return { msgs: [], state: prev };
   let j;
-  try { j = await evCall(env, "GET"); } catch { return { msgs: [], state: prev }; }
+  try { j = await evCall(env, "GET"); await markHealth(env, "car", true); } catch (e) { await logError(env, "car", e); return { msgs: [], state: prev }; }
   const tz = tzOf(env);
   const state = { mode: j.mode, charging: !!j.charging || j.mode === "grid", planStart: j.planStart || null };
   const msgs = [];

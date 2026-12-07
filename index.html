@@ -252,6 +252,13 @@ nav .badge.show{display:flex}
 .wp .wtip{text-align:center;color:var(--soft);font-weight:700;font-size:14px;min-height:38px;margin:2px 10px 8px}
 .wp .ctl{display:flex;gap:10px}.wp .ctl button{flex:1;border:0;border-radius:18px;padding:15px;font:900 16px Nunito,sans-serif;background:#fff;color:var(--ink);cursor:pointer}.wp .ctl .wmain{background:linear-gradient(135deg,var(--peach),#FF9478);color:#fff}
 .wp.rest .wbox svg{opacity:.55}.wp .fin{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px}
+
+.why{background:#FFF6E0;border-radius:12px;padding:8px 10px;margin:8px 0 2px;font-size:13px;font-weight:700;color:#7A5A12}
+.dg h4{margin:16px 0 6px;font-size:14px;color:var(--soft);text-transform:uppercase;letter-spacing:.06em}
+.dg .row{display:flex;gap:10px;align-items:flex-start;background:#fff;border-radius:14px;padding:10px 12px;margin-top:6px;box-shadow:var(--shadow);font-size:14px}
+.dg .row b{display:block}.dg .row small{display:block;color:var(--soft);font-weight:700;font-size:12px;word-break:break-word}
+.dg .dot{width:12px;height:12px;border-radius:50%;flex:0 0 auto;margin-top:4px;background:var(--mint2)}.dg .dot.warn{background:#F2B33D}.dg .dot.bad{background:var(--red)}
+.dg .big{display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:14px;box-shadow:var(--shadow)}.dg .big span{font-size:34px}
 </style>
 </head>
 <body>
@@ -851,6 +858,7 @@ function renderItem(v) {
     d.className = "action" + (v.state ? " done" : "");
     d.innerHTML = `<h4>${esc(v.icon)} ${esc(v.title)}</h4>` + (v.lines || []).map((l) => `<div class="ln">${esc(l)}</div>`).join("") +
       (v.body ? `<pre>${esc(v.body)}</pre>` : "") +
+      (v.why ? `<div class="why">💡 ${esc(v.why)}</div>` : "") +
       (v.state ? `<div class="state">${esc(v.state)}</div>` : `<div class="btns"><button class="btn yes">Ja, gør det</button><button class="btn no">Nej tak</button></div>`);
     if (!v.state) { d.querySelector(".yes").onclick = (e) => decide(v, true, e.target); d.querySelector(".no").onclick = (e) => decide(v, false, e.target); }
     return d;
@@ -918,6 +926,28 @@ function go() { const t = input.value; input.value = ""; input.style.height = "a
 $("#send").onclick = go;
 document.querySelectorAll(".q").forEach((b) => (b.onclick = () => { if (b.dataset.fill) { input.value = b.dataset.fill; input.focus(); } else send(b.dataset.p); }));
 
+
+
+/* ================= Systemstatus ================= */
+const ago = (t) => { if (!t) return "aldrig"; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "lige nu" : m < 60 ? m + " min siden" : m < 1440 ? Math.round(m / 60) + " t siden" : new Date(t).toLocaleDateString("da-DK", { day: "numeric", month: "short" }); };
+async function openDiag() {
+  openSheet(`<h3>🛠️ Systemstatus</h3><p class="sub">Tjekker alt…</p>`);
+  let d;
+  try { d = await call("/diag", {}); } catch (e) { openSheet(`<h3>🛠️ Systemstatus</h3><div class="dg"><div class="row"><span class="dot bad"></span><div><b>Kan ikke nå Fnug</b><small>${esc(e.message)}</small></div></div></div><div class="rowb"><button class="btn yes" id="dClose">Luk</button></div>`); $("#dClose").onclick = closeSheet; return; }
+  const bad = d.checks.filter((c) => !c.ok).length + d.areas.filter((a) => a.state === "fejl").length + (d.cron.ok ? 0 : 1);
+  const warn = d.areas.filter((a) => a.state === "ustabil").length;
+  const row = (state, title, sub) => `<div class="row"><span class="dot ${state}"></span><div><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div></div>`;
+  openSheet(`<h3>🛠️ Systemstatus</h3><div class="dg">
+    <div class="big"><span>${bad ? "😿" : warn ? "🙂" : "🐹"}</span><div><b>${bad ? bad + " ting virker ikke" : warn ? "Kører – med lidt bøvl" : "Alt kører fint"}</b><div class="sub">Baggrundsjob: ${d.cron.ok ? "kører (" + ago(d.cron.lastAt) + ")" : "STOPPET – sidst " + ago(d.cron.lastAt)}</div></div></div>
+    <h4>Forbindelser lige nu</h4>${d.checks.map((c) => row(c.ok ? "" : "bad", c.name, c.detail)).join("") || row("warn", "Ingen konti forbundet", "")}
+    ${d.areas.length ? `<h4>Integrationer</h4>${d.areas.map((a) => row(a.state === "fejl" ? "bad" : a.state === "ustabil" ? "warn" : "", a.name, a.fails ? `${a.fails} fejl i træk – ${a.msg}` : "OK · " + ago(a.okAt))).join("")}` : ""}
+    <h4>Opsætning</h4>${Object.entries(d.config).map(([k, v]) => row(v ? "" : "warn", k, v ? "sat op" : "mangler (valgfri)")).join("")}
+    <h4>Seneste fejl</h4>${d.errors.length ? d.errors.slice(0, 10).map((e) => row("bad", `${e.area}${e.n > 1 ? " ×" + e.n : ""} · ${ago(e.at)}`, e.msg)).join("") : row("", "Ingen fejl 🎉", "")}
+    <h4>Hvad Fnug har gjort</h4>${d.audit.length ? d.audit.slice(0, 15).map((a) => row(a.ok === false ? "bad" : "", `${a.what}`, `${ago(a.at)}${a.why ? " · 💡 " + a.why : ""}${a.err ? " · " + a.err : ""}`)).join("") : row("", "Ingen handlinger endnu", "")}
+  </div><div class="rowb"><button class="btn no" id="dClear">Nulstil fejl</button><button class="btn yes" id="dClose">Luk</button></div>`);
+  $("#dClose").onclick = closeSheet;
+  $("#dClear").onclick = async () => { await call("/diag/clear", {}).catch(() => {}); openDiag(); };
+}
 
 /* ================= Træning (MadBasen-figurer) ================= */
 const FF = window.FnugFig;
@@ -1080,6 +1110,7 @@ function openSettings() {
     <div class="acct"><span class="ic">🔊</span><span class="nm">Læs svar højt<small>Fnug taler dansk</small></span><button class="sw ${prefs.speak ? "on" : ""}" id="sSpeak"></button></div>
     <div class="acct" style="flex-wrap:wrap"><span class="ic">🎤</span><span class="nm">Fnugs stemme<small>Tryk for at høre den</small></span>
       <div class="whenchips" style="width:100%;margin:6px 0 0">${[["Leda","Sød"],["Puck","Glad"],["Laomedeia","Frisk"],["Achird","Venlig"],["Sulafat","Varm"],["phone","Telefonens"]].map(([v,l]) => `<button class="wc ${(prefs.voice || "Leda") === v ? "on" : ""}" data-voice="${v}">${l}</button>`).join("")}</div></div>
+    <div class="acct"><span class="ic">🛠️</span><span class="nm">Systemstatus<small>Virker alt? Fejl og hvad Fnug har gjort</small></span><button class="btn peach" id="sDiag">Se</button></div>
     <div class="rowb"><button class="btn no" id="sClear">Ryd chat</button><button class="btn no" id="sSetup">Skift worker</button><button class="btn yes" id="sClose">Luk</button></div>`);
   $("#sheet").querySelectorAll("[data-on]").forEach((b) => (b.onclick = () => connect(b.dataset.on)));
   $("#sheet").querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => {
@@ -1092,6 +1123,7 @@ function openSettings() {
     await call("/accounts/rename", { id: b.dataset.ren, label }).catch(() => {}); await loadToday(true); openSettings();
   }));
   $("#sPush").onclick = enablePush;
+  $("#sDiag").onclick = openDiag;
   if (WB) $("#sWidget").onclick = pinWidget;
   if (HB) {
     $("#sHealth").onclick = connectHealth;
@@ -1253,6 +1285,7 @@ async function checkAppUpdate() {
 function handleHash() {
   const hsh = location.hash;
   if (hsh === "#husk") setTab("vHusk");
+  else if (hsh === "#diag") { history.replaceState(null, "", location.pathname); setTimeout(openDiag, 300); }
   else if (hsh === "#chat") setTab("vChat");
   else if (hsh.startsWith("#mail=") || hsh.startsWith("#svar=")) {
     const reply = hsh.startsWith("#svar=");

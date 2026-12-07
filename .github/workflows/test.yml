@@ -1,0 +1,29 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntakstjek
+        run: |
+          node --check worker.js
+          node --check extras.mjs
+          node --check core.mjs
+          node --check fig.js
+          node --check sw.js
+      - name: Kør tests
+        run: npm test

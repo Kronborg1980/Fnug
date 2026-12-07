@@ -13,6 +13,7 @@ import {
   priceSummary, houseEnergy, pushKey, pushSubscribe, pushSend, runCron, githubOverview, youtubeSearch,
   carStatus, carCommand, inboxGet, hasListeners,
 } from "./extras.mjs";
+import { checkAuth, readBody, SECURITY_HEADERS, seal, unseal, isSealed, logError, markHealth, guard, heartbeat, brokenToAlert, audit, diagnose } from "./core.mjs";
 
 const GOOGLE_SCOPES = [
   "openid",
@@ -28,8 +29,14 @@ const GRAPH = "https://graph.microsoft.com/v1.0/me";
 
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runCron(env, { listEvents: (from, to) => listAllEvents(env, from, to) }).catch(() => {}));
-    ctx.waitUntil(mailDigest(env).catch(() => {}));
+    ctx.waitUntil((async () => {
+      await heartbeat(env);
+      await guard(env, "cron", () => runCron(env, { listEvents: (from, to) => listAllEvents(env, from, to) }));
+      await guard(env, "mail", () => mailDigest(env));
+      // Er en integration gået i stykker (3 fejl i træk)? Giv én besked – ikke en hver 5. minut
+      const broken = await brokenToAlert(env).catch(() => []);
+      if (broken.length) await pushSend(env, [{ title: "🛠️ Fnug har et problem", body: broken.map((b) => `${b.name}: ${b.msg}`).join(" · ").slice(0, 200), tag: "fnug-health", url: "./#diag" }]).catch(() => {});
+    })());
   },
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -42,14 +49,18 @@ export default {
       if (url.pathname === "/auth/microsoft/callback") return await msCallback(url, env);
       if (url.pathname === "/") return new Response("Fnug er vågen 🐹", { headers: cors });
 
-      if (!env.APP_TOKEN || req.headers.get("Authorization") !== `Bearer ${env.APP_TOKEN}`) {
-        return json({ error: "Forkert app-kode" }, 401, cors);
-      }
-      const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+      const auth = await checkAuth(req, env);
+      if (!auth.ok) return json({ error: auth.error }, auth.status, cors);
+      const body = await readBody(req);
 
       switch (url.pathname) {
         case "/status":
           return json(await status(env), 200, cors);
+        case "/diag":
+          return json(await diagnose(env, await liveChecks(env)), 200, cors);
+        case "/diag/clear":
+          await env.FNUG.delete("log:errors"); await env.FNUG.delete("log:health");
+          return json({ ok: true }, 200, cors);
         case "/auth/start":
           return json(await authStart(body.provider, url, env), 200, cors);
         case "/disconnect": {
@@ -58,6 +69,7 @@ export default {
           for (const a of drop) { await env.FNUG.delete("acct:" + a.id); await env.FNUG.delete("acct:" + a.id + ":access"); }
           list = list.filter((a) => !drop.includes(a));
           await env.FNUG.put("accounts", JSON.stringify(list));
+          for (const a of drop) await audit(env, { kind: "konto", what: `Fjernede ${a.label}${a.email ? " (" + a.email + ")" : ""}` });
           return json({ ok: true }, 200, cors);
         }
         case "/accounts/rename": {
@@ -120,10 +132,29 @@ export default {
       }
       return json({ error: "Ukendt sti" }, 404, cors);
     } catch (e) {
-      return json({ error: String(e && e.message ? e.message : e) }, 500, cors);
+      const code = e && e.status ? e.status : 500;
+      if (code >= 500) await logError(env, areaOf(url.pathname), e);
+      return json({ error: String(e && e.message ? e.message : e) }, code, cors);
     }
   },
 };
+
+const areaOf = (p) => ({ "/chat": "chat", "/today": "calendar", "/widget": "calendar", "/energy": "growatt", "/prices": "prices", "/tts": "tts", "/push/test": "push", "/confirm": "chat" }[p] || (p.startsWith("/reminders") ? "reminders" : "api"));
+
+// Hurtige live-tjek til systemstatus: kan vi logge ind på hver konto, og svarer Growatt?
+async function liveChecks(env) {
+  const out = [];
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("svarede ikke inden for " + ms / 1000 + " sek")), ms))]);
+  for (const acc of await accountsList(env)) {
+    try { await withTimeout(getAccess(acc, env), 8000); out.push({ name: accName(acc), ok: true, detail: acc.email }); }
+    catch (e) { out.push({ name: accName(acc), ok: false, detail: e.message }); }
+  }
+  if (env.GROWATT_API_TOKEN) {
+    try { const e = await withTimeout(houseEnergy(env), 10000); out.push({ name: "Growatt", ok: !e.error, detail: e.error || (e.battery_pct != null ? `Batteri ${e.battery_pct}%` : "svarer") }); }
+    catch (e) { out.push({ name: "Growatt", ok: false, detail: e.message }); }
+  }
+  return out;
+}
 
 /* ---------------- Hjælpere ---------------- */
 
@@ -138,7 +169,7 @@ function corsHeaders(env) {
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", ...headers },
+    headers: { "Content-Type": "application/json; charset=utf-8", ...SECURITY_HEADERS, ...headers },
   });
 }
 
@@ -279,9 +310,8 @@ async function accountsList(env) {
       const v = JSON.parse((await env.FNUG.get(type)) || "null");
       if (!v) continue;
       const id = type === "google" ? "g1" : "m1";
-      await env.FNUG.put("acct:" + id, JSON.stringify({ refresh: v.refresh }));
-      const acc = await env.FNUG.get(type + ":access");
-      if (acc) await env.FNUG.put("acct:" + id + ":access", acc, { expirationTtl: 1800 });
+      await env.FNUG.put("acct:" + id, JSON.stringify({ refresh: await seal(env, v.refresh) }));
+      await env.FNUG.delete(type); await env.FNUG.delete(type + ":access"); // gamle, ukrypterede nøgler væk
       list.push({ id, type, email: v.email || "", label: type === "google" ? "Gmail" : "Outlook" });
     }
     await env.FNUG.put("accounts", JSON.stringify(list));
@@ -298,8 +328,9 @@ async function saveAccount(env, type, email, tok) {
     acc = { id: (type === "google" ? "g" : "m") + crypto.randomUUID().slice(0, 6), type, email: email || "", label: n ? `${base} ${n + 1}` : base };
     list.push(acc);
   }
-  await env.FNUG.put("acct:" + acc.id, JSON.stringify({ refresh: tok.refresh_token }));
-  await env.FNUG.put("acct:" + acc.id + ":access", tok.access_token, { expirationTtl: Math.max(60, (tok.expires_in || 3600) - 300) });
+  await env.FNUG.put("acct:" + acc.id, JSON.stringify({ refresh: await seal(env, tok.refresh_token) }));
+  await env.FNUG.put("acct:" + acc.id + ":access", await seal(env, tok.access_token), { expirationTtl: Math.max(60, (tok.expires_in || 3600) - 300) });
+  await audit(env, { kind: "konto", what: `Forbandt ${acc.label}${email ? " (" + email + ")" : ""}` });
   await env.FNUG.put("accounts", JSON.stringify(list));
   return acc;
 }
@@ -326,29 +357,41 @@ async function oneAccount(env, ref) {
 const accName = (acc) => acc.label || acc.email || acc.id;
 
 async function getAccess(acc, env) {
+  const area = acc.type === "google" ? "gmail" : "outlook";
   const cached = await env.FNUG.get("acct:" + acc.id + ":access");
-  if (cached) return cached;
+  if (cached) return unseal(env, cached);
   const saved = JSON.parse((await env.FNUG.get("acct:" + acc.id)) || "null");
   if (!saved) throw new Error(`${accName(acc)} er ikke forbundet`);
-  const tok =
+  const refresh = await unseal(env, saved.refresh);
+  if (env.TOKEN_KEY && !isSealed(saved.refresh)) await env.FNUG.put("acct:" + acc.id, JSON.stringify({ refresh: await seal(env, refresh) })); // krypter gamle tokens
+  let tok;
+  try {
+  tok =
     acc.type === "google"
       ? await tokenRequest("https://oauth2.googleapis.com/token", {
           client_id: env.GOOGLE_CLIENT_ID,
           client_secret: env.GOOGLE_CLIENT_SECRET,
-          refresh_token: saved.refresh,
+          refresh_token: refresh,
           grant_type: "refresh_token",
         })
       : await tokenRequest(`${MS_AUTH}/token`, {
           client_id: env.MS_CLIENT_ID,
           client_secret: env.MS_CLIENT_SECRET,
-          refresh_token: saved.refresh,
+          refresh_token: refresh,
           grant_type: "refresh_token",
           scope: MS_SCOPES,
         });
-  if (tok.refresh_token && tok.refresh_token !== saved.refresh) {
-    await env.FNUG.put("acct:" + acc.id, JSON.stringify({ refresh: tok.refresh_token })); // Microsoft roterer
+  } catch (e) {
+    const gone = /invalid_grant|expired|revoked/i.test(e.message);
+    const msg = gone ? `${accName(acc)} skal forbindes igen (adgangen er udløbet eller trukket tilbage) – gå til ⚙️` : `${accName(acc)}: login fejlede – ${e.message}`;
+    await logError(env, area, msg);
+    throw new Error(msg);
   }
-  await env.FNUG.put("acct:" + acc.id + ":access", tok.access_token, { expirationTtl: Math.max(60, (tok.expires_in || 3600) - 300) });
+  if (tok.refresh_token && tok.refresh_token !== refresh) {
+    await env.FNUG.put("acct:" + acc.id, JSON.stringify({ refresh: await seal(env, tok.refresh_token) })); // Microsoft roterer
+  }
+  await env.FNUG.put("acct:" + acc.id + ":access", await seal(env, tok.access_token), { expirationTtl: Math.max(60, (tok.expires_in || 3600) - 300) });
+  await markHealth(env, area, true);
   return tok.access_token;
 }
 
@@ -860,7 +903,7 @@ const TOOLS = [
   {
     name: "mark_read",
     description: "Markér en mail som læst.",
-    input_schema: { type: "object", properties: { account: ACC, id: { type: "string" } }, required: ["account", "id"] },
+    input_schema: { type: "object", properties: { reason: { type: "string", description: "Kort begrundelse på dansk (én sætning): hvorfor foreslår du dette? Vises på godkendelseskortet." }, account: ACC, id: { type: "string" } }, required: ["account", "id"] },
   },
   {
     name: "list_events",
@@ -876,7 +919,7 @@ const TOOLS = [
     description: "Opret en aftale. Kræver brugerens Ja i appen.",
     input_schema: {
       type: "object",
-      properties: {
+      properties: { reason: { type: "string", description: "Kort begrundelse på dansk (én sætning): hvorfor foreslår du dette? Vises på godkendelseskortet." },
         account: ACC,
         title: { type: "string" },
         start: { type: "string", description: TIME_DESC },
@@ -893,7 +936,7 @@ const TOOLS = [
     description: "Ændr eller flyt en aftale. Ved flytning: angiv både start og end. Kræver brugerens Ja i appen.",
     input_schema: {
       type: "object",
-      properties: {
+      properties: { reason: { type: "string", description: "Kort begrundelse på dansk (én sætning): hvorfor foreslår du dette? Vises på godkendelseskortet." },
         account: ACC,
         id: { type: "string" },
         current_title: { type: "string", description: "Aftalens nuværende titel (til visning)" },
@@ -910,7 +953,7 @@ const TOOLS = [
     description: "Slet en aftale. Kræver brugerens Ja i appen.",
     input_schema: {
       type: "object",
-      properties: { account: ACC, id: { type: "string" }, title: { type: "string" }, when: { type: "string" } },
+      properties: { reason: { type: "string", description: "Kort begrundelse på dansk (én sætning): hvorfor foreslår du dette? Vises på godkendelseskortet." }, account: ACC, id: { type: "string" }, title: { type: "string" }, when: { type: "string" } },
       required: ["account", "id", "title"],
     },
   },
@@ -950,7 +993,7 @@ TOOLS.push(
     description: "Styr bilens opladning via Growatt-appen. mode: 'cheap' = lad når strømmen er billigst inden 'until' (fx '07:00'), 'now' = lad nu fra nettet, 'solar' = lad med overskud fra solen, 'stop' = stop. Kræver Lasses Ja i appen.",
     input_schema: {
       type: "object",
-      properties: {
+      properties: { reason: { type: "string", description: "Kort begrundelse på dansk (én sætning): hvorfor foreslår du dette? Vises på godkendelseskortet." },
         mode: { type: "string", enum: ["cheap", "now", "solar", "stop"] },
         until: { type: "string", description: "Kun for cheap: hvornår bilen skal være færdig, fx '07:00' eller '2026-12-08T07:00' (lokal tid). Standard: 07:00 næste morgen." },
         car: { type: "string", enum: ["min", "mor"] },
@@ -1127,19 +1170,47 @@ function describeAction(name, a) {
 }
 
 async function queuePending(name, input, env, ctx) {
-  const id = crypto.randomUUID().slice(0, 8);
+  const id = crypto.randomUUID().slice(0, 12);
   if (name !== "charge_car") {
     try { const acc = await oneAccount(env, input.account); input = { ...input, account: acc.id, _label: `${accName(acc)}${acc.email ? " · " + acc.email : ""}` }; } catch {}
   }
   await env.FNUG.put("pending:" + id, JSON.stringify({ name, input }), { expirationTtl: 86400 });
-  ctx.pending.push({ id, name, ...describeAction(name, input) });
+  const card = describeAction(name, input);
+  if (input.reason) card.why = String(input.reason).slice(0, 200);
+  ctx.pending.push({ id, name, ...card });
   return { status: "afventer_godkendelse", id, note: "Vises som et kort i appen. Udføres først når brugeren trykker Ja." };
 }
 
 async function confirmAction(id, env) {
-  const raw = await env.FNUG.get("pending:" + id);
-  if (!raw) return { ok: false, message: "Den handling er udløbet eller allerede udført." };
-  const { name, input } = JSON.parse(raw);
+  if (!id || !/^[\w-]{4,40}$/.test(String(id))) return { ok: false, message: "Ugyldig handling." };
+  // Dobbelttryk-værn: samme id kan kun køre én gang ad gangen (i denne worker) og slettes FØR udførelse
+  if (INFLIGHT.has(id)) return { ok: false, message: "Er allerede i gang…" };
+  INFLIGHT.add(id);
+  try {
+    const raw = await env.FNUG.get("pending:" + id);
+    if (!raw) return { ok: false, message: "Den handling er udløbet eller allerede udført." };
+    await env.FNUG.delete("pending:" + id);
+    return await executePending(JSON.parse(raw), env);
+  } finally {
+    INFLIGHT.delete(id);
+  }
+}
+const INFLIGHT = new Set();
+
+async function executePending({ name, input }, env) {
+  const card = describeAction(name, input);
+  try {
+    const message = await runConfirmed(name, input, env);
+    await audit(env, { kind: "handling", what: `${card.title}: ${(card.lines || []).slice(0, 2).join(" · ")}`, why: input.reason || "", ok: true });
+    return { ok: true, message };
+  } catch (e) {
+    await logError(env, name.includes("event") ? "calendar" : name === "charge_car" ? "car" : "gmail", e);
+    await audit(env, { kind: "handling", what: `${card.title} (fejlede)`, why: input.reason || "", ok: false, err: String(e.message).slice(0, 160) });
+    return { ok: false, message: e.message };
+  }
+}
+
+async function runConfirmed(name, input, env) {
   const tz = tzOf(env);
   let message;
   if (name === "send_email") {
@@ -1158,9 +1229,10 @@ async function confirmAction(id, env) {
   } else if (name === "charge_car") {
     const untilMs = input.mode === "cheap" ? carUntilMs(input.until, tz) : null;
     message = "🚗 " + (await carCommand(env, input, untilMs));
+  } else {
+    throw new Error("Ukendt handling: " + name);
   }
-  await env.FNUG.delete("pending:" + id);
-  return { ok: true, message };
+  return message;
 }
 
 /* ---------------- I dag (uden AI) ---------------- */
@@ -1307,7 +1379,7 @@ async function mailDigest(env) {
   const st = await status(env);
   const found = [];
   for (const acc of await accountsList(env)) {
-    if (acc.type === "google") found.push(...(await gmailList(env, acc, { query: "in:inbox is:unread newer_than:1d -category:promotions -category:social", max: 8 }).catch(() => [])));
+    if (acc.type === "google") found.push(...(await gmailList(env, acc, { query: "in:inbox is:unread newer_than:1d -category:promotions -category:social", max: 8 }).catch((e) => { logError(env, "gmail", e); return []; })));
     else found.push(...(await outlookList(env, acc, { unread_only: true, max: 8 }, tz).catch(() => [])));
   }
   const mails = found.filter((m) => m && m.id && !m.error);
@@ -1420,7 +1492,7 @@ Når du søger mails/aftaler uden at han nævner en konto, så brug alle. Svarer
 
 Regler:
 - Brug værktøjerne til at finde fakta. Gæt aldrig på indholdet af mails eller aftaler.
-- send_email, create_event, update_event og delete_event udføres IKKE med det samme. De bliver et kort i appen, hvor ${name} trykker "Ja". Sig fx "Jeg har lagt den klar – tryk Ja for at sende." Sig aldrig at noget er sendt, oprettet eller slettet før det er godkendt.
+- send_email, create_event, update_event, delete_event og charge_car udføres IKKE med det samme. Udfyld altid reason med en kort begrundelse (fx "Svar på Mettes spørgsmål om torsdag"). De bliver et kort i appen, hvor ${name} trykker "Ja". Sig fx "Jeg har lagt den klar – tryk Ja for at sende." Sig aldrig at noget er sendt, oprettet eller slettet før det er godkendt.
 - Skriver du mails for ${name}, så skriv i hans navn og på samme sprog som den mail, der svares på.
 - Tider uden tidszone er lokal tid (${tz}).
 - Ved overblik: det vigtigste først. Nævn kun konto, når det hjælper.
@@ -1464,14 +1536,16 @@ async function chat(history, env) {
         generationConfig: { maxOutputTokens: 2048 },
       }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       // Kvoten brugt op på én model? Prøv den næste gratis model
       if ((res.status === 429 || res.status === 503 || res.status === 404) && mi < models.length - 1) { mi++; i--; continue; }
+      await logError(env, "ai", `${models[mi]}: HTTP ${res.status} ${(data.error && data.error.message) || ""}`.slice(0, 200));
       const msg = (data.error && data.error.message) || "AI-fejl";
       if (res.status === 429) throw new Error("Dagens gratis AI-kvote er brugt. Prøv igen senere – eller skift til betalt Gemini.");
       throw new Error(msg);
     }
+    await markHealth(env, "ai", true);
     const cand = (data.candidates || [])[0];
     const parts = (cand && cand.content && cand.content.parts) || [];
     if (!parts.length) break;

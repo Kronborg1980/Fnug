@@ -1,0 +1,9 @@
+{
+  "name": "fnug",
+  "private": true,
+  "type": "module",
+  "description": "Fnug – Lasses personlige AI-hjælper (Cloudflare Worker + app)",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

@@ -101,3 +101,11 @@ Vil du tilbage til Claude, så sig til – så bytter vi AI-delen i `worker.js`.
 - Morgenbrief kl. 07 som push-notifikation (Cloudflare Cron)
 - Stemmestyring
 - Flere konti (iCloud via CalDAV)
+
+## Dokumentation
+
+- [Arkitektur](docs/ARKITEKTUR.md) – sådan hænger Fnug sammen
+- [Sikkerhed](docs/SIKKERHED.md) – hvad er beskyttet, og hvordan
+- [Runbook](docs/RUNBOOK.md) – når noget driller
+
+Tests: `npm test` (kører også automatisk på GitHub ved hver ændring).

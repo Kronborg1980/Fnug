@@ -12,6 +12,10 @@ binding = "FNUG"
 binding = "GROWATT"
 service = "growatt-ai-public"
 
+# Logs i Cloudflare-dashboardet (Workers → fnug → Logs) – console.error fra fejlloggen havner her
+[observability]
+enabled = true
+
 [triggers]
 crons = ["*/5 * * * *"]   # påmindelser, aftaler og morgenbrief
 
@@ -29,6 +33,6 @@ TOSA_URL = "https://kronborg1980.github.io/Tosa/"
 MODEL = "gemini-3.5-flash"   # gratis. Virker den ikke: "gemini-2.5-flash"
 
 # Hemmeligheder sættes med "npx wrangler secret put NAVN":
-#   GEMINI_API_KEY, APP_TOKEN, GROWATT_API_TOKEN, GROWATT_APP_KEY (Fnug-nøgle fra Growatt-appen), GITHUB_TOKEN (valgfri, read-only),
+#   GEMINI_API_KEY, APP_TOKEN, TOKEN_KEY (krypterer login-tokens i KV – lang tilfældig tekst, må ikke ændres bagefter), GROWATT_API_TOKEN, GROWATT_APP_KEY (Fnug-nøgle fra Growatt-appen), GITHUB_TOKEN (valgfri, read-only),
 #   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
 #   MS_CLIENT_ID, MS_CLIENT_SECRET
