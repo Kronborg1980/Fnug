@@ -996,7 +996,10 @@ async function runAlarm(v) {
   if (!WB || !WB.setAlarm) { v.state = "web"; return; }
   try {
     if (v.kind === "timer") await WB.setTimer({ seconds: v.seconds, label: v.label });
-    else await WB.setAlarm({ hour: v.hour, minute: v.minute, label: v.label, days: v.days || [] });
+    else {
+      const r = await WB.setAlarm({ hour: v.hour, minute: v.minute, label: v.label, days: v.days || [] });
+      if (r && r.opened) toast("⏰ Tryk Gem i ur-appen for at bekræfte alarmen");
+    }
     v.state = "sat";
   } catch (e) { v.state = "fejl"; v.err = e.message || "Fejlede"; }
   save(); renderChat();
@@ -1331,6 +1334,7 @@ async function connectHealth() {
 function syncWidget() {
   if (!WB || !cfg.url || isDemo()) return;
   WB.setConfig({ url: cfg.url, token: cfg.token }).catch(() => {});
+  if (WB.saveLocation) { WB.saveLocation().catch(() => {}); return; }
   if (navigator.geolocation) navigator.geolocation.getCurrentPosition(
     (p) => WB.setConfig({ lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 }).catch(() => {}),
     () => {}, { maximumAge: 3600e3, timeout: 15000 });

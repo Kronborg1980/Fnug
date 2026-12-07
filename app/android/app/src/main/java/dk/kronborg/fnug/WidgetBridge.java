@@ -125,8 +125,47 @@ public class WidgetBridge extends Plugin {
                 i.putExtra(AlarmClock.EXTRA_DAYS, days);
             }
         } catch (Exception ignored) { }
-        try { getContext().startActivity(i); res.put("ok", true); call.resolve(res); }
-        catch (Exception e) { call.reject("Telefonens ur-app kunne ikke sætte alarmen: " + e.getMessage()); }
+        try { getContext().startActivity(i); }
+        catch (Exception e) { call.reject("Telefonens ur-app kunne ikke sætte alarmen: " + e.getMessage()); return; }
+        // Tjek efter lidt tid om ur-appen faktisk har sat den – nogle ur-apps ignorerer "stille" alarmer.
+        final int h = hour, m = minute;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            boolean ok = nextAlarmIs(h, m);
+            if (!ok) {
+                // Åbn ur-appen med alarmen udfyldt, så Lasse kan trykke Gem
+                try { getContext().startActivity(new Intent(i).putExtra(AlarmClock.EXTRA_SKIP_UI, false)); } catch (Exception ignored) { }
+            }
+            res.put("ok", true);
+            res.put("verified", ok);
+            res.put("opened", !ok);
+            call.resolve(res);
+        }, 1800);
+    }
+
+    /** Er telefonens næste alarm på dette klokkeslæt (inden for 24 timer)? */
+    private boolean nextAlarmIs(int hour, int minute) {
+        try {
+            android.app.AlarmManager am = (android.app.AlarmManager) getContext().getSystemService(android.content.Context.ALARM_SERVICE);
+            android.app.AlarmManager.AlarmClockInfo next = am != null ? am.getNextAlarmClock() : null;
+            if (next == null) return false;
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTimeInMillis(next.getTriggerTime());
+            return c.get(java.util.Calendar.HOUR_OF_DAY) == hour && c.get(java.util.Calendar.MINUTE) == minute;
+        } catch (Exception e) { return false; }
+    }
+
+    /** Find placering mens appen er åben (så widgetten har en, selv hvis den ikke må spørge i baggrunden). */
+    @PluginMethod
+    public void saveLocation(PluginCall call) {
+        new Thread(() -> {
+            SharedPreferences p = getContext().getSharedPreferences(FnugWidget.PREFS, 0);
+            double[] loc = FnugWidget.location(getContext(), p);
+            JSObject r = new JSObject();
+            r.put("ok", loc != null);
+            if (loc != null) { r.put("lat", loc[0]); r.put("lon", loc[1]); }
+            FnugWidget.refresh(getContext(), null);
+            call.resolve(r);
+        }).start();
     }
 
     /** Start en nedtælling (timer) i ur-appen. */

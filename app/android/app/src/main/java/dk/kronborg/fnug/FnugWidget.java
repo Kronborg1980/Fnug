@@ -175,6 +175,11 @@ public class FnugWidget extends AppWidgetProvider {
 
         // Vejr
         JSONObject cur = wx != null ? wx.optJSONObject("current") : null;
+        if (cur == null && d != null && d.optJSONObject("weather") != null) {
+            // Reserve: vejret som workeren fandt (bruger den sidst kendte placering)
+            JSONObject ww = d.optJSONObject("weather");
+            try { cur = new JSONObject().put("temperature_2m", ww.optDouble("temp", 0)).put("weather_code", ww.optInt("code", 3)).put("is_day", ww.optInt("is_day", 1)); } catch (Exception ignored) { }
+        }
         if (cur != null) {
             v.setImageViewResource(R.id.wxicon, wxIcon(cur.optInt("weather_code", 3), cur.optInt("is_day", 1) == 1));
             v.setTextViewText(R.id.temp, Math.round(cur.optDouble("temperature_2m", 0)) + "°");

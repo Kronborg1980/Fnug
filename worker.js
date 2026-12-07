@@ -1382,6 +1382,7 @@ async function weather(lat, lon) {
     const icon = !j.current?.is_day && code <= 2 ? "🌙" : w[1];
     return {
       temp: Math.round(j.current?.temperature_2m ?? 0),
+      code, is_day: j.current?.is_day ? 1 : 0,
       icon, text: w[2],
       wind: Math.round((j.current?.wind_speed_10m ?? 0) / 3.6),
       max: Math.round(j.daily?.temperature_2m_max?.[0] ?? 0),
@@ -1396,7 +1397,16 @@ async function widgetData(env, body = {}) {
   const name = env.OWNER_NAME || "Lasse";
   const now = fmtLocal(new Date(), tz).replace(" ", "T");
   const day = now.slice(0, 10), hour = +now.slice(11, 13);
-  const lat = body.lat ?? env.HOME_LAT, lon = body.lon ?? env.HOME_LON;
+  // Placering: fra widgetten → ellers den sidst kendte → ellers HOME_LAT/HOME_LON
+  let lat = body.lat, lon = body.lon;
+  if (lat != null && lon != null && isFinite(lat) && isFinite(lon)) {
+    const prev = await env.FNUG.get("loc:last");
+    const nowLoc = JSON.stringify({ lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 });
+    if (prev !== nowLoc) await env.FNUG.put("loc:last", nowLoc);
+  } else {
+    const saved = JSON.parse((await env.FNUG.get("loc:last")) || "null");
+    lat = saved?.lat ?? env.HOME_LAT; lon = saved?.lon ?? env.HOME_LON;
+  }
   const st = await status(env);
   const [w, events, rem, prices, energy, unread] = await Promise.all([
     weather(lat, lon),
