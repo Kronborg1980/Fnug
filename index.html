@@ -627,12 +627,14 @@ function renderToday() {
   const un = d.unread || {};
   if (accounts.google || accounts.microsoft) {
     html += `<div class="card"><h3>📬 Mails <span class="more" data-ask="Opsummer mine ulæste mails kort, vigtigste først.">Opsummer</span></h3>`;
-    html += `<div style="margin-bottom:6px">${un.google != null ? `<span class="pill">📮 ${un.google} ulæste</span>` : ""}${un.outlook != null ? `<span class="pill">📘 ${un.outlook} ulæste</span>` : ""}</div>`;
+    const ul = d.unreadList || [];
+    html += `<div style="margin-bottom:6px;display:flex;flex-wrap:wrap;gap:6px">${ul.length ? ul.map((u) => `<span class="pill" style="margin:0">${u.type === "google" ? "📮" : "📘"} ${esc(u.name)}: ${u.n}</span>`).join("")
+      : `${un.google != null ? `<span class="pill">📮 ${un.google} ulæste</span>` : ""}${un.outlook != null ? `<span class="pill">📘 ${un.outlook} ulæste</span>` : ""}`}</div>`;
     html += (d.mails || []).slice(0, 5).map((m) => {
       const from = String(m.from || "").replace(/<.*>/, "").replace(/"/g, "").trim() || m.from;
-      return `<div class="mail" data-ask="${esc(`Læs og opsummer mailen fra ${from} med emnet "${m.subject}" (konto: ${m.account}, id: ${m.id}). Foreslå et svar hvis relevant.`)}">
+      return `<div class="mail" data-ask="${esc(`Læs og opsummer mailen fra ${from} med emnet "${m.subject}" (konto: ${m.account}${m.account_name ? " / " + m.account_name : ""}, id: ${m.id}). Foreslå et svar hvis relevant.`)}">
         <div class="av">${esc((from || "?").slice(0, 1).toUpperCase())}</div>
-        <div class="tx"><b>${esc(from)}</b><small>${esc(m.subject)}</small></div></div>`;
+        <div class="tx"><b>${esc(from)}</b><small>${(accounts.accounts || []).length > 1 && m.account_name ? `<span style="color:#2E8C77">${esc(m.account_name)}</span> · ` : ""}${esc(m.subject)}</small></div></div>`;
     }).join("") || `<div class="empty">Ingen ulæste – flot! ✨</div>`;
     html += `</div>`;
   }
@@ -936,7 +938,9 @@ async function enablePush() {
 function renderChips() {
   const c = $("#chips");
   const mk = (on, label) => `<span class="chip ${on ? "on" : ""}">${on ? "✓ " : "+ "}${label}</span>`;
-  c.innerHTML = mk(accounts.google, "Gmail") + mk(accounts.microsoft, "Outlook");
+  const list = accounts.accounts || [];
+  c.innerHTML = list.length ? list.slice(0, 4).map((a) => `<span class="chip on">${a.type === "google" ? "📮" : "📘"} ${esc(a.label)}</span>`).join("") + (list.length > 4 ? `<span class="chip on">+${list.length - 4}</span>` : "")
+    : mk(false, "Forbind mail");
   c.querySelectorAll(".chip").forEach((el) => (el.onclick = openSettings));
 }
 function openSheet(html) { $("#sheet").innerHTML = html; $("#sheetBg").classList.add("show"); }
@@ -958,14 +962,14 @@ function openSetup() {
   $("#fDemo").onclick = () => { cfg = { url: "demo", token: "" }; store.set("fnug.cfg", cfg); closeSheet(); loadToday(); toast("Demo – intet rigtigt sendes"); };
 }
 function openSettings() {
-  const row = (key, icon, name) => {
-    const a = accounts[key];
-    return `<div class="acct"><span class="ic">${icon}</span><span class="nm">${name}<small>${a ? esc(a.email || "Forbundet") : "Ikke forbundet"}</small></span>
-      ${a ? `<button class="btn no" data-off="${key}">Fjern</button>` : `<button class="btn peach" data-on="${key}">Forbind</button>`}</div>`;
-  };
+  const list = accounts.accounts || [];
+  const accRows = list.map((a) => `<div class="acct"><span class="ic">${a.type === "google" ? "📮" : "📘"}</span>
+      <span class="nm">${esc(a.label)}<small>${esc(a.email || "")}</small></span>
+      <button class="btn no" data-ren="${esc(a.id)}" data-label="${esc(a.label)}" title="Omdøb">✏️</button>
+      <button class="btn no" data-off="${esc(a.id)}">Fjern</button></div>`).join("");
   openSheet(`<h3>Indstillinger</h3><p>${isDemo() ? "Demo-tilstand." : "Konti og påmindelser."}</p>
-    ${row("google", "📮", "Gmail + Google Kalender")}
-    ${row("microsoft", "📘", "Outlook")}
+    ${accRows || `<div class="sub">Ingen konti forbundet endnu.</div>`}
+    <div class="rowb" style="margin-top:10px"><button class="btn peach" data-on="google">＋ Gmail-konto</button><button class="btn peach" data-on="microsoft">＋ Outlook-konto</button></div>
     ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button></div>` : ""}
     ${WB ? `<div class="acct"><span class="ic">📱</span><span class="nm">Fnug-widget<small>Ur, vejr og din dag på hjemmeskærmen</small></span><button class="btn peach" id="sWidget">Tilføj</button></div>` : ""}
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
@@ -976,7 +980,15 @@ function openSettings() {
       <div class="whenchips" style="width:100%;margin:6px 0 0">${[["Leda","Sød"],["Puck","Glad"],["Laomedeia","Frisk"],["Achird","Venlig"],["Sulafat","Varm"],["phone","Telefonens"]].map(([v,l]) => `<button class="wc ${(prefs.voice || "Leda") === v ? "on" : ""}" data-voice="${v}">${l}</button>`).join("")}</div></div>
     <div class="rowb"><button class="btn no" id="sClear">Ryd chat</button><button class="btn no" id="sSetup">Skift worker</button><button class="btn yes" id="sClose">Luk</button></div>`);
   $("#sheet").querySelectorAll("[data-on]").forEach((b) => (b.onclick = () => connect(b.dataset.on)));
-  $("#sheet").querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => { await call("/disconnect", { provider: b.dataset.off }).catch(() => {}); await loadToday(true); openSettings(); }));
+  $("#sheet").querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => {
+    if (!confirm("Fjern kontoen fra Fnug?")) return;
+    await call("/disconnect", { id: b.dataset.off }).catch(() => {}); await loadToday(true); openSettings();
+  }));
+  $("#sheet").querySelectorAll("[data-ren]").forEach((b) => (b.onclick = async () => {
+    const label = prompt("Navn på kontoen (fx Privat, PBM, Arbejde):", b.dataset.label);
+    if (!label) return;
+    await call("/accounts/rename", { id: b.dataset.ren, label }).catch(() => {}); await loadToday(true); openSettings();
+  }));
   $("#sPush").onclick = enablePush;
   if (WB) $("#sWidget").onclick = pinWidget;
   if (HB) $("#sHealth").onclick = connectHealth;
@@ -1015,7 +1027,7 @@ const demo = (() => {
   for (let i = 0; i < 24; i++) { const d = new Date(n); d.setMinutes(0); d.setHours(d.getHours() + i); hrs.push({ time: localStr(d).slice(11), ore: [180, 160, 120, 90, 70, 60, 55, 60, 80, 110, 150, 210, 260, 240, 190, 140, 110, 90, 75, 65, 70, 95, 130, 170][d.getHours()] }); }
   const cheap = (len) => { let best = 0, bi = 0; for (let i = 0; i + len <= 24; i++) { const s = hrs.slice(i, i + len).reduce((a, h) => a + h.ore, 0); if (!bi && !best || s < best) { best = s; bi = i; } } const st = new Date(n); st.setMinutes(0, 0, 0); st.setHours(st.getHours() + bi); return { start: localStr(st).replace("T", " "), end: hrs[(bi + len) % 24].time, avg_ore: Math.round(best / len) }; };
   return {
-    accounts: { google: { email: "demo-konto" }, microsoft: null },
+    accounts: { google: { email: "demo-konto" }, microsoft: { email: "demo" }, accounts: [{ id: "g1", type: "google", email: "privat@gmail.com", label: "Privat" }, { id: "g2", type: "google", email: "shop@gmail.com", label: "Shop" }, { id: "m1", type: "microsoft", email: "mig@outlook.com", label: "Outlook" }] },
     reminders: [
       { id: "r1", text: "Tag skraldespanden ind", due: localStr(new Date(Date.now() - 90 * 60e3)), done: false, nags: 1 },
       { id: "r2", text: "Ring til mor", due: localStr(new Date(Date.now() + 150 * 60e3)), done: false },
@@ -1031,8 +1043,8 @@ const demo = (() => {
           { id: "e2", title: "Leverandørmøde", start: plus(180), end: plus(240) },
           { id: "e3", title: "Vagtplan-gennemgang", start: L(9, 0, 1), end: L(10, 0, 1) },
         ],
-        unread: { google: 3 },
-        mails: [{ account: "google", id: "m1", from: "Kollega", subject: "Præsentation torsdag" }, { account: "google", id: "m2", from: "IT-afdelingen", subject: "Ny adgangskode-politik" }, { account: "google", id: "m3", from: "Webshop", subject: "2 nye ordrer 🎉" }],
+        unread: { google: 3 }, unreadList: [{ id: "g1", name: "Privat", type: "google", n: 2 }, { id: "g2", name: "Shop", type: "google", n: 1 }, { id: "m1", name: "Outlook", type: "microsoft", n: 4 }],
+        mails: [{ account: "g1", account_name: "Privat", id: "m1", from: "Kollega", subject: "Præsentation torsdag" }, { account: "m1", account_name: "Outlook", id: "m2", from: "IT-afdelingen", subject: "Ny adgangskode-politik" }, { account: "g2", account_name: "Shop", id: "m3", from: "Webshop", subject: "2 nye ordrer 🎉" }],
         reminders: this.reminders.filter((r) => !r.done).map((r) => ({ ...r, overdue: !!(r.due && r.due <= localStr(new Date())) })),
         prices: { now: { ore: hrs[0].ore, level: "dyr" }, next_hours: hrs, cheapest_2h: cheap(2), cheapest_4h: cheap(4) },
         energy: { solar_kw: 2.4, house_kw: 0.7, grid_kw: 0.9, grid: "Eksport til net", battery_pct: 78, battery_kwh_left: 11.7, battery: "Opladning" },
