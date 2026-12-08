@@ -89,7 +89,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
-    <uses-permission android:name="android.permission.READ_SMS" />
+    <!-- READ_SMS fjernet: Play Protect blokerer sideloadede apps med SMS-adgang -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <!-- Health Connect (kun læsning): skridt, træning, kalorier, søvn -->

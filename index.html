@@ -1473,7 +1473,7 @@ function openSettings() {
   openSheet(`<h3>Indstillinger</h3><p>${isDemo() ? "Demo-tilstand." : "Konti og påmindelser."}</p>
     ${accRows || `<div class="sub">Ingen konti forbundet endnu.</div>`}
     <div class="rowb" style="margin-top:10px"><button class="btn peach" data-on="google">＋ Gmail-konto</button></div>
-    ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald og SMS<small>Fnug kan svare på "hvem ringede?" og "hvad skrev mor?" – koder skjules</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
+    ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald<small>Fnug kan svare på "hvem ringede?" og "har jeg missede opkald?"</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
     ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button><span class="ok-pill" id="sHealthOk" style="display:none">Forbundet ✓</span></div>` : ""}
     ${WB ? `<div class="acct"><span class="ic">📱</span><span class="nm">Fnug-widget<small>Ur, vejr og din dag på hjemmeskærmen</small></span><button class="btn peach" id="sWidget">Tilføj</button><span class="ok-pill" id="sWidgetOk" style="display:none">På skærmen ✓</span></div>
       <div class="acct"><span class="ic">🌤️</span><span class="nm">Vejr i widgetten<small id="sWxSub">Min placering</small></span><button class="btn peach" id="sWx">Skift</button></div>` : ""}
@@ -1633,8 +1633,8 @@ async function phoneAccess() {
   if (!PB) return toast("Kun i Fnug-appen (ny version)");
   try {
     const r = await PB.request();
-    if (r.calls || r.sms) { toast("📞 Fnug kan nu se opkald og SMS"); openSettings(); return; }
-    openSheet(`<h3>📞 Én ting mere</h3><p>Android beskytter SMS og opkald ekstra for apps, der ikke kommer fra Play Butik. Sådan giver du lov:</p>
+    if (r.calls || r.sms) { toast("📞 Fnug kan nu se dine opkald"); openSettings(); return; }
+    openSheet(`<h3>📞 Én ting mere</h3><p>Android beskytter opkald ekstra for apps, der ikke kommer fra Play Butik. Sådan giver du lov:</p>
       <ol style="font-weight:700;line-height:1.6;padding-left:22px"><li>Tryk <b>Åbn app-indstillinger</b> herunder</li><li>Tryk <b>⋮</b> øverst til højre → <b>Tillad begrænsede indstillinger</b></li><li>Gå tilbage til Fnug og tryk <b>Giv adgang</b> igen</li></ol>
       <div class="rowb"><button class="btn yes" id="pbOpen">Åbn app-indstillinger</button></div>`);
     $("#pbOpen").onclick = () => PB.openAppSettings();

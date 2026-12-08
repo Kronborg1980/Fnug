@@ -15,7 +15,7 @@ import com.getcapacitor.annotation.PermissionCallback;
 
 /** Opkald og SMS til Fnug (kun læsning). */
 @CapacitorPlugin(name = "PhoneBridge", permissions = {
-    @Permission(alias = "phone", strings = { Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS, Manifest.permission.READ_CONTACTS })
+    @Permission(alias = "phone", strings = { Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS })
 })
 public class PhoneBridge extends Plugin {
     private JSObject state() {
