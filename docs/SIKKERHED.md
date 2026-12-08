@@ -38,6 +38,7 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - `CLAUDE.md` forbyder at fjerne sikkerhedslag og tests.
 
 ## Opkald og SMS
+- **SMS er slået fra (dec 2026):** Google Play Protect blokerer sideloadede APK'er med READ_SMS. Kun opkald (READ_CALL_LOG) er tilbage.
 - Kræver at du selv giver adgang (Android "begrænsede indstillinger" + tilladelse). Kun læsning.
 - Telefonen skjuler koder (bank, MitID, "kode", "verify" …) og lange tal (konto-/kortnumre), FØR noget sendes. Serveren skjuler dem igen (`phone.mjs`).
 - Opkald/SMS sendes kun med den enkelte chat-besked og **gemmes aldrig** på serveren (testet).
