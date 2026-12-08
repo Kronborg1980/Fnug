@@ -246,7 +246,7 @@ public class FnugWidget extends AppWidgetProvider {
             int s = sb.length();
             sb.append("\n").append(line2);
             sb.setSpan(new RelativeSizeSpan(0.82f), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sb.setSpan(new ForegroundColorSpan(Color.parseColor("#8A7F96")), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new ForegroundColorSpan(Color.parseColor("#C9C0DA")), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         v.setTextViewText(R.id.bubble, sb);
 

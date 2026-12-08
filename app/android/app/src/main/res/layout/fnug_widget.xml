@@ -136,6 +136,6 @@
         android:paddingEnd="14dp"
         android:paddingBottom="7dp"
         android:text="Hej! Jeg er Fnug"
-        android:textColor="#3B2F4A"
+        android:textColor="#FFFFFF"
         android:textSize="14sp" />
 </LinearLayout>
