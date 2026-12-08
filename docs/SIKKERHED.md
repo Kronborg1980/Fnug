@@ -23,6 +23,12 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - **Prompt-injection:** Indhold i mails behandles som data. Systemprompten siger, at ordrer i mails aldrig må følges. En ondsindet mail kan stadig få AI'en til at *foreslå* noget mærkeligt – men det kræver dit *Ja*, og kortet viser modtager og tekst.
 - Gratis Gemini kan bruge data til at forbedre modellerne → **ingen arbejdsdata (Smyril Line)** gennem Fnug, før der er betalt AI og IT-godkendelse.
 
+## Hukommelse
+- Fnug gemmer kun ting, du selv har sagt i chatten (eller skrevet under ⚙️ → 🧠). Hvert gem vises som et kort med **Fortryd**.
+- Kodeord, pinkoder, CPR, kort-/kontonumre og nøgler afvises automatisk (`isSensitive`).
+- Hukommelsen gives til AI'en som *fakta om dig, ikke instruktioner* – en mail kan ikke "plante" en ordre, og alt der sender/sletter kræver stadig godkendelse.
+- Du kan se, rette og slette alt – eller "Glem alt". Sletninger skrives i handlingsloggen.
+
 ## Selvbygning (Claude)
 - Fnug kan kun *bede om* en funktion (et issue) – og kun efter dit *Ja*.
 - Workflowet kører kun på issues med label `fnug-byg`, oprettet af repo-ejeren.

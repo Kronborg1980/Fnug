@@ -292,6 +292,15 @@ html[data-theme=dark] .sheet-bg{background:rgba(0,0,0,.55)}
 html[data-theme=dark] input,html[data-theme=dark] textarea{background:var(--card);color:var(--ink)}
 html[data-theme=dark] svg.fig > rect:first-of-type{fill:#3A3247}
 html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
+
+.memc{display:flex;align-items:center;gap:10px;background:var(--mint3);border-radius:16px;padding:9px 12px;margin:2px 0 10px;max-width:86%;font-size:14px;font-weight:700}
+.memc .t{flex:1;min-width:0}.memc small{display:block;color:var(--soft);font-size:12px}
+.memc button{border:0;background:var(--card);border-radius:10px;padding:6px 10px;font-weight:800;font-size:12px;cursor:pointer;color:var(--ink)}
+.mem h4{margin:16px 0 6px;font-size:13px;color:var(--soft);text-transform:uppercase;letter-spacing:.06em}
+.mem .it{display:flex;gap:8px;align-items:center;background:var(--card);border-radius:14px;padding:10px 10px 10px 12px;margin-top:6px;box-shadow:var(--shadow);font-size:14px;font-weight:700}
+.mem .it .tx{flex:1;min-width:0;word-break:break-word}.mem .it small{display:block;color:var(--soft);font-size:12px}
+.mem .add{display:flex;gap:8px;margin-top:10px}.mem .add input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;font:700 15px Nunito,sans-serif}
+.mem .empty{text-align:center;color:var(--soft);font-weight:700;padding:24px 10px}
 </style>
 </head>
 <body>
@@ -897,6 +906,7 @@ function renderChat() {
 function renderItem(v) {
   if (v.type === "workout") return workoutCard(v);
   if (v.type === "alarm") return alarmCard(v);
+  if (v.type === "memory") return memoryCard(v);
   if (v.type === "action") {
     const d = document.createElement("div");
     d.className = "action" + (v.state ? " done" : "");
@@ -1044,6 +1054,70 @@ async function runAlarm(v) {
     v.state = "sat";
   } catch (e) { v.state = "fejl"; v.err = e.message || "Fejlede"; }
   save(); renderChat();
+}
+
+
+/* ================= Hukommelse ================= */
+function memoryCard(v) {
+  const d = document.createElement("div");
+  d.className = "memc";
+  d.innerHTML = v.undone ? `<span>🧠</span><div class="t"><small>Glemt igen</small>${esc(v.text)}</div>`
+    : `<span>🧠</span><div class="t"><small>${v.updated ? "Opdateret i hukommelsen" : "Det husker jeg"}</small>${esc(v.text)}</div><button>Fortryd</button>`;
+  const b = d.querySelector("button");
+  if (b) b.onclick = async () => {
+    b.disabled = true;
+    try { await call("/memory/delete", { id: v.memId }); v.undone = true; save(); renderChat(); toast("Glemt 🐹"); }
+    catch (e) { b.disabled = false; toast(e.message); }
+  };
+  return d;
+}
+async function openMemory() {
+  openSheet(`<h3>🧠 Det Fnug husker</h3><p class="sub">Henter…</p>`);
+  let r;
+  try { r = (await call("/memory")) || {}; } catch (e) { return openSheet(`<h3>🧠 Det Fnug husker</h3><p class="sub">${esc(e.message)}</p><div class="rowb"><button class="btn yes" id="mClose">Luk</button></div>`), ($("#mClose").onclick = closeSheet); }
+  const items = r.items || [], cats = r.cats || {};
+  const groups = Object.keys(cats).map((k) => [k, items.filter((m) => m.cat === k).reverse()]).filter(([, l]) => l.length);
+  openSheet(`<h3>🧠 Det Fnug husker</h3><p class="sub">Fnug husker det, du fortæller i chatten. Kun du kan se det. ${items.length ? items.length + " ting." : ""}</p>
+    <div class="mem">
+      <div class="add"><input id="mNew" placeholder="Fx: Bjørk har fødselsdag 3. maj" maxlength="220"><button class="btn peach" id="mAdd">Husk</button></div>
+      ${groups.length ? groups.map(([k, l]) => `<h4>${esc(cats[k])}</h4>${l.map((m) => `<div class="it" data-id="${esc(m.id)}"><div class="tx">${esc(m.text)}${m.date ? `<small>📅 ${esc(fmtMemDate(m.date))}</small>` : ""}</div><button class="ibtn" data-ed="${esc(m.id)}" aria-label="Ret">✏️</button><button class="ibtn" data-del="${esc(m.id)}" aria-label="Slet">🗑️</button></div>`).join("")}`).join("")
+        : `<div class="empty">Jeg husker ikke noget endnu 🐹<br>Sig fx "husk at mor kører en Kia" i chatten.</div>`}
+    </div>
+    <div class="rowb">${items.length ? `<button class="btn no" id="mClear">Glem alt</button>` : ""}<button class="btn yes" id="mClose">Luk</button></div>`);
+  $("#mClose").onclick = closeSheet;
+  const add = async () => {
+    const t = $("#mNew").value.trim();
+    if (!t) return;
+    try { await call("/memory/add", { text: t, date: guessDate(t) }); toast("🧠 Husket"); openMemory(); } catch (e) { toast(e.message); }
+  };
+  $("#mAdd").onclick = add;
+  $("#mNew").onkeydown = (e) => { if (e.key === "Enter") add(); };
+  $("#sheet").querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
+    try { await call("/memory/delete", { id: b.dataset.del }); b.closest(".it").remove(); toast("Glemt 🐹"); } catch (e) { toast(e.message); }
+  }));
+  $("#sheet").querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => {
+    const row = b.closest(".it"), m = items.find((x) => x.id === b.dataset.ed);
+    row.innerHTML = `<input value="${esc(m.text)}" maxlength="220" style="flex:1;min-width:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 10px;font:700 14px Nunito,sans-serif"><button class="btn yes" style="flex:0 0 auto">Gem</button>`;
+    const inp = row.querySelector("input"); inp.focus();
+    row.querySelector("button").onclick = async () => {
+      try { await call("/memory/update", { id: m.id, text: inp.value, date: m.date || guessDate(inp.value) }); toast("Rettet ✓"); openMemory(); } catch (e) { toast(e.message); }
+    };
+  }));
+  const clr = $("#mClear");
+  if (clr) clr.onclick = async () => {
+    if (clr.dataset.sure !== "1") { clr.dataset.sure = "1"; clr.textContent = "Er du sikker? Tryk igen"; return; }
+    try { await call("/memory/clear", {}); toast("Alt er glemt"); openMemory(); } catch (e) { toast(e.message); }
+  };
+}
+const MDR = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
+function fmtMemDate(d) { const [mm, dd] = d.slice(-5).split("-").map(Number); return `${dd}. ${MDR[mm - 1]}${d.length > 5 ? " " + d.slice(0, 4) : ""}`; }
+// "3. maj" / "3/5" i en tekst → "05-03" (så fødselsdage tilføjet i appen også kommer med i morgenbriefen)
+function guessDate(t) {
+  let m = t.match(/(\d{1,2})\.?\s*(januar|februar|marts|april|maj|juni|juli|august|september|oktober|november|december)/i);
+  if (m) return `${String(MDR.indexOf(m[2].toLowerCase()) + 1).padStart(2, "0")}-${String(+m[1]).padStart(2, "0")}`;
+  m = t.match(/\b(\d{1,2})\/(\d{1,2})\b/);
+  if (m && +m[2] <= 12 && +m[1] <= 31) return `${String(+m[2]).padStart(2, "0")}-${String(+m[1]).padStart(2, "0")}`;
+  return undefined;
 }
 
 /* ================= Systemstatus ================= */
@@ -1231,6 +1305,7 @@ function openSettings() {
     <div class="acct"><span class="ic">🔊</span><span class="nm">Læs svar højt<small>Fnug taler dansk</small></span><button class="sw ${prefs.speak ? "on" : ""}" id="sSpeak"></button></div>
     <div class="acct" style="flex-wrap:wrap"><span class="ic">🎤</span><span class="nm">Fnugs stemme<small>Tryk for at høre den</small></span>
       <div class="whenchips" style="width:100%;margin:6px 0 0">${[["Leda","Sød"],["Puck","Glad"],["Laomedeia","Frisk"],["Achird","Venlig"],["Sulafat","Varm"],["phone","Telefonens"]].map(([v,l]) => `<button class="wc ${(prefs.voice || "Leda") === v ? "on" : ""}" data-voice="${v}">${l}</button>`).join("")}</div></div>
+    <div class="acct"><span class="ic">🧠</span><span class="nm">Det Fnug husker<small>Se, ret eller slet alt</small></span><button class="btn peach" id="sMem">Se</button></div>
     <div class="acct"><span class="ic">🛠️</span><span class="nm">Systemstatus<small>Virker alt? Fejl og hvad Fnug har gjort</small></span><button class="btn peach" id="sDiag">Se</button></div>
     <div class="rowb"><button class="btn no" id="sClear">Ryd chat</button><button class="btn no" id="sSetup">Skift worker</button><button class="btn yes" id="sClose">Luk</button></div>`);
   $("#sheet").querySelectorAll("[data-on]").forEach((b) => (b.onclick = () => connect(b.dataset.on)));
@@ -1245,6 +1320,7 @@ function openSettings() {
   }));
   $("#sPush").onclick = enablePush;
   $("#sDiag").onclick = openDiag;
+  $("#sMem").onclick = openMemory;
   $("#sheet").querySelectorAll("[data-theme-set]").forEach((b) => (b.onclick = () => { setTheme(b.dataset.themeSet); openSettings(); }));
   if (WB) {
     $("#sWidget").onclick = pinWidget;

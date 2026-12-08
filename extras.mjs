@@ -1,6 +1,7 @@
 // Fnug – husk-liste, strøm (elpris + Growatt) og push-beskeder
 import { sendWebPush, createVapidKeys, validateSubscription } from "./web-push.mjs";
 import { logError, markHealth, guard, everyMinutes } from "./core.mjs";
+import { memList, upcomingDates } from "./memory.mjs";
 import { normalizeMinTelemetry, normalizeWitTelemetry, witLastData } from "./growatt-telemetry.mjs";
 
 const TZ_DEFAULT = "Atlantic/Faroe";
@@ -356,6 +357,11 @@ export async function runCron(env, { listEvents }) {
       const p = await priceSummary(env, { duration_hours: 2, within_hours: 16 });
       if (p.cheapest) parts.push(`Billigst strøm: ${p.cheapest.start.slice(11)}–${p.cheapest.end}`);
     } catch {}
+    try {
+      // Fødselsdage og andre datoer fra hukommelsen (i dag og de næste 3 dage)
+      const soon = upcomingDates(await memList(env), day, 3);
+      for (const m of soon.slice(0, 2)) parts.unshift(`${m.inDays === 0 ? "🎂 I dag" : m.inDays === 1 ? "🎂 I morgen" : `🎂 Om ${m.inDays} dage`}: ${m.text}`);
+    } catch (e) { console.warn("[fnug:memory] datoer fejlede", e && e.message); }
     try {
       const night = JSON.parse((await env.FNUG.get("en:nightlog")) || "[]");
       if (night.length) { parts.push("I nat: " + [...new Set(night)].join(", ").toLowerCase()); await env.FNUG.delete("en:nightlog"); }
