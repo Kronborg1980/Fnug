@@ -234,7 +234,8 @@ async function growattPost(env, path, body) {
   if (!r.ok) throw new Error("Growatt HTTP " + r.status);
   const j = await r.json();
   const code = Number(j?.code ?? j?.error_code ?? 0);
-  if (code === 10012) throw new Error("Growatt beder om en lille pause – prøv igen om et minut");
+  // 10012 (v1) / 102 "FREQUENTLY_ACCESS" (v4): Growatt svarer kun ca. én gang i minuttet pr. nøgle
+  if (code === 10012 || code === 102) { const e = new Error("Growatt svarer kun én gang i minuttet – prøv igen om lidt"); e.rateLimited = true; throw e; }
   if (code !== 0) throw new Error("Growatt afviste (kode " + code + ")");
   return j;
 }
@@ -258,9 +259,40 @@ async function findDevice(env) {
   return dev;
 }
 
+// Delt cache (Cloudflare Cache API – ingen KV-skrivninger), så widget, app, chat og cron ikke spørger Growatt hver for sig
+const ENERGY_KEY = "https://fnug.cache/growatt/last";
+async function energyCacheGet() {
+  try {
+    if (typeof caches === "undefined") return null;
+    const r = await caches.default.match(ENERGY_KEY);
+    return r ? await r.json() : null;
+  } catch { return null; }
+}
+async function energyCachePut(entry) {
+  try {
+    if (typeof caches === "undefined") return;
+    await caches.default.put(ENERGY_KEY, new Response(JSON.stringify(entry), { headers: { "content-type": "application/json", "cache-control": "max-age=3600" } }));
+  } catch {}
+}
+
 export async function houseEnergy(env) {
   if (!env.GROWATT_API_TOKEN) throw new Error("GROWATT_API_TOKEN mangler i Fnugs worker");
-  if (energyCache && Date.now() - energyCache.at < 2 * 60000) return energyCache.data;
+  if (energyCache && Date.now() - energyCache.at < 90e3) return energyCache.data;
+  const shared = await energyCacheGet();
+  if (shared && Date.now() - shared.at < 90e3) { energyCache = shared; return shared.data; }
+  try {
+    return await fetchEnergy(env);
+  } catch (e) {
+    // Growatt siger "vent"? Brug det seneste tal (op til 30 min gammelt) i stedet for en fejl
+    const last = energyCache && (!shared || energyCache.at > shared.at) ? energyCache : shared;
+    if (e.rateLimited && last && Date.now() - last.at < 30 * 60e3) {
+      return { ...last.data, stale_minutes: Math.round((Date.now() - last.at) / 60e3), note: "Seneste måling – Growatt svarer kun én gang i minuttet" };
+    }
+    throw e;
+  }
+}
+
+async function fetchEnergy(env) {
   const dev = await findDevice(env);
   const type = dev.type === "tlx" ? "min" : dev.type;
   const j = await growattPost(env, "/v4/new-api/queryLastData", { deviceType: type, deviceSn: dev.sn });
@@ -286,6 +318,7 @@ export async function houseEnergy(env) {
     measured: t.measurementTime,
   };
   energyCache = { at: Date.now(), data };
+  await energyCachePut(energyCache);
   return data;
 }
 

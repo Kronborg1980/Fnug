@@ -30,6 +30,7 @@ Fnug består af **tre dele**: appen på telefonen, en lille server i Cloudflare 
 | `memory.mjs` | Fnugs hukommelse: gem/ret/glem, dubletter, følsomt-filter, kommende datoer. |
 | `core.mjs` | Sikkerhed (app-kode, kryptering, brute-force-værn), fejllog, systemstatus, handlingslog. |
 | `web-push.mjs`, `growatt-telemetry.mjs` | Delt kode fra Growatt-projektet. |
+| `tools/render_widget_frames.py` | Tegner widgettens Fnug-billeder (stemning × tøj) ud fra figuren i `index.html`. Kør igen, hvis Fnugs udseende ændres. |
 | `app/` | Android-skallen (Capacitor): widget, Health Connect, notifikationer. |
 | `tests/` | Automatiske tests – kører på GitHub ved hver ændring. |
 

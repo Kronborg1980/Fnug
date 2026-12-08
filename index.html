@@ -312,6 +312,19 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .idea{background:var(--card);border-radius:16px;padding:12px 14px;margin-top:10px;box-shadow:var(--shadow)}
 .idea b{display:block;font-size:15px}.idea p{margin:4px 0 8px;color:var(--soft);font-weight:700;font-size:13px}
 .idea .row{display:flex;gap:8px}.idea .row .btn{flex:1}
+
+/* Fnugs tøj efter vejr og tid */
+.fnug .acc{display:none}
+.fnug.o-rain .acc-rain,.fnug.o-winter .acc-winter,.fnug.o-sun .acc-sun,.fnug.o-night .acc-night{display:inline}
+.fnug.o-winter .cap-default,.fnug.o-night .cap-default{display:none}
+.fnug.o-sun .wx-sun,.fnug.o-night .wx-moon,.fnug.w-rain .wx-rain,.fnug.w-snow .wx-snow{display:inline}
+.fnug.o-sun .open-eyes{opacity:0}
+.fnug .wx-rain path{animation:rain 1s linear infinite}.fnug .wx-rain path:nth-child(even){animation-delay:-.5s}
+.fnug .wx-snow circle{animation:snow 3s linear infinite}.fnug .wx-snow circle:nth-child(odd){animation-delay:-1.5s}
+.fnug .wx-sun .rays{transform-origin:172px 28px;animation:spin 12s linear infinite}
+@keyframes rain{from{transform:translate(0,-14px);opacity:0}30%{opacity:1}to{transform:translate(-6px,22px);opacity:0}}
+@keyframes snow{from{transform:translate(0,-12px);opacity:0}20%{opacity:1}to{transform:translate(6px,26px);opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -338,6 +351,12 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
             <radialGradient id="gFoot" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#FFC3A0"/><stop offset="1" stop-color="#D9714B"/></radialGradient>
             <radialGradient id="gBag" cx="35%" cy="25%" r="85%"><stop offset="0" stop-color="#B8F2E4"/><stop offset=".5" stop-color="#7FD6C2"/><stop offset="1" stop-color="#3E9B86"/></radialGradient>
             <radialGradient id="gNose" cx="40%" cy="30%" r="70%"><stop offset="0" stop-color="#FFB7A3"/><stop offset="1" stop-color="#D9674F"/></radialGradient>
+            <radialGradient id="gBeanie" cx="35%" cy="25%" r="85%"><stop offset="0" stop-color="#FF9AAE"/><stop offset=".55" stop-color="#E5566E"/><stop offset="1" stop-color="#B23A50"/></radialGradient>
+            <radialGradient id="gNight" cx="35%" cy="25%" r="90%"><stop offset="0" stop-color="#A9B6FF"/><stop offset=".55" stop-color="#6C7BD8"/><stop offset="1" stop-color="#3F4BA0"/></radialGradient>
+            <radialGradient id="gUmb" cx="40%" cy="20%" r="90%"><stop offset="0" stop-color="#FFE0CF"/><stop offset=".5" stop-color="#FFB38A"/><stop offset="1" stop-color="#E5835B"/></radialGradient>
+            <radialGradient id="gSun" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#FFF6C9"/><stop offset=".6" stop-color="#FFD24D"/><stop offset="1" stop-color="#FFB020"/></radialGradient>
+            <linearGradient id="gShade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4A3B63"/><stop offset="1" stop-color="#1A1226"/></linearGradient>
+            <clipPath id="cBody"><ellipse cx="100" cy="114" rx="65" ry="65"/></clipPath>
             <filter id="fBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
             <filter id="fSoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
             <filter id="fDrop" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#8A4A2E" flood-opacity=".25"/></filter>
@@ -346,7 +365,20 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
           <g class="ring" fill="none" stroke="#7FD6C2" stroke-width="3"><circle cx="100" cy="110" r="80"/><circle cx="100" cy="110" r="80"/></g>
           <g class="dots"><circle cx="160" cy="30" r="5" fill="#FFB38A"/><circle cx="174" cy="20" r="5" fill="#FFB38A"/><circle cx="188" cy="10" r="5" fill="#FFB38A"/></g>
           <g class="zz" fill="#8A7F96" font-family="Nunito,sans-serif" font-weight="900"><text x="150" y="40" font-size="16">z</text><text x="164" y="26" font-size="20">Z</text></g>
+          <!-- Vejr i baggrunden -->
+          <g class="wx-sun acc"><g class="rays" stroke="#FFC94D" stroke-width="4" stroke-linecap="round"><path d="M172 4v8M172 44v8M148 28h8M188 28h8M155 11l6 6M183 39l6 6M155 45l6-6M183 17l6-6"/></g><circle cx="172" cy="28" r="13" fill="url(#gSun)"/></g>
+          <g class="wx-moon acc"><path d="M178 14a16 16 0 1 0 10 28a13 13 0 1 1 -10 -28z" fill="#FFE59A"/><circle cx="150" cy="16" r="2" fill="#FFE59A"/><circle cx="192" cy="58" r="1.6" fill="#FFE59A"/></g>
+          <g class="wx-rain acc" stroke="#7FB8E6" stroke-width="3" stroke-linecap="round"><path d="M190 20l-4 10"/><path d="M184 60l-4 10"/><path d="M194 96l-4 10"/><path d="M180 132l-4 10"/><path d="M12 30l-4 10"/><path d="M20 76l-4 10"/><path d="M8 116l-4 10"/><path d="M18 156l-4 10"/></g>
+          <g class="wx-snow acc" fill="#FFFFFF" stroke="#BFD9EE" stroke-width="1"><circle cx="170" cy="20" r="4"/><circle cx="184" cy="64" r="3.5"/><circle cx="192" cy="104" r="3"/><circle cx="178" cy="140" r="4"/><circle cx="14" cy="40" r="3.5"/><circle cx="22" cy="84" r="3"/><circle cx="10" cy="124" r="3.5"/><circle cx="30" cy="6" r="3"/></g>
           <g class="float">
+            <!-- Paraply over hovedet (skaft bag kroppen) -->
+            <g class="acc-rain acc">
+              <path d="M92 -2 L44 140" stroke="#7A5A46" stroke-width="3.5" stroke-linecap="round"/>
+              <path d="M8 4 Q92 -76 176 4 Q162 -6 148 4 Q134 -6 120 4 Q106 -6 92 4 Q78 -6 64 4 Q50 -6 36 4 Q22 -6 8 4Z" fill="url(#gUmb)" filter="url(#fDrop)"/>
+              <path d="M36 4 Q58 -50 92 -32 M148 4 Q126 -50 92 -32 M64 4 Q74 -40 92 -32 M120 4 Q110 -40 92 -32" stroke="#E5835B" stroke-width="2" fill="none" opacity=".55"/>
+              <circle cx="92" cy="-34" r="4" fill="#E5835B"/>
+              <ellipse cx="56" cy="-22" rx="18" ry="6" fill="#fff" opacity=".4" filter="url(#fSoft)" transform="rotate(-24 56 -22)"/>
+            </g>
             <ellipse cx="74" cy="180" rx="16" ry="9" fill="url(#gFoot)"/>
             <ellipse cx="126" cy="180" rx="16" ry="9" fill="url(#gFoot)"/>
             <ellipse cx="70" cy="177" rx="6" ry="2.5" fill="#fff" opacity=".35"/><ellipse cx="122" cy="177" rx="6" ry="2.5" fill="#fff" opacity=".35"/>
@@ -355,6 +387,13 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
             <ellipse cx="42" cy="132" rx="10.5" ry="16" fill="url(#gEar)" transform="rotate(18 42 132)"/>
             <ellipse cx="100" cy="114" rx="65" ry="65" fill="url(#gBody)" filter="url(#fDrop)"/>
             <ellipse cx="100" cy="140" rx="41" ry="34" fill="url(#gBelly)"/>
+            <!-- Pyjamas (nat) -->
+            <g class="acc-night acc" clip-path="url(#cBody)">
+              <path d="M30 136 Q100 118 170 136 L170 186 L30 186Z" fill="#CFE0FF"/>
+              <path d="M44 132 V186 M58 128 V186 M72 126 V186 M86 125 V186 M114 125 V186 M128 126 V186 M142 128 V186 M156 132 V186" stroke="#B4CBF5" stroke-width="3.5"/>
+              <path d="M84 125 L100 140 L116 125" fill="#F4F6FF" stroke="#A9C2F2" stroke-width="2"/>
+              <circle cx="100" cy="150" r="2.8" fill="#6C7BD8"/><circle cx="100" cy="163" r="2.8" fill="#6C7BD8"/><circle cx="100" cy="176" r="2.8" fill="#6C7BD8"/>
+            </g>
             <ellipse cx="70" cy="78" rx="20" ry="11" fill="#fff" opacity=".55" filter="url(#fSoft)" transform="rotate(-28 70 78)"/>
             <ellipse cx="62" cy="88" rx="5" ry="3" fill="#fff" opacity=".8" filter="url(#fSoft)"/>
             <path d="M154 96 Q166 122 152 154" stroke="#FFE7D6" stroke-width="4" fill="none" opacity=".45" stroke-linecap="round" filter="url(#fSoft)"/>
@@ -386,7 +425,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
               <ellipse cx="139" cy="160" rx="5" ry="2.5" fill="#fff" opacity=".35" filter="url(#fSoft)"/>
             </g>
             <g class="arm-r"><ellipse cx="160" cy="127" rx="10.5" ry="16" fill="url(#gEar)" transform="rotate(-24 160 127)"/></g>
-            <g filter="url(#fDrop)">
+            <g class="cap-default" filter="url(#fDrop)">
               <path d="M59 64 Q60 26 100 24 Q140 26 141 64 Z" fill="url(#gCap)"/>
               <rect x="56" y="55" width="88" height="12" rx="6" fill="url(#gBand)"/>
               <path d="M68 66 Q100 82 132 66 Q100 73 68 66 Z" fill="url(#gBrim)"/>
@@ -394,6 +433,36 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
               <ellipse cx="80" cy="38" rx="11" ry="6" fill="#fff" opacity=".5" filter="url(#fSoft)" transform="rotate(-25 80 38)"/>
               <rect x="89" y="36" width="22" height="15" rx="3" fill="#fff"/>
               <path d="M89.5 37 L100 45 L110.5 37" stroke="#5BBFA8" stroke-width="2" fill="none" stroke-linejoin="round"/>
+            </g>
+            <!-- Paraply: håndtag og pote foran -->
+            <g class="acc-rain acc"><path d="M40 132 L37 150 Q36 158 29 157" stroke="#7A5A46" stroke-width="3.5" fill="none" stroke-linecap="round"/><ellipse cx="40" cy="136" rx="9" ry="8" fill="url(#gEar)"/></g>
+            <!-- Vinter: hue og halstørklæde -->
+            <g class="acc-winter acc" filter="url(#fDrop)">
+              <path d="M48 150 Q100 170 152 150 L154 160 Q100 182 46 160 Z" fill="#E5566E"/>
+              <path d="M60 154 L64 165 M78 158 L80 169 M96 160 L97 171 M114 159 L113 170 M132 156 L129 167" stroke="#FFF4F0" stroke-width="3" opacity=".8"/>
+              <path d="M118 162 L132 162 L136 190 L122 190 Z" fill="#D94B64"/>
+              <path d="M122 190 v5 M126 190 v5 M130 190 v5 M134 190 v5" stroke="#D94B64" stroke-width="2"/>
+              <path d="M56 70 Q56 18 100 16 Q144 18 144 70 Z" fill="url(#gBeanie)"/>
+              <path d="M70 26 Q100 18 130 26 M62 42 Q100 32 138 42" stroke="#FFF4F0" stroke-width="4" fill="none" opacity=".85"/>
+              <rect x="52" y="60" width="96" height="16" rx="8" fill="#FFF4F0"/>
+              <path d="M62 62 v12 M72 62 v12 M82 62 v12 M92 62 v12 M102 62 v12 M112 62 v12 M122 62 v12 M132 62 v12 M142 62 v12" stroke="#EBDCD6" stroke-width="2"/>
+              <circle cx="100" cy="14" r="10" fill="#FFF8F5"/><circle cx="96" cy="10" r="3.5" fill="#fff"/>
+            </g>
+            <!-- Sol: solbriller -->
+            <g class="acc-sun acc">
+              <rect x="63" y="94" width="30" height="21" rx="9" fill="url(#gShade)"/><rect x="107" y="94" width="30" height="21" rx="9" fill="url(#gShade)"/>
+              <path d="M93 101 Q100 96 107 101" stroke="#1A1226" stroke-width="3" fill="none"/>
+              <path d="M63 100 L54 96 M137 100 L146 96" stroke="#1A1226" stroke-width="3" stroke-linecap="round"/>
+              <path d="M69 99 L78 99 M113 99 L122 99" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>
+            </g>
+            <!-- Nat: nathue og pyjamas -->
+            <g class="acc-night acc">
+              <g filter="url(#fDrop)">
+                <path d="M57 70 Q58 26 100 22 Q150 18 176 60 Q180 72 170 76 Q156 44 136 54 Q143 62 143 70 Z" fill="url(#gNight)"/>
+                <path d="M84 40 l2 4 4 .6 -3 3 .8 4 -3.8 -2 -3.8 2 .8 -4 -3 -3 4 -.6z M118 32 l1.5 3 3 .4 -2.2 2.2 .5 3 -2.8 -1.5 -2.8 1.5 .5 -3 -2.2 -2.2 3 -.4z" fill="#FFE59A"/>
+                <rect x="52" y="60" width="96" height="15" rx="7.5" fill="#F4F6FF"/>
+                <circle cx="172" cy="78" r="8" fill="#F4F6FF"/>
+              </g>
             </g>
           </g>
         </svg>
@@ -466,6 +535,7 @@ let convo = store.get("fnug.history2", []);
 let view = store.get("fnug.view", []);
 let notes = store.get("fnug.notes", []);
 let todayData = store.get("fnug.today", null);
+try { applyOutfit((todayData && todayData.weather) || null); } catch (e) { console.warn("tøj", e); }
 let reminders = [];
 let accounts = { google: null, microsoft: null };
 let busy = false, tab = "vToday", clockSkew = 0;
@@ -482,6 +552,33 @@ function mood(m, ms) {
   if (m === "happy") moodTimer = setTimeout(() => mood(baseMood()), ms || 1500);
 }
 function baseMood() { const h = new Date().getHours(); return h >= 23 || h < 6 ? "sleepy" : null; }
+
+/* Fnugs tøj: efter vejr og tid på dagen (samme regler som widgetten) */
+let lastWx = null;
+function outfitFor(wx, hour = new Date().getHours()) {
+  if (hour >= 21 || hour < 6) return { o: "night" };
+  if (!wx) return { o: "" };
+  const c = Number(wx.code ?? 3), t = Number(wx.temp ?? 10), day = wx.is_day !== 0;
+  const rain = (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+  const snow = (c >= 71 && c <= 77) || c === 85 || c === 86;
+  if (snow) return { o: "winter", w: "snow" };
+  if (rain) return { o: "rain", w: "rain" };
+  if (t <= 4) return { o: "winter" };
+  if (day && c <= 1 && t >= 13) return { o: "sun" };
+  return { o: "" };
+}
+const OUTFIT_TIPS = { rain: "Husk paraplyen i dag ☂️", winter: "Det er koldt – tag hue og halstørklæde på 🧣", sun: "Solen skinner – nyd det 😎", night: "Pyjamastid snart 🌙" };
+function applyOutfit(wx) {
+  if (wx !== undefined) lastWx = wx;
+  const el = $("#fnug"), f = outfitFor(lastWx);
+  el.classList.remove("o-rain", "o-winter", "o-sun", "o-night", "w-rain", "w-snow");
+  if (f.o) el.classList.add("o-" + f.o);
+  if (f.w) el.classList.add("w-" + f.w);
+  // Sig det én gang om dagen pr. tøj
+  const k = new Date().toDateString() + f.o;
+  if (f.o && OUTFIT_TIPS[f.o] && store.get("fnug.outfitTip", "") !== k && !busy) { store.set("fnug.outfitTip", k); setTimeout(() => say(OUTFIT_TIPS[f.o]), 1200); }
+}
+setInterval(() => applyOutfit(), 10 * 60e3);
 function say(t) { const b = $("#bubble"); b.textContent = t; b.style.animation = "none"; b.offsetHeight; b.style.animation = ""; }
 const PATS = ["Hihi, det kilder! 🐹", "Fnug, til tjeneste!", "Skal vi tage dagen sammen?", "Jeg har pudset min kasket ✨", "Du klarer det super i dag!"];
 
@@ -593,7 +690,7 @@ async function loadToday(quiet) {
     store.set("fnug.today", d);
     syncWidget();
     syncHealth();
-    renderChips(); renderToday(); updateBadge(); greetFromData(); scheduleLocalAlerts();
+    renderChips(); renderToday(); updateBadge(); greetFromData(); scheduleLocalAlerts(); applyOutfit(d.weather || null);
     mood(baseMood());
   } catch (e) {
     mood(baseMood());

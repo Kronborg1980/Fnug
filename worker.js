@@ -1456,13 +1456,15 @@ async function today(env) {
   events.sort((x, y) => String(x.start).localeCompare(String(y.start)));
   const healthRaw = await env.FNUG.get("health:" + d);
   const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
-  const [reminders, prices, energy, news] = await Promise.all([
+  const loc = JSON.parse((await env.FNUG.get("loc:last")) || "null") || { lat: env.HOME_LAT, lon: env.HOME_LON };
+  const [reminders, prices, energy, news, wx] = await Promise.all([
     openReminders(env).catch(() => []),
     priceSummary(env, { duration_hours: 2, within_hours: 24 }).catch((e) => ({ error: e.message })),
     env.GROWATT_API_TOKEN ? houseEnergy(env).catch((e) => ({ error: e.message })) : null,
     withTimeout(fetchNews(env, { hours: 12, max: 4 }).catch(() => []), 3000), // overskrifter (ingen AI – hurtigt)
+    loc && loc.lat != null ? withTimeout(weather(loc.lat, loc.lon), 3000) : null, // til Fnugs tøj
   ]);
-  return { news: (news || []).map(({ title, link, feed, at }) => ({ title, link, source: feed, at })), now, today: d, tomorrow: nextDay(d), tz, accounts: st, events, unread, unreadList, mails: mails.slice(0, 10), reminders, prices, energy, health: healthRaw ? JSON.parse(healthRaw) : null, stepGoal: Number(env.STEP_GOAL || 8000), errors };
+  return { weather: wx || null, news: (news || []).map(({ title, link, feed, at }) => ({ title, link, source: feed, at })), now, today: d, tomorrow: nextDay(d), tz, accounts: st, events, unread, unreadList, mails: mails.slice(0, 10), reminders, prices, energy, health: healthRaw ? JSON.parse(healthRaw) : null, stepGoal: Number(env.STEP_GOAL || 8000), errors };
 }
 
 /* ---------------- Widget (hjemmeskærm) ---------------- */
@@ -1706,7 +1708,7 @@ Regler:
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
 - Tidevand: brug get_tides (standard Tórshavn). Sig tider og vandstand kort, og at det er en modelberegning (ikke til sejlads).
-- Solceller/batteri: brug get_house_energy og svar med tal (kW, %, kWh). Er der overskud af sol, så foreslå at bruge strømmen nu.`;
+- Solceller/batteri: brug get_house_energy og svar med tal (kW, %, kWh). Står der stale_minutes, så sig "for X min siden". Siger Growatt "én gang i minuttet", er det IKKE et nedbrud – sig bare "prøv igen om et minut". Er der overskud af sol, så foreslå at bruge strømmen nu.`;
 }
 
 // Modeller der lige har sagt "kvote brugt" springes over et stykke tid (husket i workerens hukommelse, ikke i KV)

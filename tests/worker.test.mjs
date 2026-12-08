@@ -218,3 +218,10 @@ test("model med brugt kvote springes over ved næste besked", async () => {
   await call(env, "/chat", { body: { messages: [{ role: "user", parts: [{ text: "b" }] }] } });
   assert.deepEqual(seen, ["gemini-test-primary", "gemini-3.1-flash-lite", "gemini-3.1-flash-lite"]);
 });
+
+test("Growatt kode 102 (for mange forespørgsler) giver venlig besked, ikke 'nedbrud'", async () => {
+  const env = makeEnv({ GROWATT_API_TOKEN: "t", GROWATT_DEVICE_SN: "SN1" });
+  fm = mockFetch([{ match: /openapi\.growatt\.com/, reply: () => ({ code: 102, message: "FREQUENTLY_ACCESS" }) }]);
+  const { houseEnergy } = await import("../extras.mjs");
+  await assert.rejects(houseEnergy(env), /én gang i minuttet/);
+});

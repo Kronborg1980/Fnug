@@ -62,3 +62,21 @@ test("ingen hemmeligheder i koden", () => {
     assert.doesNotMatch(s, /GOCSPX-[0-9A-Za-z_-]{20,}/, f + ": Google client secret?");
   }
 });
+
+test("Fnugs tøj: nat, regn, sne, kulde og sol", () => {
+  const html = read("index.html");
+  const src = html.match(/function outfitFor\(wx, hour = new Date\(\)\.getHours\(\)\) \{[\s\S]*?\n\}/)[0];
+  const outfitFor = new Function(src + "; return outfitFor;")();
+  assert.equal(outfitFor({ code: 0, temp: 20, is_day: 1 }, 22).o, "night");
+  assert.equal(outfitFor({ code: 61, temp: 8, is_day: 1 }, 10).o, "rain");
+  assert.equal(outfitFor({ code: 73, temp: -1, is_day: 1 }, 10).o, "winter");
+  assert.equal(outfitFor({ code: 3, temp: 2, is_day: 1 }, 10).o, "winter");
+  assert.equal(outfitFor({ code: 0, temp: 16, is_day: 1 }, 14).o, "sun");
+  assert.equal(outfitFor({ code: 2, temp: 9, is_day: 1 }, 14).o, "");
+  // widgetten skal have billeder til hvert tøj
+  for (const o of ["rain", "winter", "sun", "night"]) {
+    for (const m of ["normal", "happy", "alert"]) assert.ok(require_exists(`app/android/app/src/main/res/drawable/fnug_${m}_${o}_0.webp`), `${m}_${o}`);
+  }
+});
+import { existsSync } from "node:fs";
+function require_exists(p) { return existsSync(new URL("../" + p, import.meta.url)); }

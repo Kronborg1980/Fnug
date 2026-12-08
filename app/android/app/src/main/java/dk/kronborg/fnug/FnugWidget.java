@@ -161,24 +161,43 @@ public class FnugWidget extends AppWidgetProvider {
         try { return s == null ? null : new JSONObject(s); } catch (Exception e) { return null; }
     }
 
+    /** Samme regler som appen: nat → nattøj, sne/kulde → vintertøj, regn → paraply, sol og lunt → solbriller */
+    static String outfitFor(JSONObject cur, int hour) {
+        if (hour >= 21 || hour < 6) return "night";
+        if (cur == null) return "";
+        int c = cur.optInt("weather_code", 3);
+        double t = cur.optDouble("temperature_2m", 10);
+        boolean day = cur.optInt("is_day", 1) == 1;
+        boolean rain = (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+        boolean snow = (c >= 71 && c <= 77) || c == 85 || c == 86;
+        if (snow) return "winter";
+        if (rain) return "rain";
+        if (t <= 4) return "winter";
+        if (day && c <= 1 && t >= 13) return "sun";
+        return "";
+    }
+
     static void render(Context ctx, AppWidgetManager mgr, ComponentName cn, JSONObject d, JSONObject wx, boolean notSetUp) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.fnug_widget);
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         String mood = d != null ? d.optString("mood", "normal") : ((hour >= 23 || hour < 6) ? "sleepy" : "normal");
-        // Animeret Fnug: 10 billeder pr. stemning, som widgetten bladrer igennem
-        if (!"happy".equals(mood) && !"sleepy".equals(mood) && !"alert".equals(mood)) mood = "normal";
-        int[] ids = {R.id.f0, R.id.f1, R.id.f2, R.id.f3, R.id.f4, R.id.f5, R.id.f6, R.id.f7, R.id.f8, R.id.f9};
-        for (int k = 0; k < ids.length; k++) {
-            int res = ctx.getResources().getIdentifier("fnug_" + mood + "_" + k, "drawable", ctx.getPackageName());
-            if (res != 0) v.setImageViewResource(ids[k], res);
-        }
-
         // Vejr
         JSONObject cur = wx != null ? wx.optJSONObject("current") : null;
         if (cur == null && d != null && d.optJSONObject("weather") != null) {
             // Reserve: vejret som workeren fandt (bruger den sidst kendte placering)
             JSONObject ww = d.optJSONObject("weather");
             try { cur = new JSONObject().put("temperature_2m", ww.optDouble("temp", 0)).put("weather_code", ww.optInt("code", 3)).put("is_day", ww.optInt("is_day", 1)); } catch (Exception ignored) { }
+        }
+
+        // Animeret Fnug: 10 billeder pr. stemning og tøj (paraply, vintertøj, solbriller, nattøj)
+        if (!"happy".equals(mood) && !"sleepy".equals(mood) && !"alert".equals(mood)) mood = "normal";
+        String outfit = outfitFor(cur, hour);
+        if ("sleepy".equals(mood) && !"night".equals(outfit)) outfit = "";
+        int[] ids = {R.id.f0, R.id.f1, R.id.f2, R.id.f3, R.id.f4, R.id.f5, R.id.f6, R.id.f7, R.id.f8, R.id.f9};
+        for (int k = 0; k < ids.length; k++) {
+            int res = outfit.isEmpty() ? 0 : ctx.getResources().getIdentifier("fnug_" + mood + "_" + outfit + "_" + k, "drawable", ctx.getPackageName());
+            if (res == 0) res = ctx.getResources().getIdentifier("fnug_" + mood + "_" + k, "drawable", ctx.getPackageName());
+            if (res != 0) v.setImageViewResource(ids[k], res);
         }
         if (cur != null) {
             v.setImageViewResource(R.id.wxicon, wxIcon(cur.optInt("weather_code", 3), cur.optInt("is_day", 1) == 1));
