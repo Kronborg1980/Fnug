@@ -127,6 +127,8 @@ public class FnugWorker extends Worker {
                 b.addAction(0, a.optString("title", "Åbn"), openIntent(ctx, hashOf(target), id + 1 + i));
             }
         }
+        // Svar Fnug med stemmen – også direkte fra Galaxy Watch
+        b.addAction(FnugReply.action(ctx, title + (text.isEmpty() ? "" : ": " + text), id));
         NotificationManagerCompat.from(ctx).notify(tag, id, b.build());
     }
 }

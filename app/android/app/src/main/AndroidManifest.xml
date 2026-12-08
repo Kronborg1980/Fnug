@@ -51,6 +51,7 @@
             </intent-filter>
         </activity-alias>
 
+        <receiver android:name=".FnugReply" android:exported="false" />
         <receiver
             android:name=".FnugWidget"
             android:label="Fnug"

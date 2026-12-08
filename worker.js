@@ -83,7 +83,7 @@ export default {
           return json({ ok: !!a }, 200, cors);
         }
         case "/chat":
-          return json(await chat(body.messages || [], env), 200, cors);
+          return json(await chat(body.messages || [], env, { source: body.source === "watch" ? "watch" : "app" }), 200, cors);
         case "/settings": {
           if (body.mailAlerts !== undefined) await env.FNUG.put("set:mailAlerts", body.mailAlerts ? "on" : "off");
           if (body.energyAlerts !== undefined) await env.FNUG.put("set:energyAlerts", body.energyAlerts ? "on" : "off");
@@ -1754,7 +1754,7 @@ export function thinkingFor(model) {
   return undefined;
 }
 
-async function chat(history, env) {
+async function chat(history, env, opts = {}) {
   if (!env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY mangler i workeren");
   const [st, mem] = await Promise.all([status(env), memList(env)]);
   const ctx = { status: st, pending: [], cards: [] };
@@ -1777,7 +1777,7 @@ async function chat(history, env) {
       method: "POST",
       headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt(env, st, mem) }] },
+        systemInstruction: { parts: [{ text: systemPrompt(env, st, mem) + (opts.source === "watch" ? "\n\nVIGTIGT: Lasse taler til dig fra sit ur. Svar meget kort (1-2 korte sætninger), ingen markdown, ingen lister, ingen links." : "") }] },
         contents,
         tools,
         generationConfig: { maxOutputTokens: 2048, thinkingConfig: thinkingFor(models[mi]) },

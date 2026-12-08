@@ -1727,6 +1727,7 @@ function handleHash() {
     setTimeout(() => { if (hsh === "#lyt") { setTab("vChat"); $("#micChat").click(); } else { setTab("vHusk"); $("#dictBtn").click(); } }, 400);
   }
   else if (hsh === "#ideer") { history.replaceState(null, "", location.pathname); setTimeout(openIdeas, 300); }
+  else if (hsh === "#chat") { history.replaceState(null, "", location.pathname); setTab("vChat"); }
   else if (hsh === "#nyheder") { history.replaceState(null, "", location.pathname); setTab("vToday"); }
   else if (hsh === "#diag") { history.replaceState(null, "", location.pathname); setTimeout(openDiag, 300); }
   else if (hsh === "#chat") setTab("vChat");
