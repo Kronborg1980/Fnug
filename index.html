@@ -1096,7 +1096,7 @@ async function send(text) {
   if (notes.length) { content = `(Note fra appen: ${notes.join(" ")})\n\n${text}`; notes = []; }
   busy = true; mood("thinking"); renderChat();
   try {
-    const r = await call("/chat", { messages: [...convo, { role: "user", parts: [{ text: content }] }] });
+    const r = await call("/chat", { messages: [...convo, { role: "user", parts: [{ text: content }] }], device: await deviceSnapshot() });
     convo = trimHistory(r.messages || []);
     const lastQ = [...view].reverse().find((x) => x.type === "user");
     if (r.reply) { view.push({ type: "bot", text: r.reply, q: lastQ ? lastQ.text.slice(0, 200) : "" }); if (!(r.cards || []).some((c) => c.type === "speak")) speak(r.reply); }
@@ -1473,6 +1473,7 @@ function openSettings() {
   openSheet(`<h3>Indstillinger</h3><p>${isDemo() ? "Demo-tilstand." : "Konti og påmindelser."}</p>
     ${accRows || `<div class="sub">Ingen konti forbundet endnu.</div>`}
     <div class="rowb" style="margin-top:10px"><button class="btn peach" data-on="google">＋ Gmail-konto</button></div>
+    ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald og SMS<small>Fnug kan svare på "hvem ringede?" og "hvad skrev mor?" – koder skjules</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
     ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button><span class="ok-pill" id="sHealthOk" style="display:none">Forbundet ✓</span></div>` : ""}
     ${WB ? `<div class="acct"><span class="ic">📱</span><span class="nm">Fnug-widget<small>Ur, vejr og din dag på hjemmeskærmen</small></span><button class="btn peach" id="sWidget">Tilføj</button><span class="ok-pill" id="sWidgetOk" style="display:none">På skærmen ✓</span></div>
       <div class="acct"><span class="ic">🌤️</span><span class="nm">Vejr i widgetten<small id="sWxSub">Min placering</small></span><button class="btn peach" id="sWx">Skift</button></div>` : ""}
@@ -1509,6 +1510,10 @@ function openSettings() {
     $("#sWx").onclick = openWeatherSetup;
     if (WB.getWeatherConfig) WB.getWeatherConfig().then((c) => { $("#sWxSub").textContent = c.wxMode === "city" && c.cityName ? "🏙️ " + c.cityName : "📍 Min placering"; }).catch(() => {});
     else $("#sWx").closest(".acct").querySelector("small").textContent = "Kræver ny app-version";
+  }
+  if (PB) {
+    $("#sPhone").onclick = phoneAccess;
+    PB.status().then((s) => { if (s && (s.calls || s.sms)) { $("#sPhone").style.display = "none"; $("#sPhoneOk").style.display = ""; } }).catch(() => {});
   }
   if (HB) {
     $("#sHealth").onclick = connectHealth;
@@ -1614,6 +1619,27 @@ const WB = (() => {
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;
   return (C.Plugins && C.Plugins.WidgetBridge) || (C.registerPlugin ? C.registerPlugin("WidgetBridge") : null);
 })();
+const PB = (() => {
+  const C = window.Capacitor;
+  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;
+  return (C.Plugins && C.Plugins.PhoneBridge) || (C.registerPlugin ? C.registerPlugin("PhoneBridge") : null);
+})();
+// Opkald/SMS sendes med chat-beskeden (kun hvis adgang er givet) – serveren gemmer dem ikke
+async function deviceSnapshot() {
+  if (!PB || !PB.snapshot) return undefined;
+  try { const s = await PB.snapshot(); return s && (s.calls || s.sms) ? s : undefined; } catch { return undefined; }
+}
+async function phoneAccess() {
+  if (!PB) return toast("Kun i Fnug-appen (ny version)");
+  try {
+    const r = await PB.request();
+    if (r.calls || r.sms) { toast("📞 Fnug kan nu se opkald og SMS"); openSettings(); return; }
+    openSheet(`<h3>📞 Én ting mere</h3><p>Android beskytter SMS og opkald ekstra for apps, der ikke kommer fra Play Butik. Sådan giver du lov:</p>
+      <ol style="font-weight:700;line-height:1.6;padding-left:22px"><li>Tryk <b>Åbn app-indstillinger</b> herunder</li><li>Tryk <b>⋮</b> øverst til højre → <b>Tillad begrænsede indstillinger</b></li><li>Gå tilbage til Fnug og tryk <b>Giv adgang</b> igen</li></ol>
+      <div class="rowb"><button class="btn yes" id="pbOpen">Åbn app-indstillinger</button></div>`);
+    $("#pbOpen").onclick = () => PB.openAppSettings();
+  } catch (e) { toast(e.message); }
+}
 const HB = (() => {
   const C = window.Capacitor;
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;

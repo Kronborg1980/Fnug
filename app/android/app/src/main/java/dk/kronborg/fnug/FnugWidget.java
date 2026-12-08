@@ -239,6 +239,8 @@ public class FnugWidget extends AppWidgetProvider {
             line2 = line2.isEmpty() ? st : st + "  ·  " + line2;
         }
         if (!alarmTxt.isEmpty()) line2 = line2.isEmpty() ? alarmTxt : alarmTxt + "  ·  " + line2;
+        int missed = PhoneData.missedToday(ctx);
+        if (missed > 0) { String m2 = "📞 " + missed + " ubesvaret" + (missed > 1 ? "e" : ""); line2 = line2.isEmpty() ? m2 : m2 + "  ·  " + line2; }
         SpannableStringBuilder sb = new SpannableStringBuilder(line);
         if (!line2.isEmpty()) {
             int s = sb.length();

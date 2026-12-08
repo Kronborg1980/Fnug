@@ -53,7 +53,7 @@ public class FnugReply extends BroadcastReceiver {
                 if (System.currentTimeMillis() - p.getLong("watchChatAt", 0) > 30 * 60000) hist = new JSONArray();
                 String first = hist.length() == 0 && about != null && !about.isEmpty() ? "(Jeg svarer på din besked: \"" + about + "\") " : "";
                 hist.put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text", first + text))));
-                JSONObject body = new JSONObject().put("messages", hist).put("source", "watch");
+                JSONObject body = new JSONObject().put("messages", hist).put("source", "watch").put("device", PhoneData.snapshot(ctx));
                 String s = FnugWidget.http("POST", url.replaceAll("/+$", "") + "/chat", "Bearer " + token, body.toString());
                 JSONObject j = s == null ? null : new JSONObject(s);
                 reply = j == null ? "Jeg kunne ikke nå serveren lige nu 😿" : j.optString("reply", j.optString("error", "Hmm, prøv igen"));

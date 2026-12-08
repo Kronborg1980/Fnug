@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(WidgetBridge.class);
         registerPlugin(HealthBridge.class);
+        registerPlugin(PhoneBridge.class);
         super.onCreate(savedInstanceState);
         // Placering (vejr i widgetten) og notifikationer
         ArrayList<String> ask = new ArrayList<>();
