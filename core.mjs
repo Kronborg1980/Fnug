@@ -15,14 +15,24 @@ export function safeEqual(a, b) {
 
 // Brute-force-værn: maks. N forkerte app-koder pr. IP pr. 15 min
 export const AUTH_MAX_FAILS = 10;
+// Tælleren ligger i Cloudflares cache (ikke KV), så forkerte forsøg ikke bruger af KV-grænsen
+const failKey = (ip) => "https://fnug.internal/authfail/" + encodeURIComponent(ip);
+async function failGet(env, ip) {
+  const c = globalThis.caches && caches.default;
+  if (c) { const r = await c.match(failKey(ip)); return r ? Number(await r.text()) || 0 : 0; }
+  return Number(await env.FNUG.get("authfail:" + ip)) || 0;
+}
+async function failSet(env, ip, n) {
+  const c = globalThis.caches && caches.default;
+  if (c) return c.put(failKey(ip), new Response(String(n), { headers: { "cache-control": "max-age=900" } }));
+  return env.FNUG.put("authfail:" + ip, String(n), { expirationTtl: 900 });
+}
 export async function authBlocked(env, ip) {
-  const n = Number(await env.FNUG.get("authfail:" + ip)) || 0;
-  return n >= AUTH_MAX_FAILS;
+  return (await failGet(env, ip)) >= AUTH_MAX_FAILS;
 }
 export async function authFailed(env, ip) {
-  const k = "authfail:" + ip;
-  const n = (Number(await env.FNUG.get(k)) || 0) + 1;
-  await env.FNUG.put(k, String(n), { expirationTtl: 900 });
+  const n = (await failGet(env, ip)) + 1;
+  await failSet(env, ip, n);
   if (n === AUTH_MAX_FAILS) await logError(env, "auth", `For mange forkerte app-koder fra ${ip} – blokeret i 15 min`);
   return n;
 }
@@ -112,12 +122,12 @@ export async function logError(env, area, err, extra) {
     console.error(`[fnug:${area}]`, msg, extra || "");
     const list = JSON.parse((await env.FNUG.get("log:errors")) || "[]");
     const last = list[0];
-    if (last && last.area === area && last.msg === msg && Date.now() - last.at < 3600e3) {
-      last.n = (last.n || 1) + 1; last.at = Date.now();
-    } else {
+    // Spar KV: samme fejl igen inden for 1 time skrives IKKE igen (gratis grænse: 1.000 skrivninger/døgn)
+    const same = list.find((e) => e.area === area && e.msg === msg);
+    if (!same || Date.now() - same.at >= 3600e3) {
       list.unshift({ at: Date.now(), area, msg, n: 1 });
+      await env.FNUG.put("log:errors", JSON.stringify(list.slice(0, LOG_MAX)));
     }
-    await env.FNUG.put("log:errors", JSON.stringify(list.slice(0, LOG_MAX)));
     await markHealth(env, area, false, msg);
   } catch (e) {
     console.error("[fnug:log] kunne ikke gemme fejl", e && e.message);
@@ -134,6 +144,8 @@ export async function markHealth(env, area, ok, msg) {
       if (h.fails === 0 && h.okAt) return;
       h.okAt = Date.now(); h.fails = 0; h.alerted = false;
     } else {
+      // Skriv kun de første 3 fejl i træk (så alarmen kan udløses) – derefter højst én gang i timen
+      if ((h.fails || 0) >= 3 && h.failAt && Date.now() - h.failAt < 3600e3) return;
       h.failAt = Date.now(); h.fails = (h.fails || 0) + 1; h.msg = String(msg || "").slice(0, 200);
     }
     all[area] = h;

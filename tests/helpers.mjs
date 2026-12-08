@@ -1,8 +1,8 @@
 // Test-hjælpere: falsk KV, falsk fetch og en falsk Cloudflare-"env"
 export class MemoryKV {
-  constructor() { this.m = new Map(); this.writes = 0; }
-  async get(k) { const v = this.m.get(k); if (!v) return null; if (v.exp && v.exp < Date.now()) { this.m.delete(k); return null; } return v.val; }
-  async put(k, val, opts = {}) { this.writes++; this.m.set(k, { val: String(val), exp: opts.expirationTtl ? Date.now() + opts.expirationTtl * 1000 : 0 }); }
+  constructor() { this.m = new Map(); this.writes = 0; this.reads = 0; this.readKeys = {}; this.writeKeys = {}; }
+  async get(k) { this.reads++; this.readKeys[k] = (this.readKeys[k] || 0) + 1; const v = this.m.get(k); if (!v) return null; if (v.exp && v.exp < Date.now()) { this.m.delete(k); return null; } return v.val; }
+  async put(k, val, opts = {}) { this.writes++; this.writeKeys[k] = (this.writeKeys[k] || 0) + 1; this.m.set(k, { val: String(val), exp: opts.expirationTtl ? Date.now() + opts.expirationTtl * 1000 : 0 }); }
   async delete(k) { this.m.delete(k); }
   async list({ prefix = "" } = {}) { return { keys: [...this.m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) }; }
 }

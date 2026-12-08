@@ -160,8 +160,11 @@ export default {
             sources: Array.isArray(body.sources) ? body.sources.slice(0, 6).map((s) => ({ name: String(s.name || s.pkg || "").slice(0, 40), steps: num(s.steps) })) : prev.sources, at: Date.now() };
           // Spar KV: baggrundsopdateringer gemmes kun hvis skridtene har ændret sig
           if (body.partial && prev.steps === rec.steps) return json({ ok: true, unchanged: true }, 200, cors);
+          // Spar KV: højst én skrivning pr. 10 min (appen sender ofte), medmindre søvn/puls/kilder er nye
+          const old = body.partial ? prev : JSON.parse((await env.FNUG.get("health:" + day)) || "{}");
+          const strip = (r) => JSON.stringify({ ...r, steps: 0, km: 0, activeKcal: 0, at: 0, hr: r.hr ? { ...r.hr, latest: 0, latestAt: "", avg: 0, max: 0, min: 0 } : r.hr });
+          if (old.at && Date.now() - old.at < 10 * 60e3 && Math.abs((rec.steps || 0) - (old.steps || 0)) < 500 && strip(old) === strip(rec)) return json({ ok: true, throttled: true }, 200, cors);
           await env.FNUG.put("health:" + day, JSON.stringify(rec), { expirationTtl: 40 * 86400 });
-          if (!body.partial) await env.FNUG.put("health:last", JSON.stringify(rec));
           return json({ ok: true }, 200, cors);
         }
         case "/inbox":

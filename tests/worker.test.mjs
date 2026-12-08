@@ -188,8 +188,42 @@ test("KV-budget: et helt døgn baggrundsjob skriver under 150 gange (gratis græ
       await Promise.all(waits);
     }
   } finally { Date.now = realNow; }
-  console.log("KV-skrivninger på et døgn:", env.FNUG.writes);
+  console.log("KV pr. døgn – skriv:", env.FNUG.writes, "læs:", env.FNUG.reads, JSON.stringify(Object.entries(env.FNUG.readKeys).sort((a,b)=>b[1]-a[1]).slice(0,15)), JSON.stringify(env.FNUG.writeKeys));
   assert.ok(env.FNUG.writes < 150, `for mange KV-skrivninger: ${env.FNUG.writes}`);
+});
+
+test("KV-budget: et døgn hvor ALT fejler (Growatt travl, Gmail nede) skriver stadig under 150 gange", async () => {
+  const env = makeEnv({ GEMINI_API_KEY: "x", GROWATT_TOKEN: "x", GITHUB_TOKEN: "x" });
+  await env.FNUG.put("accounts", JSON.stringify([{ id: "g1", type: "google", email: "a@b" }]));
+  await env.FNUG.put("acct:g1", JSON.stringify({ refresh: "r" }));
+  const start = Date.UTC(2026, 11, 8, 0, 0, 0);
+  const realNow = Date.now;
+  fm = mockFetch([{ match: /./, reply: () => new Response(JSON.stringify({ error: "nede", result: 102 }), { status: 500 }) }]);
+  env.FNUG.writes = 0; env.FNUG.writeKeys = {};
+  try {
+    for (let i = 0; i < 288; i++) {
+      const t = start + i * 300000;
+      Date.now = () => t;
+      const waits = [];
+      await worker.scheduled({ scheduledTime: t }, env, { waitUntil: (p) => waits.push(p) });
+      await Promise.all(waits);
+    }
+  } finally { Date.now = realNow; }
+  console.log("KV ved fejl-døgn – skriv:", env.FNUG.writes, JSON.stringify(env.FNUG.writeKeys));
+  assert.ok(env.FNUG.writes < 150, `for mange KV-skrivninger: ${env.FNUG.writes}`);
+});
+
+test("KV-budget: appen sender sundhed hvert minut i en time → højst ~6 skrivninger", async () => {
+  const env = makeEnv();
+  const realNow = Date.now; let t = Date.UTC(2026, 11, 8, 10, 0, 0);
+  env.FNUG.writes = 0;
+  try {
+    for (let i = 0; i < 60; i++) {
+      Date.now = () => t; t += 60e3;
+      await call(env, "/health", { body: { date: "2026-12-08", steps: 1000 + i * 20 } });
+    }
+  } finally { Date.now = realNow; }
+  assert.ok(env.FNUG.writes <= 7, `for mange: ${env.FNUG.writes}`);
 });
 
 test("hurtigere chat: lav tænkning sendes med, og værktøjer kører samtidig", async () => {

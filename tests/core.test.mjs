@@ -57,14 +57,14 @@ test("readBody: tom, gyldig, ugyldig og for stor", async () => {
   await assert.rejects(readBody(req("/x", { body: "x".repeat(MAX_BODY + 10) })), (e) => e.status === 413);
 });
 
-test("fejllog samler ens fejl og husker de seneste", async () => {
+test("fejllog gemmer ikke samme fejl igen og igen (sparer KV)", async () => {
   const env = makeEnv();
   await logError(env, "gmail", new Error("boom"));
   await logError(env, "gmail", new Error("boom"));
+  assert.equal(env.FNUG.writeKeys["log:errors"], 1, "samme fejl inden for en time skrives ikke igen");
   await logError(env, "growatt", "timeout");
   const list = JSON.parse(await env.FNUG.get("log:errors"));
   assert.equal(list.length, 2);
-  assert.equal(list[1].n, 2);
   assert.equal(list[0].area, "growatt");
 });
 
@@ -104,4 +104,18 @@ test("diagnose samler status, opsætning, fejl og handlingslog", async () => {
   assert.equal(d.audit[0].why, "test");
   assert.equal(d.areas[0].area, "ai");
   assert.equal(d.checks[0].ok, true);
+});
+
+test("KV-budget: to integrationer der fejler hele døgnet skriver under 120 gange (før: 1.152)", async () => {
+  const env = makeEnv(); const real = Date.now; const err = console.error; console.error = () => {};
+  let t = Date.UTC(2026, 11, 8);
+  try {
+    for (let i = 0; i < 288; i++) {
+      Date.now = () => t; t += 300000;
+      await guard(env, "growatt", async () => { throw new Error("102 travlt"); });
+      await guard(env, "gmail", async () => { throw new Error("nede"); });
+    }
+  } finally { Date.now = real; console.error = err; }
+  assert.ok(env.FNUG.writes < 120, `for mange: ${env.FNUG.writes}`);
+  assert.equal(JSON.parse(await env.FNUG.get("log:health")).growatt.fails >= 3, true, "alarmen kan stadig udløses");
 });
