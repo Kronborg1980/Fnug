@@ -10,7 +10,7 @@ Fnug består af **tre dele**: appen på telefonen, en lille server i Cloudflare 
 │ Widget (Java)        │ Bearer │  extras.mjs  husk, strøm,  │     │ Growatt-appen (bil,  │
 │ Health Connect (ur)  │ app-   │              push, cron    │     │   priser, batteri)   │
 │ Notifikationer       │ kode   │  core.mjs    sikkerhed,    │     │ GitHub, YouTube,     │
-└──────────────────────┘        │              fejllog       │     │ Open-Meteo (vejr)    │
+└──────────────────────┘        │              fejllog       │     │ Open-Meteo (vejr, tidevand)    │
          ▲                      │  KV "FNUG"   al data       │     └──────────────────────┘
          │ GitHub Pages         │  Cron hvert 5. minut       │
    kronborg1980.github.io/Fnug  └────────────────────────────┘

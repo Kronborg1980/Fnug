@@ -143,6 +143,56 @@ function cheapestWindow(hours, duration) {
   return best;
 }
 
+// ---------- Tidevand (Open-Meteo Marine, ingen nøgle) ----------
+export const TIDE_PLACES = {
+  "tórshavn": [62.01, -6.77], "klaksvík": [62.23, -6.59], "tvøroyri": [61.55, -6.80], "vágur": [61.47, -6.81],
+  "runavík": [62.11, -6.72], "fuglafjørður": [62.24, -6.81], "vestmanna": [62.16, -7.17], "sandur": [61.83, -6.81],
+  "miðvágur": [62.05, -7.19], "sørvágur": [62.07, -7.30], "tjørnuvík": [62.29, -7.13], "gjógv": [62.32, -6.94],
+};
+const plainName = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ø/g, "o").replace(/ð/g, "d").replace(/æ/g, "ae").trim();
+
+// Finder høj-/lavvande i en række timeværdier (med glat top via parabel)
+export function findTideExtremes(times, heights) {
+  const out = [];
+  for (let i = 1; i < heights.length - 1; i++) {
+    const a = heights[i - 1], b = heights[i], c = heights[i + 1];
+    if (a == null || b == null || c == null) continue;
+    const high = b > a && b >= c, low = b < a && b <= c;
+    if (!high && !low) continue;
+    const d = a - 2 * b + c;
+    const off = d ? (0.5 * (a - c)) / d : 0;
+    const t = new Date(new Date(times[i]).getTime() + off * 3600000);
+    out.push({ type: high ? "høj" : "lav", time: t, height_m: Math.round((b - 0.25 * (a - c) * off) * 100) / 100 });
+  }
+  return out;
+}
+
+export async function tideTimes(env, { place = "Tórshavn", date } = {}) {
+  const tz = tzOf(env);
+  const key = Object.keys(TIDE_PLACES).find((k) => plainName(k) === plainName(place || "Tórshavn"));
+  if (!key) return { error: `Jeg kender ikke "${place}". Prøv: ${Object.keys(TIDE_PLACES).join(", ")}.` };
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(date || "") ? date : nowLocal(env).slice(0, 10);
+  const [lat, lon] = TIDE_PLACES[key];
+  try {
+    const start = new Date(day + "T12:00:00Z");
+    const from = new Date(start.getTime() - 86400000).toISOString().slice(0, 10);
+    const to = new Date(start.getTime() + 86400000).toISOString().slice(0, 10);
+    const r = await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&hourly=sea_level_height_msl&start_date=${from}&end_date=${to}&timezone=UTC`, { cf: { cacheTtl: 3600 } });
+    if (!r.ok) throw new Error("Tidevand HTTP " + r.status);
+    const j = await r.json();
+    const times = (j.hourly?.time || []).map((t) => t + "Z");
+    const ext = findTideExtremes(times, j.hourly?.sea_level_height_msl || [])
+      .map((e) => ({ type: e.type, time: fmtLocal(e.time, tz), height_m: e.height_m }))
+      .filter((e) => e.time.startsWith(day));
+    if (!ext.length) throw new Error("Ingen tidevandsdata");
+    await markHealth(env, "tide", true);
+    return { place: key[0].toUpperCase() + key.slice(1), date: day, tides: ext, note: "Beregnet model (vandstand i m ift. middelvande), kan afvige et par minutter/centimeter lokalt. Ikke til sejlads." };
+  } catch (e) {
+    await logError(env, "tide", e);
+    return { error: "Kunne ikke hente tidevand lige nu." };
+  }
+}
+
 export async function priceSummary(env, { duration_hours = 2, within_hours = 24 } = {}) {
   const tz = tzOf(env);
   const all = await fetchHourlyPrices(env);
