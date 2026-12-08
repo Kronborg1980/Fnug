@@ -11,7 +11,7 @@
 import {
   getReminders, addReminder, updateReminder, deleteReminder, openReminders,
   priceSummary, houseEnergy, pushKey, pushSubscribe, pushSend, runCron, githubOverview, youtubeSearch,
-  carStatus, carCommand, inboxGet, hasListeners,
+  carStatus, carCommand, inboxGet, hasListeners, tideTimes,
 } from "./extras.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
 import { checkAuth, readBody, SECURITY_HEADERS, seal, unseal, isSealed, logError, markHealth, guard, heartbeat, brokenToAlert, audit, diagnose, everyMinutes } from "./core.mjs";
@@ -1002,6 +1002,11 @@ TOOLS.push(
     },
   },
   {
+    name: "get_tides",
+    description: "Høj- og lavvande (tidspunkter og vandstand i meter) for et færøsk sted, fx Tórshavn (standard), Klaksvík, Vágur. Brug til 'hvornår er det højvande/lavvande'.",
+    input_schema: { type: "object", properties: { place: { type: "string", description: "Stednavn, standard Tórshavn" }, date: { type: "string", description: "Dato YYYY-MM-DD, standard i dag" } } },
+  },
+  {
     name: "get_car_status",
     description: "Bilens opladning via Lasses Growatt-app: tilstand (off/grid/cheap/solar), om den lader, planlagt tid og note. car='mor' for hans mors bil.",
     input_schema: { type: "object", properties: { car: { type: "string", enum: ["min", "mor"] } } },
@@ -1114,6 +1119,8 @@ async function runTool(name, input, env, ctx) {
       return priceSummary(env, input);
     case "get_house_energy":
       return houseEnergy(env);
+    case "get_tides":
+      return tideTimes(env, input);
     case "get_github_overview":
       return githubOverview(env, input);
     case "say_aloud": {
@@ -1663,6 +1670,7 @@ Regler:
 - Alarmer: "væk mig", "sæt en alarm", "timer" → set_alarm med det samme (ingen godkendelse). "Kl. 9" om morgenen = 09:00; er klokken allerede forbi, er det i morgen – det klarer ur-appen selv.
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
+- Tidevand: brug get_tides (standard Tórshavn). Sig tider og vandstand kort, og at det er en modelberegning (ikke til sejlads).
 - Solceller/batteri: brug get_house_energy og svar med tal (kW, %, kWh). Er der overskud af sol, så foreslå at bruge strømmen nu.`;
 }
 
