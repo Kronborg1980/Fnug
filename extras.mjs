@@ -335,8 +335,8 @@ async function vapid(env) {
 export async function pushKey(env) {
   return { publicKey: (await vapid(env)).publicKey };
 }
-export async function pushSubscribe(env, sub) {
-  const clean = validateSubscription(sub);
+export async function pushSubscribe(env, sub, android) {
+  const clean = { ...validateSubscription(sub), android: !!android };
   const subs = JSON.parse((await env.FNUG.get("push:subs")) || "[]").filter((s) => s.endpoint !== clean.endpoint);
   subs.push(clean);
   await env.FNUG.put("push:subs", JSON.stringify(subs.slice(-10)));
@@ -361,6 +361,12 @@ export async function hasListeners(env) {
   return subs.length > 0 || Date.now() - active < 2 * 86400000;
 }
 
+// Er Fnug-appen på Android aktiv (henter indbakken)? Så viser den selv beskederne.
+async function nativeActive(env) {
+  const active = Number((await env.FNUG.get("inbox:active")) || 0);
+  return Date.now() - active < 2 * 86400000;
+}
+
 export async function pushSend(env, msgs) {
   if (!msgs.length) return [];
   await inboxAdd(env, msgs);
@@ -369,7 +375,11 @@ export async function pushSend(env, msgs) {
   const keys = await vapid(env);
   const results = [];
   const keep = [];
+  // Undgå dobbelte beskeder: Chrome på Android springes over, når appen er aktiv.
+  // Gamle tilmeldinger uden markering regnes som Android (de opdateres, når siden åbnes).
+  const native = await nativeActive(env);
   for (const s of subs) {
+    if (native && s.android !== false) { keep.push(s); results.push("skipped"); continue; }
     let expired = false;
     for (const m of msgs) {
       const r = await sendWebPush(s, keys, m);
