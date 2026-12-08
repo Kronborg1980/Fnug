@@ -280,7 +280,7 @@ html[data-theme=dark] .wc.on{background:var(--peach);border-color:var(--peach);c
 html[data-theme=dark] .chip.on,html[data-theme=dark] .lvl.billig,html[data-theme=dark] .mail .av,html[data-theme=dark] .dict,html[data-theme=dark] .ok-pill,
 html[data-theme=dark] .msg a,html[data-theme=dark] .wk .done,html[data-theme=dark] .alm .st{color:#7FD6C2}
 html[data-theme=dark] .btn.no,html[data-theme=dark] .ibtn{background:#3A3247}
-html[data-theme=dark] .sw{background:#4A4058}
+html[data-theme=dark] .sw:not(.on){background:#4A4058}
 html[data-theme=dark] .batt{background:#3A3247}
 html[data-theme=dark] .bars i{background:#4A4058}
 html[data-theme=dark] .lvl.normal{background:#3D3220;color:#F2C46B}
@@ -329,6 +329,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .hrow{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.hrow .hi{font-size:20px}.hrow>div{flex:1}.hrow b{display:block;font-size:15px}.hrow small{display:block;color:var(--soft);font-weight:700;font-size:12px}
 .stages{display:flex;height:8px;border-radius:6px;overflow:hidden;margin-top:6px;gap:2px}.stages i{display:block}
 .legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:5px;font-size:11px;font-weight:700;color:var(--soft)}.legend b{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:4px}
+.sheet-x{position:sticky;top:-6px;float:right;margin:-6px -4px 0 8px;z-index:3;width:40px;height:40px;border-radius:50%;border:0;background:var(--card);color:var(--ink);font-size:17px;font-weight:900;cursor:pointer;box-shadow:var(--shadow)}
 </style>
 </head>
 <body>
@@ -1434,7 +1435,13 @@ function renderChips() {
     : mk(false, "Forbind mail");
   c.querySelectorAll(".chip").forEach((el) => (el.onclick = openSettings));
 }
-function openSheet(html) { $("#sheet").innerHTML = html; $("#sheetBg").classList.add("show"); }
+function openSheet(html) {
+  // ✕ i toppen (følger med, når man scroller) – undtagen i første opsætning, hvor man skal udfylde noget
+  const x = cfg.url ? `<button class="sheet-x" aria-label="Luk" onclick="closeSheet()">✕</button>` : "";
+  $("#sheet").innerHTML = x + html;
+  $("#sheet").scrollTop = 0;
+  $("#sheetBg").classList.add("show");
+}
 function closeSheet() { $("#sheetBg").classList.remove("show"); }
 $("#sheetBg").addEventListener("click", (e) => { if (e.target.id === "sheetBg" && cfg.url) closeSheet(); });
 function openSetup() {
