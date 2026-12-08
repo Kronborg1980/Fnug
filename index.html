@@ -682,7 +682,7 @@ async function loadToday(quiet) {
   if (!cfg.url) return;
   if (!quiet) mood("thinking");
   try {
-    const d = await call("/today");
+    const d = await call("/today", { appCode });
     todayData = d;
     clockSkew = naive(d.now) - Date.now();
     accounts = d.accounts || accounts;
@@ -732,7 +732,7 @@ function renderToday() {
   const todayStr = d.today, tomStr = d.tomorrow;
   const evToday = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) <= todayStr && String(e.end || e.start).slice(0, 10) >= todayStr);
   const evTom = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) === tomStr);
-  let html = "";
+  let html = updateBannerHtml();
 
   // Næste aftale
   const nx = nextEvent();
@@ -832,6 +832,8 @@ function renderToday() {
   html += `<button class="brief-btn" data-ask="Giv mig en kort, venlig brief om min dag: aftaler, vigtige mails, husk-listen og strøm. Slut med ét godt råd.">☀️ Snak min dag igennem</button>`;
   html += `<button class="refresh" id="refreshBtn">↻ Opdatér · ${esc(String(d.now).slice(11))}</button>`;
   v.innerHTML = html;
+  const ug = v.querySelector("#updGo");
+  if (ug) ug.onclick = () => window.open(appUpdate.url, "_system");
   bindTodos(v);
   v.querySelectorAll("[data-ask]").forEach((el) => (el.onclick = () => { setTab("vChat"); send(el.dataset.ask); }));
   v.querySelectorAll("[data-tab]").forEach((el) => (el.onclick = () => setTab(el.dataset.tab)));
@@ -1635,23 +1637,28 @@ async function pinWidget() {
 }
 
 // Tjek om der er en ny Fnug-app på GitHub
+// Ny app-version? Vises som kort øverst i "I dag" (tegnes med i renderToday, så det ikke forsvinder)
+let appUpdate = null, appCode = 0;
 async function checkAppUpdate() {
   if (!WB || !WB.getVersion) return;
   try {
     const mine = await WB.getVersion();
-    const r = await fetch("https://api.github.com/repos/Kronborg1980/Fnug/releases/latest");
+    appCode = Number(mine.code || 0);
+    const r = await fetch("https://api.github.com/repos/Kronborg1980/Fnug/releases/latest", { cache: "no-store" });
     const rel = await r.json();
     const latest = Number(String(rel.tag_name || "").split(".").pop());
     const apk = (rel.assets || []).find((a) => a.name.endsWith(".apk"));
-    if (!apk || !latest || latest <= Number(mine.code || 0)) return;
-    const bar = document.createElement("div");
-    bar.className = "card";
-    bar.style.cssText = "background:linear-gradient(135deg,#E4F6F0,#fff);border:2px solid var(--mint)";
-    bar.innerHTML = `<div style="display:flex;align-items:center;gap:10px"><span style="font-size:26px">🎁</span><div style="flex:1"><b>Ny Fnug-version (v1.0.${latest})</b><div class="sub">Installér oven på den gamle – intet skal slettes</div></div><button class="btn yes" style="flex:0 0 auto">Hent</button></div>`;
-    bar.querySelector("button").onclick = () => window.open(apk.browser_download_url, "_system");
-    $("#vToday").prepend(bar);
-  } catch {}
+    appUpdate = apk && latest > appCode ? { latest, url: apk.browser_download_url } : null;
+    renderToday();
+  } catch (e) { console.warn("[fnug] opdateringstjek", e && e.message); }
 }
+function updateBannerHtml() {
+  if (!appUpdate) return "";
+  return `<div class="card" id="updBar" style="background:linear-gradient(135deg,var(--mint3),var(--card));border:2px solid var(--mint)"><div style="display:flex;align-items:center;gap:10px"><span style="font-size:26px">🎁</span><div style="flex:1"><b>Ny Fnug-version (v1.0.${appUpdate.latest})</b><div class="sub">Installér oven på den gamle – intet skal slettes</div></div><button class="btn yes" style="flex:0 0 auto" id="updGo">Hent</button></div></div>`;
+}
+setTimeout(checkAppUpdate, 1500);
+setInterval(checkAppUpdate, 3 * 3600e3);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkAppUpdate(); });
 
 /* ================= Links fra beskeder ================= */
 function handleHash() {

@@ -96,8 +96,10 @@ export default {
         case "/tts":
           return await tts(body, env, cors);
         case "/today":
+          if (body.appCode) await rememberAppCode(env, body.appCode);
           return json(await today(env), 200, cors);
         case "/widget":
+          if (body.appCode) await rememberAppCode(env, body.appCode);
           return json(await widgetData(env, body), 200, cors);
         case "/feedback":
           return json(await addFeedback(env, body), 200, cors);
@@ -1495,6 +1497,23 @@ async function weather(lat, lon) {
   } catch { return null; }
 }
 
+// Nyeste Fnug-APK på GitHub (cachet 30 min hos Cloudflare – ingen KV)
+export async function latestRelease() {
+  try {
+    const r = await fetch("https://api.github.com/repos/Kronborg1980/Fnug/releases/latest", { headers: { "user-agent": "Fnug", accept: "application/vnd.github+json" }, cf: { cacheTtl: 1800, cacheEverything: true } });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const code = Number(String(j.tag_name || "").split(".").pop());
+    const apk = (j.assets || []).find((a) => a.name.endsWith(".apk"));
+    return code && apk ? { code, tag: j.tag_name, url: apk.browser_download_url } : null;
+  } catch { return null; }
+}
+// Hvilken app-version har Lasse installeret? (skrives kun når den skifter)
+async function rememberAppCode(env, code) {
+  code = Number(code) || 0;
+  if (code && String(code) !== (await env.FNUG.get("app:code"))) await env.FNUG.put("app:code", String(code));
+}
+
 async function widgetData(env, body = {}) {
   const tz = tzOf(env);
   const name = env.OWNER_NAME || "Lasse";
@@ -1547,6 +1566,7 @@ async function widgetData(env, body = {}) {
   if (energy && energy.battery_pct != null) bits.push(`🔋 ${energy.battery_pct}%`);
   if (prices?.now) bits.push(`⚡ ${Math.round(prices.now.ore)} øre`);
   if (unread) bits.push(`📬 ${unread} ny${unread === 1 ? "" : "e"}`);
+  if (body.appCode) { const rel = await latestRelease(); if (rel && rel.code > Number(body.appCode)) bits.unshift("🎁 Ny app – tryk for at opdatere"); }
   try { // Fødselsdag/dato i dag fra hukommelsen → først i boblen
     const today = upcomingDates(await memList(env), day, 0)[0];
     if (today) bits.unshift("🎂 " + today.text.slice(0, 40));

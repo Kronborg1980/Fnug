@@ -81,6 +81,10 @@ public class FnugWidget extends AppWidgetProvider {
             try {
                 JSONObject body = new JSONObject();
                 if (loc != null) { body.put("lat", loc[0]); body.put("lon", loc[1]); }
+                try { // så workeren kan sige "🎁 Ny app" i boblen
+                    android.content.pm.PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+                    body.put("appCode", android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode);
+                } catch (Exception ignored) { }
                 String s = http("POST", url.replaceAll("/+$", "") + "/widget", "Bearer " + token, body.toString());
                 if (s != null) { p.edit().putString("last", s).apply(); d = parse(s); }
             } catch (Exception ignored) { }

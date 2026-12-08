@@ -464,6 +464,7 @@ export async function runCron(env, { listEvents, tools = [] }) {
 
   if (everyMinutes(30) && env.GEMINI_API_KEY) msgs.push(...((await guard(env, "news", () => breakingCron(env, { day, hm }))) || []));
   if (env.GEMINI_API_KEY) msgs.push(...((await guard(env, "ai", () => weeklyIdeas(env, { day, hm, weekday: new Date(day + "T12:00:00Z").getUTCDay(), tools }))) || []));
+  if (everyMinutes(30)) msgs.push(...((await guard(env, "github", () => appUpdateCron(env))) || []));
   msgs.push(...((await guard(env, "github", () => githubCron(env))) || []));
   msgs.push(...((await guard(env, "growatt", () => energyCron(env))) || []));
   msgs.push(...((await guard(env, "ai", () => languageCron(env))) || []));
@@ -521,6 +522,7 @@ export async function githubCron(env) {
   if (!env.GITHUB_TOKEN) return [];
   if (!everyMinutes(30)) return [];
   const msgs = await buildPrCron(env);
+
   const repos = (await gh(env, "/user/repos?sort=pushed&per_page=15&affiliation=owner")).filter((r) => Date.now() - Date.parse(r.pushed_at) < 3 * 86400000);
   for (const r of repos) {
     try {
@@ -559,6 +561,25 @@ export async function buildPrCron(env) {
     }
   } catch (e) { console.warn("[fnug:github] PR-tjek fejlede", e && e.message); }
   return out;
+}
+
+
+// Ny Fnug-app klar? Push én gang pr. version (kun hvis Lasse har en ældre installeret). Uafhængig af GITHUB_TOKEN.
+export async function appUpdateCron(env) {
+  const msgs = [];
+  // Ny Fnug-app klar? Push én gang pr. version (kun hvis Lasse har en ældre installeret)
+  try {
+    const r = await fetch("https://api.github.com/repos/Kronborg1980/Fnug/releases/latest", { headers: { "user-agent": "Fnug" }, cf: { cacheTtl: 1800 } });
+    const rel = r.ok ? await r.json() : null;
+    const code = Number(String(rel?.tag_name || "").split(".").pop());
+    const mine = Number(await env.FNUG.get("app:code")) || 0;
+    const apk = (rel?.assets || []).find((a) => a.name.endsWith(".apk"));
+    if (apk && mine && code > mine && !(await env.FNUG.get("app:told:" + code))) {
+      await env.FNUG.put("app:told:" + code, "1", { expirationTtl: 60 * 86400 });
+      msgs.push({ title: "🎁 Ny Fnug-app klar", body: `Version ${rel.tag_name} – tryk for at hente og installere oven på den gamle`, tag: "app-update", url: apk.browser_download_url });
+    }
+  } catch (e) { console.warn("[fnug:update]", e && e.message); }
+  return msgs;
 }
 
 /* ================= Sprogtræning ================= */
