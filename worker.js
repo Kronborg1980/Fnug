@@ -1575,6 +1575,7 @@ async function widgetData(env, body = {}) {
   else if (prices?.cheapest_2h && hour < 21) line = `Billigst strøm ${prices.cheapest_2h.start.slice(11)}–${prices.cheapest_2h.end} ⚡`;
   else line = hour < 10 ? `God morgen ${name}! Klar til en god dag? ☀️` : hour < 17 ? `Hej ${name}! Alt er under kontrol 🐹` : `God aften ${name} 🧡`;
   const bits = [];
+  if (energy && energy.house_kw != null) bits.push(`🏠 ${String(Math.round(energy.house_kw * 100) / 100).replace(".", ",")} kW`);
   if (energy && energy.battery_pct != null) bits.push(`🔋 ${energy.battery_pct}%`);
   if (prices?.now) bits.push(`⚡ ${Math.round(prices.now.ore)} øre`);
   if (unread) bits.push(`📬 ${unread} ny${unread === 1 ? "" : "e"}`);
