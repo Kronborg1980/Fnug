@@ -168,7 +168,7 @@ export default {
         case "/push/key":
           return json(await pushKey(env), 200, cors);
         case "/push/subscribe":
-          return json(await pushSubscribe(env, body.subscription), 200, cors);
+          return json(await pushSubscribe(env, body.subscription, body.android), 200, cors);
         case "/push/test":
           return json({ results: await pushSend(env, [{ title: "Hej fra Fnug 🐹", body: "Påmindelser virker!", tag: "test", url: "./" }]) }, 200, cors);
         case "/confirm":
