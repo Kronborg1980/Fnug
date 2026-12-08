@@ -56,3 +56,22 @@ jobs:
           claude_args: >-
             --max-turns 60
             --allowedTools "Read,Write,Edit,Glob,Grep,Bash(npm test),Bash(npm test:*),Bash(node:*),Bash(git:*),Bash(gh pr:*),Bash(ls:*)"
+
+      # Claude skubber sin gren – her laves forslaget (pull request) automatisk, så Lasse kan godkende det
+      - name: Lav forslag til Lasse
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          TITLE: ${{ github.event.issue.title }}
+        run: |
+          BR=$(git ls-remote --heads origin "claude/issue-${ISSUE}-*" | tail -1 | sed 's#.*refs/heads/##')
+          if [ -z "$BR" ]; then echo "Ingen gren – Claude byggede ikke noget"; exit 0; fi
+          if [ "$(gh pr list --head "$BR" --json number --jq length)" != "0" ]; then echo "Forslaget findes allerede"; exit 0; fi
+          gh pr create --head "$BR" --base main --title "${TITLE}" --body "Closes #${ISSUE}
+
+          Fnug har bygget dette selv med Claude 🐹 Se Claudes forklaring på opgave #${ISSUE}.
+
+          **Godkend:** tryk *Merge pull request* nedenfor. **Afvis:** tryk *Close pull request*.
+
+          🤖 Generated with [Claude Code](https://claude.com/claude-code)"
