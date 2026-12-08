@@ -518,6 +518,8 @@ const fmtAddr = (a) =>
 async function gmailList(env, acc, { query, max = 10, unread_only }) {
   let q = query || "in:inbox";
   if (unread_only) q += " is:unread";
+  // Aldrig skraldespand/spam – medmindre der spørges direkte efter det
+  if (!/in:(trash|spam)|label:(trash|spam)/i.test(q)) q += " -in:trash -in:spam";
   const list = await api(acc, env, `${GMAIL}/messages?` + qs({ q, maxResults: Math.min(max || 10, 25) }));
   return Promise.all(
     (list.messages || []).map(async (m) => {
@@ -1339,8 +1341,9 @@ async function today(env) {
       try {
         let n = 0;
         if (acc.type === "google") {
-          const r = await api(acc, env, `${GMAIL}/messages?` + qs({ q: "in:inbox is:unread", maxResults: 1 }));
-          n = r.resultSizeEstimate || 0;
+          // Præcist antal ulæste i indbakken (Gmails eget tal – ikke et skøn, og uden skraldespand)
+          const r = await api(acc, env, `${GMAIL}/labels/INBOX`);
+          n = r.messagesUnread || 0;
           mails.push(...(await gmailList(env, acc, { unread_only: true, max: 5 })));
         } else {
           const f = await api(acc, env, `${GRAPH}/mailFolders/inbox?$select=unreadItemCount`);
@@ -1419,7 +1422,7 @@ async function widgetData(env, body = {}) {
       if (!list.length) return null;
       const ns = await Promise.all(list.map((acc) => (acc.type === "google"
         // Kun NYE ulæste (sidste døgn), uden reklamer/sociale – ikke hele bunken af gamle ulæste
-        ? api(acc, env, `${GMAIL}/messages?` + qs({ q: "in:inbox is:unread newer_than:1d -category:promotions -category:social -category:forums", maxResults: 50 })).then((r) => (r.messages || []).length)
+        ? api(acc, env, `${GMAIL}/messages?` + qs({ q: "in:inbox is:unread newer_than:1d -category:promotions -category:social -category:forums -in:trash -in:spam", maxResults: 50 })).then((r) => (r.messages || []).length)
         : api(acc, env, `${GRAPH}/mailFolders/inbox?$select=unreadItemCount`).then((f) => f.unreadItemCount || 0)).catch(() => 0)));
       return ns.reduce((a, b) => a + b, 0);
     })().catch(() => null),
