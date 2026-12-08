@@ -491,18 +491,26 @@ export async function githubCron(env) {
   return msgs;
 }
 
-// Har Claude bygget et forslag (pull request) til Fnug? Giv besked én gang pr. forslag.
+// Har Claude bygget noget? Giv besked én gang: enten "venter på dig" (åben PR) eller "Fnug kan nu …" (gået live automatisk)
 export async function buildPrCron(env) {
   const repo = env.FNUG_REPO || "Kronborg1980/Fnug";
   const out = [];
   try {
-    const prs = await gh(env, `/repos/${repo}/pulls?state=open&per_page=10`);
+    const prs = await gh(env, `/repos/${repo}/pulls?state=all&sort=updated&direction=desc&per_page=10`);
     for (const pr of prs) {
       if (!/^claude\//.test(pr.head?.ref || "")) continue;
-      const key = "gh:pr:" + pr.number;
-      if (await env.FNUG.get(key)) continue;
-      await env.FNUG.put(key, "1", { expirationTtl: 30 * 86400 });
-      out.push({ title: "🛠️ Ny Fnug-funktion er klar", body: `${pr.title.replace(/^🛠️\s*/, "")} – tjek og godkend på GitHub`, tag: "pr-" + pr.number, url: pr.html_url, actions: [{ action: "open", title: "Se forslaget" }] });
+      const title = pr.title.replace(/^🛠️\s*/, "");
+      if (pr.state === "open") {
+        const key = "gh:pr:" + pr.number;
+        if (await env.FNUG.get(key)) continue;
+        await env.FNUG.put(key, "1", { expirationTtl: 30 * 86400 });
+        out.push({ title: "🛠️ Fnug venter på dit OK", body: `${title} – tjek og godkend på GitHub`, tag: "pr-" + pr.number, url: pr.html_url, actions: [{ action: "open", title: "Se forslaget" }] });
+      } else if (pr.merged_at && Date.now() - Date.parse(pr.merged_at) < 3 * 86400e3) {
+        const key = "gh:live:" + pr.number;
+        if (await env.FNUG.get(key)) continue;
+        await env.FNUG.put(key, "1", { expirationTtl: 30 * 86400 });
+        out.push({ title: "✨ Fnug har lært noget nyt", body: `${title} – prøv det i chatten`, tag: "live-" + pr.number, url: "./" });
+      }
     }
   } catch (e) { console.warn("[fnug:github] PR-tjek fejlede", e && e.message); }
   return out;

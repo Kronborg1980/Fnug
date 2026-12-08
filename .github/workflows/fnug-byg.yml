@@ -75,3 +75,27 @@ jobs:
           **Godkend:** tryk *Merge pull request* nedenfor. **Afvis:** tryk *Close pull request*.
 
           🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+
+      # Sikker ændring (kun læsning, rører ikke sikkerhed/login/godkendelser)? → live med det samme
+      - name: Automatisk live hvis sikker
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          BR=$(git ls-remote --heads origin "claude/issue-${ISSUE}-*" | tail -1 | sed 's#.*refs/heads/##')
+          [ -z "$BR" ] && exit 0
+          # Tjekket køres fra main (betroet) – ikke fra Claudes gren, så det ikke kan snydes
+          cp scripts/safe-change.mjs /tmp/safe-change.mjs
+          git fetch -q origin main "$BR"
+          git checkout -q "origin/$BR"
+          if node /tmp/safe-change.mjs origin/main HEAD > /tmp/safe.txt; then
+            npm test
+            gh pr merge "$BR" --squash --delete-branch
+            gh issue comment "$ISSUE" --body "✨ Sikker ændring (kun læsning) og grønne tests – den er gået live automatisk. Fnug kan nu noget nyt 🐹"
+          else
+            gh pr comment "$BR" --body "🔒 **Venter på din godkendelse**, fordi ændringen rører noget følsomt:
+          $(sed 's/^/> /' /tmp/safe.txt)
+
+          Læs den igennem, og tryk *Merge pull request* hvis den ser rigtig ud."
+          fi

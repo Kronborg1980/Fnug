@@ -33,7 +33,8 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - Fnug kan kun *bede om* en funktion (et issue) – og kun efter dit *Ja*.
 - Workflowet kører kun på issues med label `fnug-byg`, oprettet af repo-ejeren.
 - Claude må kun læse/skrive filer, køre tests og git – og arbejder på en separat gren.
-- Ændringer går **kun** live, når du merger pull requesten. Læs den først – især hvis den rører `core.mjs`, godkendelser eller login.
+- **Sikre ændringer går live automatisk**: kun hvis `scripts/safe-change.mjs` (kørt fra main, så Claude ikke kan ændre tjekket) siger, at ændringen kun rører app-/læse-filer og hverken tilføjer eller fjerner noget følsomt (godkendelser, login, nøgler, afsendelse, sletning, bil, POST-kald, workflows), OG testene er grønne.
+- Alt andet venter på, at **du** merger pull requesten. Du får en push: "🛠️ Fnug venter på dit OK".
 - `CLAUDE.md` forbyder at fjerne sikkerhedslag og tests.
 
 ## Hemmeligheder
