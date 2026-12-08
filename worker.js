@@ -147,10 +147,16 @@ export default {
           // Skridt/træning/søvn fra telefonens Health Connect
           const day = String(body.date || "").slice(0, 10);
           if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return json({ error: "Mangler dato" }, 400, cors);
-          const rec = { date: day, steps: body.steps ?? null, km: body.km ?? null, activeKcal: body.activeKcal ?? null, sleepMin: body.sleepMin ?? null, hrRest: body.hrRest ?? null,
-            exercise: Array.isArray(body.exercise) ? body.exercise.slice(0, 10) : [], at: Date.now() };
+          const prev = body.partial ? JSON.parse((await env.FNUG.get("health:" + day)) || "{}") : {};
+          const num = (v) => (v == null || !isFinite(v) ? null : Number(v));
+          const rec = { ...prev, date: day, steps: num(body.steps) ?? prev.steps ?? null, km: num(body.km) ?? prev.km ?? null, activeKcal: num(body.activeKcal) ?? prev.activeKcal ?? null,
+            sleepMin: num(body.sleepMin) ?? prev.sleepMin ?? null, hrRest: num(body.hrRest) ?? prev.hrRest ?? null,
+            exercise: Array.isArray(body.exercise) ? body.exercise.slice(0, 10) : prev.exercise || [],
+            sources: Array.isArray(body.sources) ? body.sources.slice(0, 6).map((s) => ({ name: String(s.name || s.pkg || "").slice(0, 40), steps: num(s.steps) })) : prev.sources, at: Date.now() };
+          // Spar KV: baggrundsopdateringer gemmes kun hvis skridtene har ændret sig
+          if (body.partial && prev.steps === rec.steps) return json({ ok: true, unchanged: true }, 200, cors);
           await env.FNUG.put("health:" + day, JSON.stringify(rec), { expirationTtl: 40 * 86400 });
-          await env.FNUG.put("health:last", JSON.stringify(rec));
+          if (!body.partial) await env.FNUG.put("health:last", JSON.stringify(rec));
           return json({ ok: true }, 200, cors);
         }
         case "/inbox":

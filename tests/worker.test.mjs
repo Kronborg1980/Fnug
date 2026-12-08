@@ -225,3 +225,17 @@ test("Growatt kode 102 (for mange forespørgsler) giver venlig besked, ikke 'ned
   const { houseEnergy } = await import("../extras.mjs");
   await assert.rejects(houseEnergy(env), /én gang i minuttet/);
 });
+
+test("skridt i baggrunden: fletter med dagens træning/søvn og skriver kun ved ændring", async () => {
+  const env = makeEnv();
+  await call(env, "/health", { body: { date: "2026-12-08", steps: 1000, sleepMin: 420, exercise: [{ title: "Løb", min: 30 }] } });
+  env.FNUG.writes = 0;
+  await call(env, "/health", { body: { date: "2026-12-08", steps: 3500, partial: true } });
+  const rec = JSON.parse(await env.FNUG.get("health:2026-12-08"));
+  assert.equal(rec.steps, 3500);
+  assert.equal(rec.sleepMin, 420);
+  assert.equal(rec.exercise[0].title, "Løb");
+  assert.equal(env.FNUG.writes, 1, "kun dagens nøgle");
+  await call(env, "/health", { body: { date: "2026-12-08", steps: 3500, partial: true } });
+  assert.equal(env.FNUG.writes, 1, "uændret → ingen skrivning");
+});

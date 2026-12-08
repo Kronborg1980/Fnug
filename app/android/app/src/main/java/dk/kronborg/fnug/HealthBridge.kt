@@ -40,6 +40,7 @@ class HealthBridge : Plugin() {
         HealthPermission.getReadPermission(ExerciseSessionRecord::class),
         HealthPermission.getReadPermission(SleepSessionRecord::class),
         HealthPermission.getReadPermission(RestingHeartRateRecord::class),
+        HealthSync.BACKGROUND, // så widgetten kan opdatere skridt, selvom appen er lukket
     )
 
     private fun sdk() = HealthConnectClient.getSdkStatus(context)
@@ -102,6 +103,15 @@ class HealthBridge : Plugin() {
                     a[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { o.put("activeKcal", it.inKilocalories.roundToInt()) }
                     a[RestingHeartRateRecord.BPM_AVG]?.let { o.put("hrRest", it) }
                 }
+                if (has(HealthPermission.getReadPermission(StepsRecord::class))) {
+                    try {
+                        val src = HealthSync.sources(context, hc, start, now)
+                        val arr = JSArray()
+                        for (i in 0 until src.length()) arr.put(JSObject(src.getJSONObject(i).toString()))
+                        o.put("sources", arr)
+                    } catch (e: Exception) { }
+                }
+                o.put("background", has(HealthSync.BACKGROUND))
                 if (has(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) {
                     val ex = hc.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, TimeRangeFilter.between(start, now))).records
                     val arr = JSArray()

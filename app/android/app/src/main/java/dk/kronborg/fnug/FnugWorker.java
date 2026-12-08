@@ -41,8 +41,19 @@ public class FnugWorker extends Worker {
     public Result doWork() {
         Context ctx = getApplicationContext();
         try { check(ctx); } catch (Exception ignored) { }
+        try { syncSteps(ctx); } catch (Exception ignored) { }
         try { FnugWidget.update(ctx); } catch (Exception ignored) { }
         return Result.success();
+    }
+
+    /** Skridt i baggrunden (hvis Health Connect tillader det) → widgetten og Fnug er opdateret, selvom appen er lukket */
+    static void syncSteps(Context ctx) throws Exception {
+        JSONObject h = HealthSync.todayBlocking(ctx);
+        if (h == null || !h.has("steps")) return;
+        SharedPreferences p = ctx.getSharedPreferences(FnugWidget.PREFS, 0);
+        p.edit().putLong("steps", h.getLong("steps")).putString("stepsDate", h.getString("date")).apply();
+        String url = p.getString("url", ""), token = p.getString("token", "");
+        if (!url.isEmpty() && !url.equals("demo")) FnugWidget.http("POST", url.replaceAll("/+$", "") + "/health", "Bearer " + token, h.toString());
     }
 
     static void check(Context ctx) throws Exception {

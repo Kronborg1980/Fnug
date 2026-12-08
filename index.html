@@ -325,6 +325,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 @keyframes rain{from{transform:translate(0,-14px);opacity:0}30%{opacity:1}to{transform:translate(-6px,22px);opacity:0}}
 @keyframes snow{from{transform:translate(0,-12px);opacity:0}20%{opacity:1}to{transform:translate(6px,26px);opacity:0}}
 @keyframes spin{to{transform:rotate(360deg)}}
+.hint{margin-top:10px;background:var(--mint3);border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;line-height:1.4}.hint .btn{display:block;margin-top:8px;width:100%}
 </style>
 </head>
 <body>
@@ -751,7 +752,7 @@ function renderToday() {
     html += `<div class="card"><h3>👟 Aktivitet <span class="more" data-ask="Giv mig en træningsøvelse der passer til hvor aktiv jeg har været i dag, med video.">Øvelse til mig</span></h3>
       <div class="price-now"><span class="big">${hl.steps.toLocaleString("da-DK")}</span><span class="sub">af ${goal.toLocaleString("da-DK")} skridt</span></div>
       <div class="batt" style="height:10px"><i style="width:${pct}%;background:linear-gradient(90deg,#FFC94D,#FFB38A)"></i></div>
-      <div class="sub" style="margin-top:8px">${[hl.km != null ? hl.km + " km" : "", hl.activeKcal != null ? hl.activeKcal + " kcal" : "", hl.sleepMin ? "😴 " + Math.floor(hl.sleepMin / 60) + " t " + (hl.sleepMin % 60) + " min" : "", ex ? "🏋️ " + ex : ""].filter(Boolean).join(" · ")}</div></div>`;
+      <div class="sub" style="margin-top:8px">${[hl.km != null ? hl.km + " km" : "", hl.activeKcal != null ? hl.activeKcal + " kcal" : "", hl.sleepMin ? "😴 " + Math.floor(hl.sleepMin / 60) + " t " + (hl.sleepMin % 60) + " min" : "", ex ? "🏋️ " + ex : ""].filter(Boolean).join(" · ")}</div>${healthHint(hl)}</div>`;
   }
 
   // Strøm & hus
@@ -1599,9 +1600,28 @@ const HB = (() => {
   return (C.Plugins && C.Plugins.HealthBridge) || (C.registerPlugin ? C.registerPlugin("HealthBridge") : null);
 })();
 let healthSynced = 0;
+// Tips under skridt: forkert kilde prioriteret, eller ingen baggrunds-adgang
+function healthHint(hl) {
+  const src = hl.sources || [], top = src[0];
+  let out = "";
+  if (top && top.steps > (hl.steps || 0) * 1.3 + 200) {
+    out += `<div class="hint">⌚ <b>${esc(top.name)}</b> har ${Number(top.steps).toLocaleString("da-DK")} skridt, men Health Connect tæller ${Number(hl.steps).toLocaleString("da-DK")}. Sæt ${esc(top.name)} øverst under <i>Datakilder og prioritet</i> → Aktivitet. <button class="btn peach" data-hc="settings">Åbn Health Connect</button></div>`;
+  }
+  if (hl.background === false) out += `<div class="hint">🔄 Giv Fnug lov til at læse skridt i baggrunden, så widgetten holder sig opdateret. <button class="btn peach" data-hc="connect">Giv adgang</button></div>`;
+  if (src.length > 1 && !out) out += `<div class="sub" style="margin-top:6px;font-size:12px">Kilder: ${src.slice(0, 3).map((s) => `${esc(s.name)} ${Number(s.steps).toLocaleString("da-DK")}`).join(" · ")}</div>`;
+  return out;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-hc]");
+  if (!b || !HB) return;
+  if (b.dataset.hc === "settings") HB.openSettings().catch(() => toast("Åbn Health Connect under Indstillinger"));
+  else connectHealth();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) syncHealth(); });
+
 async function syncHealth(force) {
   if (!HB || !cfg.url || isDemo()) return null;
-  if (!force && Date.now() - healthSynced < 5 * 60e3) return null;
+  if (!force && Date.now() - healthSynced < 60e3) return null;
   try {
     const st = await HB.status();
     if (!st || !st.available || !st.granted) return null;
