@@ -13,7 +13,7 @@ import {
   priceSummary, houseEnergy, pushKey, pushSubscribe, pushSend, runCron, githubOverview, youtubeSearch,
   carStatus, carCommand, inboxGet, hasListeners,
 } from "./extras.mjs";
-import { checkAuth, readBody, SECURITY_HEADERS, seal, unseal, isSealed, logError, markHealth, guard, heartbeat, brokenToAlert, audit, diagnose } from "./core.mjs";
+import { checkAuth, readBody, SECURITY_HEADERS, seal, unseal, isSealed, logError, markHealth, guard, heartbeat, brokenToAlert, audit, diagnose, everyMinutes } from "./core.mjs";
 
 const GOOGLE_SCOPES = [
   "openid",
@@ -1455,9 +1455,7 @@ async function mailDigest(env) {
   const tz = tzOf(env);
   const hm = fmtLocal(new Date(), tz).slice(11, 16);
   if (hm >= (env.QUIET_FROM || "22:00") || hm < (env.QUIET_TO || "07:00")) return; // stille om natten
-  const last = Number((await env.FNUG.get("mail:lastrun")) || 0);
-  if (Date.now() - last < 14 * 60000) return; // hvert kvarter
-  await env.FNUG.put("mail:lastrun", String(Date.now()));
+  if (!everyMinutes(15)) return; // hvert kvarter (uden at gemme "sidst kørt" i KV)
 
   const st = await status(env);
   const found = [];

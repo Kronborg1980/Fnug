@@ -118,10 +118,13 @@ test("health-data gemmes og kræver gyldig dato", async () => {
 
 test("baggrundsjob skriver hjerteslag og crasher ikke uden integrationer", async () => {
   const env = makeEnv();
-  const waits = [];
-  await worker.scheduled({}, env, { waitUntil: (p) => waits.push(p) });
-  await Promise.all(waits);
-  assert.ok(Number(await env.FNUG.get("log:heartbeat")) > 0);
+  const waits = [], realNow = Date.now, t = Date.UTC(2026, 11, 8, 12, 0, 0); // et helt halvtimes-slot
+  Date.now = () => t;
+  try {
+    await worker.scheduled({}, env, { waitUntil: (p) => waits.push(p) });
+    await Promise.all(waits);
+  } finally { Date.now = realNow; }
+  assert.equal(Number(await env.FNUG.get("log:heartbeat")), t);
 });
 
 test("chat: 'sæt en alarm til 9' giver et alarm-kort (AI mocket)", async () => {
@@ -167,4 +170,24 @@ test("byg-ny-funktion uden token giver forståelig fejl", async () => {
   const r = await (await call(env, "/confirm", { body: { id: "bld2" } })).json();
   assert.equal(r.ok, false);
   assert.match(r.message, /GITHUB_ISSUES_TOKEN/);
+});
+
+test("KV-budget: et helt døgn baggrundsjob skriver under 150 gange (gratis grænse er 1.000)", async () => {
+  const env = makeEnv({ GEMINI_API_KEY: "x" });
+  await env.FNUG.put("set:mailAlerts", "off");
+  const start = Date.UTC(2026, 11, 8, 0, 0, 0);
+  const realNow = Date.now;
+  fm = mockFetch([{ match: /./, reply: () => ({}) }]);
+  env.FNUG.writes = 0;
+  try {
+    for (let i = 0; i < 288; i++) {
+      const t = start + i * 300000;
+      Date.now = () => t;
+      const waits = [];
+      await worker.scheduled({ scheduledTime: t }, env, { waitUntil: (p) => waits.push(p) });
+      await Promise.all(waits);
+    }
+  } finally { Date.now = realNow; }
+  console.log("KV-skrivninger på et døgn:", env.FNUG.writes);
+  assert.ok(env.FNUG.writes < 150, `for mange KV-skrivninger: ${env.FNUG.writes}`);
 });

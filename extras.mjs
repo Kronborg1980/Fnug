@@ -1,6 +1,6 @@
 // Fnug – husk-liste, strøm (elpris + Growatt) og push-beskeder
 import { sendWebPush, createVapidKeys, validateSubscription } from "./web-push.mjs";
-import { logError, markHealth, guard } from "./core.mjs";
+import { logError, markHealth, guard, everyMinutes } from "./core.mjs";
 import { normalizeMinTelemetry, normalizeWitTelemetry, witLastData } from "./growatt-telemetry.mjs";
 
 const TZ_DEFAULT = "Atlantic/Faroe";
@@ -418,9 +418,7 @@ export async function githubOverview(env, { repo, limit = 8 } = {}) {
 // Hver ~30 min: giv besked hvis en build er fejlet siden sidst
 export async function githubCron(env) {
   if (!env.GITHUB_TOKEN) return [];
-  const last = Number((await env.FNUG.get("gh:lastrun")) || 0);
-  if (Date.now() - last < 29 * 60000) return [];
-  await env.FNUG.put("gh:lastrun", String(Date.now()));
+  if (!everyMinutes(30)) return [];
   const msgs = await buildPrCron(env);
   const repos = (await gh(env, "/user/repos?sort=pushed&per_page=15&affiliation=owner")).filter((r) => Date.now() - Date.parse(r.pushed_at) < 3 * 86400000);
   for (const r of repos) {
@@ -486,9 +484,7 @@ export async function languageCron(env) {
 const dk = (n) => String(n ?? "–").replace(".", ",");
 export async function energyCron(env) {
   if (!env.GROWATT_API_TOKEN || (await env.FNUG.get("set:energyAlerts")) === "off") return [];
-  const last = Number((await env.FNUG.get("en:lastrun")) || 0);
-  if (Date.now() - last < 9 * 60000) return []; // hvert ~10. minut (skåner Growatt)
-  await env.FNUG.put("en:lastrun", String(Date.now()));
+  if (!everyMinutes(10)) return []; // hvert 10. minut (skåner Growatt – og ingen KV-skrivning for at huske det)
   let e;
   try { e = await houseEnergy(env); } catch (err) { await logError(env, "growatt", err); return []; }
   const prev = JSON.parse((await env.FNUG.get("en:state")) || "null") || {};
@@ -523,7 +519,7 @@ export async function energyCron(env) {
     state.ev = false;
     out.push({ title: "🚗 Bilen er færdig", body: `Opladningen ser ud til at være stoppet (startede ${String(state.evStart || "").slice(11)}).`, tag: "ev" });
   }
-  await env.FNUG.put("en:state", JSON.stringify(state));
+  if (JSON.stringify(state) !== JSON.stringify(prev)) await env.FNUG.put("en:state", JSON.stringify(state)); // kun ved ændring
   if (!out.length) return [];
   if (quiet) {
     // Gem til morgenbriefen i stedet for at vække dig

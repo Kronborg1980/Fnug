@@ -130,7 +130,8 @@ export async function markHealth(env, area, ok, msg) {
     const all = JSON.parse((await env.FNUG.get("log:health")) || "{}");
     const h = all[area] || { fails: 0 };
     if (ok) {
-      if (h.fails === 0 && h.okAt && Date.now() - h.okAt < 600e3) return; // spar KV-skrivninger
+      // Spar KV-skrivninger (gratis: 1.000/døgn): skriv kun når status SKIFTER (fejl → ok, eller første gang)
+      if (h.fails === 0 && h.okAt) return;
       h.okAt = Date.now(); h.fails = 0; h.alerted = false;
     } else {
       h.failAt = Date.now(); h.fails = (h.fails || 0) + 1; h.msg = String(msg || "").slice(0, 200);
@@ -168,7 +169,14 @@ export async function brokenToAlert(env) {
   return out;
 }
 
+// Cron kører hvert 5. min. "Slot" = hvilket 5-minutters vindue vi er i → bruges til at køre job sjældnere UDEN at gemme "sidst kørt" i KV
+export const cronSlot = (t = Date.now()) => Math.floor(t / 300000);
+export const everyMinutes = (min, t = Date.now()) => cronSlot(t) % Math.max(1, Math.round(min / 5)) === 0;
+
+// Hjerteslag: højst hver 30. min (48 skrivninger/døgn i stedet for 288)
+export const HEARTBEAT_MAX_AGE = 45 * 60e3;
 export async function heartbeat(env) {
+  if (!everyMinutes(30)) return;
   await env.FNUG.put("log:heartbeat", String(Date.now()));
 }
 
@@ -207,7 +215,7 @@ export async function diagnose(env, checks = {}) {
   })).sort((a, b) => (b.fails - a.fails) || a.name.localeCompare(b.name));
   return {
     version: env.FNUG_VERSION || null,
-    cron: { lastAt: beatAt || null, ok: !!beatAt && Date.now() - beatAt < 20 * 60e3 },
+    cron: { lastAt: beatAt || null, ok: !!beatAt && Date.now() - beatAt < HEARTBEAT_MAX_AGE },
     config,
     areas,
     checks,
