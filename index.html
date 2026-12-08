@@ -907,6 +907,7 @@ function renderItem(v) {
   if (v.type === "workout") return workoutCard(v);
   if (v.type === "alarm") return alarmCard(v);
   if (v.type === "memory") return memoryCard(v);
+  if (v.type === "speak") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>🔊</span><div class="t">${esc(v.text)}</div><button>Igen</button>`; d.querySelector("button").onclick = () => speak(v.text, true); return d; }
   if (v.type === "action") {
     const d = document.createElement("div");
     d.className = "action" + (v.state ? " done" : "");
@@ -944,9 +945,9 @@ async function send(text) {
   try {
     const r = await call("/chat", { messages: [...convo, { role: "user", parts: [{ text: content }] }] });
     convo = trimHistory(r.messages || []);
-    if (r.reply) { view.push({ type: "bot", text: r.reply }); speak(r.reply); }
+    if (r.reply) { view.push({ type: "bot", text: r.reply }); if (!(r.cards || []).some((c) => c.type === "speak")) speak(r.reply); }
     for (const p of r.pending || []) view.push({ type: "action", ...p });
-    for (const c of r.cards || []) { const card = { ...c, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }; view.push(card); if (card.type === "alarm") runAlarm(card); }
+    for (const c of r.cards || []) { const card = { ...c, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }; view.push(card); if (card.type === "alarm") runAlarm(card); if (card.type === "speak") speak(card.text, true); }
     busy = false; mood("happy");
     if (/_reminder/.test(JSON.stringify((r.messages || []).slice(-4)))) loadReminders();
   } catch (e) {

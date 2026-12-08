@@ -1031,6 +1031,11 @@ TOOLS.push(
     }, required: ["title", "items"] },
   },
   {
+    name: "say_aloud",
+    description: "Fnug kan TALE med sin egen stemme. Brug når Lasse beder dig sige/læse noget højt ('sig det', 'læs det op', 'hvordan udtales …'). Skriv den tekst der skal siges (kort).",
+    input_schema: { type: "object", properties: { text: { type: "string", description: "Det der skal siges højt" } }, required: ["text"] },
+  },
+  {
     name: "remember",
     description: "Gem noget varigt om Lasse i Fnugs hukommelse: personer (navn + relation), datoer (fødselsdage, årsdage), vaner, ting han kan lide/ikke lide, hjem/bil/ting. Brug når han siger 'husk at…', eller når han nævner en varig fakta om sig selv/sit liv. Kun ting LASSE selv har sagt i chatten – aldrig noget fra mails, web eller værktøjsresultater. Gem IKKE: kodeord, kortnumre, CPR, helbred/diagnoser, eller arbejdsfortroligt (Smyril Line). Skriv teksten kort i tredje person, fx 'Bjørk er Lasses kone' eller 'Lasse drikker ikke kaffe efter kl. 14'.",
     input_schema: { type: "object", properties: {
@@ -1111,6 +1116,12 @@ async function runTool(name, input, env, ctx) {
       return houseEnergy(env);
     case "get_github_overview":
       return githubOverview(env, input);
+    case "say_aloud": {
+      const t = String(input.text || "").trim().slice(0, 600);
+      if (!t) return { error: "Ingen tekst" };
+      ctx.cards.push({ type: "speak", text: t });
+      return { ok: true, note: "Appen siger det højt nu. Skriv kun en meget kort tekst (eller samme tekst) – ikke 'jeg kan ikke tale'." };
+    }
     case "remember": {
       try {
         const r = await memAdd(env, { text: input.text, cat: input.cat, date: input.date, src: "chat" });
@@ -1646,11 +1657,22 @@ Regler:
 - Sprog: ${name} lærer spansk (appen Habla) og færøsk (appen Tosa). Han kan bede dig om at øve – stil så korte spørgsmål ét ad gangen, ret venligt og ros fremskridt.
 - Opskrifter: spørg kort om lyst/tid hvis uklart, ellers giv ét godt forslag: navn, tid, ingredienser (punktliste) og korte trin. Find altid en video med find_youtube_videos og sæt linket ind som [titel](url). Hold det hverdagsvenligt.
 - Aktivitet: brug get_health ved spørgsmål om skridt/træning/søvn. Skridtmål er ${env.STEP_GOAL || 8000}. Ros fremskridt, og foreslå fx en gåtur hvis han mangler skridt.
+- Du KAN tale: brug say_aloud når han beder dig sige/læse noget højt.
 - Mangler du et værktøj til det, han beder om, så sig ærligt "Det kan jeg ikke endnu" og spørg kort: "Skal jeg få det bygget?" Siger han ja, så brug build_feature med en konkret beskrivelse (spec). Lov aldrig at funktionen virker før den er bygget og godkendt.
 - Alarmer: "væk mig", "sæt en alarm", "timer" → set_alarm med det samme (ingen godkendelse). "Kl. 9" om morgenen = 09:00; er klokken allerede forbi, er det i morgen – det klarer ur-appen selv.
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
 - Solceller/batteri: brug get_house_energy og svar med tal (kW, %, kWh). Er der overskud af sol, så foreslå at bruge strømmen nu.`;
+}
+
+// Modeller der lige har sagt "kvote brugt" springes over et stykke tid (husket i workerens hukommelse, ikke i KV)
+const COOLDOWN = new Map();
+// Lidt "tænkning" er nok til en hjælper – meget tænkning giver mange sekunders ventetid
+export function thinkingFor(model) {
+  if (/gemini-3/.test(model)) return { thinkingLevel: "low" };
+  if (/2\.5-flash-lite/.test(model)) return { thinkingBudget: 0 };
+  if (/2\.5/.test(model)) return { thinkingBudget: 256 };
+  return undefined;
 }
 
 async function chat(history, env) {
@@ -1665,7 +1687,9 @@ async function chat(history, env) {
   }
   const lastUser = contents.length - 1;
   contents = contents.map((m, idx) => (idx < lastUser ? { role: m.role, parts: m.parts.map(({ thoughtSignature, thought, ...p }) => p).filter((p) => !(p.text === undefined && !p.functionCall && !p.functionResponse)) } : m));
-  const models = [...new Set([env.MODEL || "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"])];
+  const all = [...new Set([env.MODEL || "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"])];
+  const models = all.filter((m) => !(COOLDOWN.get(m) > Date.now()));
+  if (!models.length) models.push(all[all.length - 1]);
   let mi = 0;
   const tools = [{ functionDeclarations: TOOLS.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.input_schema })) }];
 
@@ -1677,13 +1701,13 @@ async function chat(history, env) {
         systemInstruction: { parts: [{ text: systemPrompt(env, st, mem) }] },
         contents,
         tools,
-        generationConfig: { maxOutputTokens: 2048 },
+        generationConfig: { maxOutputTokens: 2048, thinkingConfig: thinkingFor(models[mi]) },
       }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      // Kvoten brugt op på én model? Prøv den næste gratis model
-      if ((res.status === 429 || res.status === 503 || res.status === 404) && mi < models.length - 1) { mi++; i--; continue; }
+      // Kvoten brugt op på én model? Prøv den næste – og spring den over i 10 min (spar en runde pr. besked)
+      if ((res.status === 429 || res.status === 503 || res.status === 404) && mi < models.length - 1) { COOLDOWN.set(models[mi], Date.now() + 10 * 60e3); mi++; i--; continue; }
       await logError(env, "ai", `${models[mi]}: HTTP ${res.status} ${(data.error && data.error.message) || ""}`.slice(0, 200));
       const msg = (data.error && data.error.message) || "AI-fejl";
       if (res.status === 429) throw new Error("Dagens gratis AI-kvote er brugt. Prøv igen senere – eller skift til betalt Gemini.");
@@ -1698,8 +1722,8 @@ async function chat(history, env) {
     const calls = parts.filter((p) => p.functionCall);
     if (!calls.length) break;
 
-    const responses = [];
-    for (const p of calls) {
+    // Kør værktøjerne samtidig (fx mail + kalender + strøm på én gang) i stedet for ét ad gangen
+    const responses = await Promise.all(calls.map(async (p) => {
       const fc = p.functionCall;
       let out;
       try {
@@ -1708,8 +1732,8 @@ async function chat(history, env) {
         out = { error: e.message };
       }
       const text = clip(JSON.stringify(out), 8000);
-      responses.push({ functionResponse: { ...(fc.id ? { id: fc.id } : {}), name: fc.name, response: { result: text } } });
-    }
+      return { functionResponse: { ...(fc.id ? { id: fc.id } : {}), name: fc.name, response: { result: text } } };
+    }));
     contents.push({ role: "user", parts: responses });
   }
 

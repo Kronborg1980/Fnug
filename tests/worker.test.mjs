@@ -191,3 +191,30 @@ test("KV-budget: et helt døgn baggrundsjob skriver under 150 gange (gratis græ
   console.log("KV-skrivninger på et døgn:", env.FNUG.writes);
   assert.ok(env.FNUG.writes < 150, `for mange KV-skrivninger: ${env.FNUG.writes}`);
 });
+
+test("hurtigere chat: lav tænkning sendes med, og værktøjer kører samtidig", async () => {
+  const env = makeEnv({ GEMINI_API_KEY: "x" });
+  let n = 0, cfg;
+  fm = mockFetch([{ match: /generativelanguage/, reply: (u, o) => {
+    cfg = JSON.parse(o.body).generationConfig;
+    return ++n === 1
+      ? { candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "say_aloud", args: { text: "Birna" } } }, { functionCall: { name: "recall", args: { query: "Birna" } } }] } }] }
+      : { candidates: [{ content: { role: "model", parts: [{ text: "Birna 🌸" }] } }] };
+  } }]);
+  const r = await (await call(env, "/chat", { body: { messages: [{ role: "user", parts: [{ text: "sig min datters navn" }] }] } })).json();
+  assert.deepEqual(cfg.thinkingConfig, { thinkingLevel: "low" });
+  assert.deepEqual(r.cards[0], { type: "speak", text: "Birna" });
+});
+
+test("model med brugt kvote springes over ved næste besked", async () => {
+  const env = makeEnv({ GEMINI_API_KEY: "x", MODEL: "gemini-test-primary" });
+  const seen = [];
+  fm = mockFetch([{ match: /generativelanguage/, reply: (u) => {
+    const m = u.match(/models\/([^:]+):/)[1]; seen.push(m);
+    if (m === "gemini-test-primary") return new Response("{}", { status: 429 });
+    return { candidates: [{ content: { role: "model", parts: [{ text: "ok" }] } }] };
+  } }]);
+  await call(env, "/chat", { body: { messages: [{ role: "user", parts: [{ text: "a" }] }] } });
+  await call(env, "/chat", { body: { messages: [{ role: "user", parts: [{ text: "b" }] }] } });
+  assert.deepEqual(seen, ["gemini-test-primary", "gemini-3.1-flash-lite", "gemini-3.1-flash-lite"]);
+});
