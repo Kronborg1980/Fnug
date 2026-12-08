@@ -152,6 +152,8 @@ export default {
           const rec = { ...prev, date: day, steps: num(body.steps) ?? prev.steps ?? null, km: num(body.km) ?? prev.km ?? null, activeKcal: num(body.activeKcal) ?? prev.activeKcal ?? null,
             sleepMin: num(body.sleepMin) ?? prev.sleepMin ?? null, hrRest: num(body.hrRest) ?? prev.hrRest ?? null,
             exercise: Array.isArray(body.exercise) ? body.exercise.slice(0, 10) : prev.exercise || [],
+            sleep: body.sleep && typeof body.sleep === "object" ? { start: String(body.sleep.start || "").slice(0, 5), end: String(body.sleep.end || "").slice(0, 5), deep: num(body.sleep.deep), rem: num(body.sleep.rem), light: num(body.sleep.light), awake: num(body.sleep.awake) } : prev.sleep,
+            hr: body.hr && typeof body.hr === "object" ? { avg: num(body.hr.avg), min: num(body.hr.min), max: num(body.hr.max), latest: num(body.hr.latest), latestAt: String(body.hr.latestAt || "").slice(0, 5) } : prev.hr,
             sources: Array.isArray(body.sources) ? body.sources.slice(0, 6).map((s) => ({ name: String(s.name || s.pkg || "").slice(0, 40), steps: num(s.steps) })) : prev.sources, at: Date.now() };
           // Spar KV: baggrundsopdateringer gemmes kun hvis skridtene har ændret sig
           if (body.partial && prev.steps === rec.steps) return json({ ok: true, unchanged: true }, 200, cors);

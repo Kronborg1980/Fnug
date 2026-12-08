@@ -326,6 +326,9 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 @keyframes snow{from{transform:translate(0,-12px);opacity:0}20%{opacity:1}to{transform:translate(6px,26px);opacity:0}}
 @keyframes spin{to{transform:rotate(360deg)}}
 .hint{margin-top:10px;background:var(--mint3);border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;line-height:1.4}.hint .btn{display:block;margin-top:8px;width:100%}
+.hrow{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.hrow .hi{font-size:20px}.hrow>div{flex:1}.hrow b{display:block;font-size:15px}.hrow small{display:block;color:var(--soft);font-weight:700;font-size:12px}
+.stages{display:flex;height:8px;border-radius:6px;overflow:hidden;margin-top:6px;gap:2px}.stages i{display:block}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:5px;font-size:11px;font-weight:700;color:var(--soft)}.legend b{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:4px}
 </style>
 </head>
 <body>
@@ -752,7 +755,8 @@ function renderToday() {
     html += `<div class="card"><h3>👟 Aktivitet <span class="more" data-ask="Giv mig en træningsøvelse der passer til hvor aktiv jeg har været i dag, med video.">Øvelse til mig</span></h3>
       <div class="price-now"><span class="big">${hl.steps.toLocaleString("da-DK")}</span><span class="sub">af ${goal.toLocaleString("da-DK")} skridt</span></div>
       <div class="batt" style="height:10px"><i style="width:${pct}%;background:linear-gradient(90deg,#FFC94D,#FFB38A)"></i></div>
-      <div class="sub" style="margin-top:8px">${[hl.km != null ? hl.km + " km" : "", hl.activeKcal != null ? hl.activeKcal + " kcal" : "", hl.sleepMin ? "😴 " + Math.floor(hl.sleepMin / 60) + " t " + (hl.sleepMin % 60) + " min" : "", ex ? "🏋️ " + ex : ""].filter(Boolean).join(" · ")}</div>${healthHint(hl)}</div>`;
+      <div class="sub" style="margin-top:8px">${[hl.km != null ? hl.km + " km" : "", hl.activeKcal != null ? hl.activeKcal + " kcal" : "", ex ? "🏋️ " + ex : ""].filter(Boolean).join(" · ")}</div>
+      ${sleepHrHtml(hl)}${healthHint(hl)}</div>`;
   }
 
   // Strøm & hus
@@ -1600,6 +1604,22 @@ const HB = (() => {
   return (C.Plugins && C.Plugins.HealthBridge) || (C.registerPlugin ? C.registerPlugin("HealthBridge") : null);
 })();
 let healthSynced = 0;
+const hm = (m) => (m >= 60 ? Math.floor(m / 60) + " t " : "") + (m % 60) + " min";
+function sleepHrHtml(hl) {
+  let out = "";
+  if (hl.sleepMin) {
+    const s = hl.sleep || {}, tot = (s.deep || 0) + (s.rem || 0) + (s.light || 0);
+    const bar = tot ? `<div class="stages">${[["deep", "Dyb", "#6C7BD8"], ["rem", "REM", "#A98BEA"], ["light", "Let", "#8FD3E8"], ["awake", "Vågen", "#F2B33D"]].filter(([k]) => s[k]).map(([k, l, c]) => `<i style="flex:${s[k]};background:${c}" title="${l} ${hm(s[k])}"></i>`).join("")}</div>
+      <div class="legend">${[["deep", "Dyb", "#6C7BD8"], ["rem", "REM", "#A98BEA"], ["light", "Let", "#8FD3E8"]].filter(([k]) => s[k]).map(([k, l, c]) => `<span><b style="background:${c}"></b>${l} ${hm(s[k])}</span>`).join("")}</div>` : "";
+    out += `<div class="hrow"><span class="hi">😴</span><div><b>${hm(hl.sleepMin)} søvn</b>${s.start ? `<small>${s.start}–${s.end}</small>` : ""}${bar}</div></div>`;
+  }
+  const hr = hl.hr;
+  if (hr && (hr.latest || hr.avg)) {
+    out += `<div class="hrow"><span class="hi">❤️</span><div><b>${hr.latest ? hr.latest + " slag/min" : "Ø " + hr.avg + " slag/min"}</b><small>${[hr.latestAt ? "målt " + hr.latestAt : "", hl.hrRest ? "hvile " + hl.hrRest : "", hr.min && hr.max ? `i dag ${hr.min}–${hr.max}` : ""].filter(Boolean).join(" · ")}</small></div></div>`;
+  }
+  return out;
+}
+
 // Tips under skridt: forkert kilde prioriteret, eller ingen baggrunds-adgang
 function healthHint(hl) {
   const src = hl.sources || [], top = src[0];
@@ -1607,7 +1627,8 @@ function healthHint(hl) {
   if (top && top.steps > (hl.steps || 0) * 1.3 + 200) {
     out += `<div class="hint">⌚ <b>${esc(top.name)}</b> har ${Number(top.steps).toLocaleString("da-DK")} skridt, men Health Connect tæller ${Number(hl.steps).toLocaleString("da-DK")}. Sæt ${esc(top.name)} øverst under <i>Datakilder og prioritet</i> → Aktivitet. <button class="btn peach" data-hc="settings">Åbn Health Connect</button></div>`;
   }
-  if (hl.background === false) out += `<div class="hint">🔄 Giv Fnug lov til at læse skridt i baggrunden, så widgetten holder sig opdateret. <button class="btn peach" data-hc="connect">Giv adgang</button></div>`;
+  if (hl.missing > 0) out += `<div class="hint">❤️ Giv Fnug adgang til søvn og puls i Health Connect. <button class="btn peach" data-hc="connect">Giv adgang</button></div>`;
+  else if (hl.background === false) out += `<div class="hint">🔄 Giv Fnug lov til at læse skridt i baggrunden, så widgetten holder sig opdateret. <button class="btn peach" data-hc="connect">Giv adgang</button></div>`;
   if (src.length > 1 && !out) out += `<div class="sub" style="margin-top:6px;font-size:12px">Kilder: ${src.slice(0, 3).map((s) => `${esc(s.name)} ${Number(s.steps).toLocaleString("da-DK")}`).join(" · ")}</div>`;
   return out;
 }

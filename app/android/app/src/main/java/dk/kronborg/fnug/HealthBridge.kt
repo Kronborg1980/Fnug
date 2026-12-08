@@ -8,6 +8,7 @@ import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
@@ -40,6 +41,7 @@ class HealthBridge : Plugin() {
         HealthPermission.getReadPermission(ExerciseSessionRecord::class),
         HealthPermission.getReadPermission(SleepSessionRecord::class),
         HealthPermission.getReadPermission(RestingHeartRateRecord::class),
+        HealthPermission.getReadPermission(HeartRateRecord::class),
         HealthSync.BACKGROUND, // så widgetten kan opdatere skridt, selvom appen er lukket
     )
 
@@ -123,11 +125,40 @@ class HealthBridge : Plugin() {
                     o.put("exercise", arr)
                 }
                 if (has(HealthPermission.getReadPermission(SleepSessionRecord::class))) {
+                    // Nattens søvn: sessioner der slutter i dag (fra i går kl. 16)
                     val sFrom = date.minusDays(1).atTime(16, 0).atZone(zone).toInstant()
                     val ss = hc.readRecords(ReadRecordsRequest(SleepSessionRecord::class, TimeRangeFilter.between(sFrom, now))).records
                     val min = ss.sumOf { Duration.between(it.startTime, it.endTime).toMinutes() }
-                    if (min > 0) o.put("sleepMin", min)
+                    if (min > 0) {
+                        o.put("sleepMin", min)
+                        val main = ss.maxByOrNull { Duration.between(it.startTime, it.endTime) }!!
+                        val st = mutableMapOf<Int, Long>()
+                        ss.forEach { s -> s.stages.forEach { g -> st.merge(g.stage, Duration.between(g.startTime, g.endTime).toMinutes(), Long::plus) } }
+                        o.put("sleep", JSObject()
+                            .put("start", main.startTime.atZone(zone).toLocalTime().toString().take(5))
+                            .put("end", main.endTime.atZone(zone).toLocalTime().toString().take(5))
+                            .put("deep", st[SleepSessionRecord.STAGE_TYPE_DEEP] ?: 0)
+                            .put("rem", st[SleepSessionRecord.STAGE_TYPE_REM] ?: 0)
+                            .put("light", (st[SleepSessionRecord.STAGE_TYPE_LIGHT] ?: 0) + (st[SleepSessionRecord.STAGE_TYPE_SLEEPING] ?: 0))
+                            .put("awake", (st[SleepSessionRecord.STAGE_TYPE_AWAKE] ?: 0) + (st[SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED] ?: 0)))
+                    }
                 }
+                if (has(HealthPermission.getReadPermission(HeartRateRecord::class))) {
+                    try {
+                        val a = hc.aggregate(AggregateRequest(setOf(HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MIN, HeartRateRecord.BPM_MAX), TimeRangeFilter.between(start, now)))
+                        val hr = JSObject()
+                        a[HeartRateRecord.BPM_AVG]?.let { hr.put("avg", it) }
+                        a[HeartRateRecord.BPM_MIN]?.let { hr.put("min", it) }
+                        a[HeartRateRecord.BPM_MAX]?.let { hr.put("max", it) }
+                        // Seneste måling (de sidste 3 timer)
+                        val recent = hc.readRecords(ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(now.minus(Duration.ofHours(3)), now), ascendingOrder = false, pageSize = 5)).records
+                        recent.flatMap { it.samples }.maxByOrNull { it.time }?.let {
+                            hr.put("latest", it.beatsPerMinute).put("latestAt", it.time.atZone(zone).toLocalTime().toString().take(5))
+                        }
+                        if (hr.length() > 0) o.put("hr", hr)
+                    } catch (e: Exception) { }
+                }
+                o.put("missing", perms.size - g.intersect(perms).size)
                 // Gem til widgetten
                 o.optLong("steps", -1).takeIf { it >= 0 }?.let {
                     context.getSharedPreferences(FnugWidget.PREFS, 0).edit()
