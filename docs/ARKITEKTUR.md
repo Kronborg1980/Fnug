@@ -26,6 +26,7 @@ Fnug består af **tre dele**: appen på telefonen, en lille server i Cloudflare 
 | `worker.js` | Serveren: login (OAuth), Gmail, kalender, AI-chat med værktøjer, godkendelser. |
 | `extras.mjs` | Husk-liste, elpriser, Growatt, bil, push, GitHub, sprog og alle baggrundsjob. |
 | `news.mjs` | Nyheder: DR + færøske (Google News) RSS, morgenoverblik og breaking (højst 2/dag). |
+| `learning.mjs` | Selvlæring: 👍/👎 (👎 med kommentar → stil-regel), "kunne ikke"-log, søndagens forbedringsidéer. |
 | `memory.mjs` | Fnugs hukommelse: gem/ret/glem, dubletter, følsomt-filter, kommende datoer. |
 | `core.mjs` | Sikkerhed (app-kode, kryptering, brute-force-værn), fejllog, systemstatus, handlingslog. |
 | `web-push.mjs`, `growatt-telemetry.mjs` | Delt kode fra Growatt-projektet. |
@@ -54,6 +55,7 @@ Alle job kører gennem `guard()`, så en fejl i ét job ikke stopper de andre og
 | `accounts` | Liste over forbundne konti (id, mail, navn) |
 | `acct:<id>` / `acct:<id>:access` | Login-tokens – **krypteret** når `TOKEN_KEY` er sat |
 | `reminders` | Husk-listen |
+| `learn:feedback`, `learn:misses`, `learn:ideas` | 👍/👎, ting Fnug ikke kunne, og idéer til forbedringer |
 | `memory` | Det Fnug husker om dig (maks. 250 ting) – se/ret/slet under ⚙️ → 🧠 |
 | `pending:<id>` | Handlinger der venter på dit *Ja* (udløber efter 24 t) |
 | `push:subs`, `inbox` | Push-abonnementer og beskeder til appen |

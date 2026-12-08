@@ -302,6 +302,16 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .mem .add{display:flex;gap:8px;margin-top:10px}.mem .add input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;font:700 15px Nunito,sans-serif}
 .mem .empty{text-align:center;color:var(--soft);font-weight:700;padding:24px 10px}
 .newsrow{display:block;text-decoration:none;color:var(--ink);padding:8px 0;border-top:1px solid var(--line);font-weight:700;font-size:14px;line-height:1.3}.newsrow:first-of-type{border-top:0}.newsrow small{display:block;color:var(--soft);font-weight:700;font-size:12px;margin-top:2px}
+
+.fbwrap{display:flex;flex-direction:column;align-items:flex-start;max-width:86%}.fbwrap .msg{max-width:100%}
+.fb{display:flex;gap:6px;margin:3px 0 4px 6px;align-items:center;width:100%}
+.fb button{border:0;background:transparent;font-size:15px;opacity:.55;cursor:pointer;padding:2px 4px}.fb button:hover{opacity:1}
+.fb input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 10px;font:700 13px Nunito,sans-serif}
+.fb .send{opacity:1;background:var(--peach);border-radius:10px;font-weight:800;font-size:12px;padding:7px 10px}
+.fb .ok{font-size:12px;font-weight:800;color:var(--soft)}
+.idea{background:var(--card);border-radius:16px;padding:12px 14px;margin-top:10px;box-shadow:var(--shadow)}
+.idea b{display:block;font-size:15px}.idea p{margin:4px 0 8px;color:var(--soft);font-weight:700;font-size:13px}
+.idea .row{display:flex;gap:8px}.idea .row .btn{flex:1}
 </style>
 </head>
 <body>
@@ -927,7 +937,34 @@ function renderItem(v) {
   const d = document.createElement("div");
   d.className = "msg " + (v.type === "user" ? "user" : v.type === "err" ? "bot err" : "bot");
   d.innerHTML = v.type === "user" ? esc(v.text).replace(/\n/g, "<br>") : md(v.text);
+  if (v.type === "bot" && v.q) return withFeedback(d, v); // kun rigtige svar (ikke velkomst)
   return d;
+}
+/* 👍/👎 – Fnug lærer af det */
+function withFeedback(bubble, v) {
+  const wrap = document.createElement("div");
+  wrap.className = "fbwrap";
+  wrap.appendChild(bubble);
+  const bar = document.createElement("div");
+  bar.className = "fb";
+  if (v.fb === "good") bar.innerHTML = `<span class="ok">👍 Tak!</span>`;
+  else if (v.fb === "bad") bar.innerHTML = `<span class="ok">👎 Tak – det lærer jeg af 🐹</span>`;
+  else {
+    bar.innerHTML = `<button data-g="1" aria-label="Godt svar">👍</button><button data-g="0" aria-label="Dårligt svar">👎</button>`;
+    bar.querySelector('[data-g="1"]').onclick = async () => { v.fb = "good"; save(); renderChat(); call("/feedback", { good: true, question: v.q, answer: v.text }).catch(() => {}); };
+    bar.querySelector('[data-g="0"]').onclick = () => {
+      bar.innerHTML = `<input maxlength="200" placeholder="Hvad kunne være bedre? (valgfrit)"><button class="send">Send</button>`;
+      const inp = bar.querySelector("input"); inp.focus();
+      const send = async () => {
+        v.fb = "bad"; save(); renderChat();
+        try { const r = await call("/feedback", { good: false, note: inp.value, question: v.q, answer: v.text }); if (r.rule) toast("🎨 Husket: " + r.rule.text); } catch (e) { toast(e.message); }
+      };
+      bar.querySelector(".send").onclick = send;
+      inp.onkeydown = (e) => { if (e.key === "Enter") send(); };
+    };
+  }
+  wrap.appendChild(bar);
+  return wrap;
 }
 function save() {
   if (view.length > 120) view = view.slice(-120);
@@ -951,7 +988,8 @@ async function send(text) {
   try {
     const r = await call("/chat", { messages: [...convo, { role: "user", parts: [{ text: content }] }] });
     convo = trimHistory(r.messages || []);
-    if (r.reply) { view.push({ type: "bot", text: r.reply }); if (!(r.cards || []).some((c) => c.type === "speak")) speak(r.reply); }
+    const lastQ = [...view].reverse().find((x) => x.type === "user");
+    if (r.reply) { view.push({ type: "bot", text: r.reply, q: lastQ ? lastQ.text.slice(0, 200) : "" }); if (!(r.cards || []).some((c) => c.type === "speak")) speak(r.reply); }
     for (const p of r.pending || []) view.push({ type: "action", ...p });
     for (const c of r.cards || []) { const card = { ...c, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }; view.push(card); if (card.type === "alarm") runAlarm(card); if (card.type === "speak") speak(card.text, true); }
     busy = false; mood("happy");
@@ -1063,6 +1101,24 @@ async function runAlarm(v) {
   save(); renderChat();
 }
 
+
+
+/* ================= Fnugs idéer ================= */
+async function openIdeas() {
+  openSheet(`<h3>💡 Fnugs idéer</h3><p class="sub">Henter…</p>`);
+  let ideas = [];
+  try { ideas = ((await call("/ideas")) || {}).ideas || []; } catch (e) { toast(e.message); }
+  openSheet(`<h3>💡 Fnugs idéer</h3><p class="sub">Hver søndag kigger Fnug på, hvad den ikke kunne hjælpe med, og hvad du gav 👎 – og foreslår forbedringer.</p>
+    ${ideas.length ? ideas.slice().reverse().map((i) => `<div class="idea"><b>${esc(i.title)}</b><p>${esc(i.why)}</p><div class="row"><button class="btn yes" data-build="${esc(i.id)}">🛠️ Byg det</button><button class="btn no" data-drop="${esc(i.id)}">Nej tak</button></div></div>`).join("")
+      : `<div class="mem"><div class="empty">Ingen idéer endnu 🐹<br>Giv 👍/👎 på svar i chatten – så lærer Fnug, hvad der skal blive bedre.</div></div>`}
+    <div class="rowb"><button class="btn yes" id="iClose">Luk</button></div>`);
+  $("#iClose").onclick = closeSheet;
+  $("#sheet").querySelectorAll("[data-build]").forEach((b) => (b.onclick = async () => {
+    b.disabled = true; b.textContent = "Sender…";
+    try { const r = await call("/ideas/build", { id: b.dataset.build }); toast(r.message || "Sendt"); openIdeas(); } catch (e) { b.disabled = false; b.textContent = "🛠️ Byg det"; toast(e.message); }
+  }));
+  $("#sheet").querySelectorAll("[data-drop]").forEach((b) => (b.onclick = async () => { await call("/ideas/drop", { id: b.dataset.drop }).catch(() => {}); openIdeas(); }));
+}
 
 /* ================= Hukommelse ================= */
 function memoryCard(v) {
@@ -1313,6 +1369,7 @@ function openSettings() {
     <div class="acct"><span class="ic">🔊</span><span class="nm">Læs svar højt<small>Fnug taler dansk</small></span><button class="sw ${prefs.speak ? "on" : ""}" id="sSpeak"></button></div>
     <div class="acct" style="flex-wrap:wrap"><span class="ic">🎤</span><span class="nm">Fnugs stemme<small>Tryk for at høre den</small></span>
       <div class="whenchips" style="width:100%;margin:6px 0 0">${[["Leda","Sød"],["Puck","Glad"],["Laomedeia","Frisk"],["Achird","Venlig"],["Sulafat","Varm"],["phone","Telefonens"]].map(([v,l]) => `<button class="wc ${(prefs.voice || "Leda") === v ? "on" : ""}" data-voice="${v}">${l}</button>`).join("")}</div></div>
+    <div class="acct"><span class="ic">💡</span><span class="nm">Fnugs idéer<small>Forbedringer Fnug selv har tænkt sig til</small></span><button class="btn peach" id="sIdeas">Se</button></div>
     <div class="acct"><span class="ic">🧠</span><span class="nm">Det Fnug husker<small>Se, ret eller slet alt</small></span><button class="btn peach" id="sMem">Se</button></div>
     <div class="acct"><span class="ic">🛠️</span><span class="nm">Systemstatus<small>Virker alt? Fejl og hvad Fnug har gjort</small></span><button class="btn peach" id="sDiag">Se</button></div>
     <div class="rowb"><button class="btn no" id="sClear">Ryd chat</button><button class="btn no" id="sSetup">Skift worker</button><button class="btn yes" id="sClose">Luk</button></div>`);
@@ -1329,6 +1386,7 @@ function openSettings() {
   $("#sPush").onclick = enablePush;
   $("#sDiag").onclick = openDiag;
   $("#sMem").onclick = openMemory;
+  $("#sIdeas").onclick = openIdeas;
   $("#sheet").querySelectorAll("[data-theme-set]").forEach((b) => (b.onclick = () => { setTheme(b.dataset.themeSet); openSettings(); }));
   if (WB) {
     $("#sWidget").onclick = pinWidget;
@@ -1506,6 +1564,8 @@ function handleHash() {
     history.replaceState(null, "", location.pathname);
     setTimeout(() => { if (hsh === "#lyt") { setTab("vChat"); $("#micChat").click(); } else { setTab("vHusk"); $("#dictBtn").click(); } }, 400);
   }
+  else if (hsh === "#ideer") { history.replaceState(null, "", location.pathname); setTimeout(openIdeas, 300); }
+  else if (hsh === "#nyheder") { history.replaceState(null, "", location.pathname); setTab("vToday"); }
   else if (hsh === "#diag") { history.replaceState(null, "", location.pathname); setTimeout(openDiag, 300); }
   else if (hsh === "#chat") setTab("vChat");
   else if (hsh.startsWith("#mail=") || hsh.startsWith("#svar=")) {

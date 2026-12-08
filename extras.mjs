@@ -3,6 +3,7 @@ import { sendWebPush, createVapidKeys, validateSubscription } from "./web-push.m
 import { logError, markHealth, guard, everyMinutes } from "./core.mjs";
 import { memList, upcomingDates } from "./memory.mjs";
 import { newsBrief, breakingCron } from "./news.mjs";
+import { weeklyIdeas } from "./learning.mjs";
 import { normalizeMinTelemetry, normalizeWitTelemetry, witLastData } from "./growatt-telemetry.mjs";
 
 const TZ_DEFAULT = "Atlantic/Faroe";
@@ -351,7 +352,7 @@ export async function pushSend(env, msgs) {
 
 /* ================= Cron (hver 5. minut) ================= */
 
-export async function runCron(env, { listEvents }) {
+export async function runCron(env, { listEvents, tools = [] }) {
   if (!(await hasListeners(env))) return;
   const tz = tzOf(env);
   const now = nowLocal(env);
@@ -429,6 +430,7 @@ export async function runCron(env, { listEvents }) {
   }
 
   if (everyMinutes(30) && env.GEMINI_API_KEY) msgs.push(...((await guard(env, "news", () => breakingCron(env, { day, hm }))) || []));
+  if (env.GEMINI_API_KEY) msgs.push(...((await guard(env, "ai", () => weeklyIdeas(env, { day, hm, weekday: new Date(day + "T12:00:00Z").getUTCDay(), tools }))) || []));
   msgs.push(...((await guard(env, "github", () => githubCron(env))) || []));
   msgs.push(...((await guard(env, "growatt", () => energyCron(env))) || []));
   msgs.push(...((await guard(env, "ai", () => languageCron(env))) || []));

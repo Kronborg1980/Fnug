@@ -10,6 +10,7 @@ export const MEM_CATS = {
   præference: "💛 Kan lide / ikke lide",
   hjem: "🏡 Hjem og ting",
   fakta: "📌 Andet",
+  stil: "🎨 Sådan vil jeg have svar",
 };
 
 // Ting Fnug aldrig må gemme (kodeord, kortnumre, CPR, koder …)
@@ -130,10 +131,17 @@ export function upcomingDates(list, today, days = 7) {
 
 // Kort tekst til AI'ens systemprompt (nyeste først, grupperet)
 export function memForPrompt(list, max = 120) {
+  list = list.filter((m) => m.cat !== "stil");
   if (!list.length) return "(intet endnu)";
   const recent = list.slice(-max);
   const by = {};
   for (const m of recent) (by[m.cat] ||= []).push(m);
   return Object.entries(MEM_CATS).filter(([k]) => by[k]).map(([k, label]) =>
     `${label}:\n` + by[k].map((m) => `- [${m.id}] ${m.text}${m.date ? ` (dato: ${m.date})` : ""}`).join("\n")).join("\n");
+}
+
+// Lasses ønsker til Fnugs svar (fra 👎-kommentarer eller "svar kortere" osv.)
+export function styleForPrompt(list) {
+  const s = list.filter((m) => m.cat === "stil").slice(-12);
+  return s.length ? s.map((m) => `- ${m.text}`).join("\n") : "(ingen endnu)";
 }
