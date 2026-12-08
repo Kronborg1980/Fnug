@@ -5,7 +5,7 @@ name: Fnug bygger
 # Intet går live, før Lasse selv merger PR'en.
 on:
   issues:
-    types: [opened, labeled]
+    types: [opened]
 
 permissions:
   contents: write
