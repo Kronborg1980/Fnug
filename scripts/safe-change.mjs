@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 
 // Filer som en sikker ændring må røre
-export const SAFE_FILES = [/^worker\.js$/, /^extras\.mjs$/, /^index\.html$/, /^fig\.js$/, /^tests\/[\w.-]+\.test\.mjs$/, /^docs\/[\w.-]+\.md$/, /^README\.md$/];
+export const SAFE_FILES = [/^worker\.js$/, /^extras\.mjs$/, /^news\.mjs$/, /^index\.html$/, /^fig\.js$/, /^tests\/[\w.-]+\.test\.mjs$/, /^docs\/[\w.-]+\.md$/, /^README\.md$/];
 
 // Ord der aldrig må stå i en TILFØJET eller FJERNET linje i en sikker ændring
 export const DANGER = [

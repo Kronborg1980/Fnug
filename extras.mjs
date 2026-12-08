@@ -2,6 +2,7 @@
 import { sendWebPush, createVapidKeys, validateSubscription } from "./web-push.mjs";
 import { logError, markHealth, guard, everyMinutes } from "./core.mjs";
 import { memList, upcomingDates } from "./memory.mjs";
+import { newsBrief, breakingCron } from "./news.mjs";
 import { normalizeMinTelemetry, normalizeWitTelemetry, witLastData } from "./growatt-telemetry.mjs";
 
 const TZ_DEFAULT = "Atlantic/Faroe";
@@ -417,8 +418,17 @@ export async function runCron(env, { listEvents }) {
       if (night.length) { parts.push("I nat: " + [...new Set(night)].join(", ").toLowerCase()); await env.FNUG.delete("en:nightlog"); }
     } catch {}
     msgs.push({ title: "God morgen ☀️", body: parts.join(" · ") || "Fnug er klar til en ny dag", tag: "brief", url: "./" });
+    // Morgennyheder som egen besked (de 3 vigtigste, kort)
+    try {
+      if ((await env.FNUG.get("set:newsAlerts")) !== "off") {
+        const interests = (await memList(env)).filter((m) => m.cat === "præference").map((m) => m.text).slice(-8).join("; ");
+        const nb = await newsBrief(env, { count: 3, interests });
+        if (nb.items.length) msgs.push({ title: "📰 Morgennyheder", body: nb.items.map((n) => n.line).join("\n").slice(0, 300), tag: "news-morning", url: "./#nyheder" });
+      }
+    } catch (e) { await logError(env, "news", "Morgennyheder: " + (e && e.message)); }
   }
 
+  if (everyMinutes(30) && env.GEMINI_API_KEY) msgs.push(...((await guard(env, "news", () => breakingCron(env, { day, hm }))) || []));
   msgs.push(...((await guard(env, "github", () => githubCron(env))) || []));
   msgs.push(...((await guard(env, "growatt", () => energyCron(env))) || []));
   msgs.push(...((await guard(env, "ai", () => languageCron(env))) || []));

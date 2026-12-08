@@ -25,6 +25,7 @@ Fnug består af **tre dele**: appen på telefonen, en lille server i Cloudflare 
 | `sw.js` | Service worker: offline-skal, push-beskeder, henter altid nyeste HTML. |
 | `worker.js` | Serveren: login (OAuth), Gmail, kalender, AI-chat med værktøjer, godkendelser. |
 | `extras.mjs` | Husk-liste, elpriser, Growatt, bil, push, GitHub, sprog og alle baggrundsjob. |
+| `news.mjs` | Nyheder: DR + færøske (Google News) RSS, morgenoverblik og breaking (højst 2/dag). |
 | `memory.mjs` | Fnugs hukommelse: gem/ret/glem, dubletter, følsomt-filter, kommende datoer. |
 | `core.mjs` | Sikkerhed (app-kode, kryptering, brute-force-værn), fejllog, systemstatus, handlingslog. |
 | `web-push.mjs`, `growatt-telemetry.mjs` | Delt kode fra Growatt-projektet. |

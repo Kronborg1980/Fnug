@@ -155,7 +155,7 @@ export async function guard(env, area, fn) {
 
 export const AREA_NAMES = {
   cron: "Baggrundsjob", mail: "Mail-tjek", gmail: "Gmail", calendar: "Kalender", ai: "AI (Gemini)", growatt: "Growatt / strøm",
-  prices: "Elpriser", car: "Bil", push: "Push-beskeder", github: "GitHub", reminders: "Husk-liste", auth: "Adgang", chat: "Chat", tts: "Stemme",
+  prices: "Elpriser", car: "Bil", push: "Push-beskeder", github: "GitHub", reminders: "Husk-liste", auth: "Adgang", chat: "Chat", tts: "Stemme", news: "Nyheder", tide: "Tidevand",
 };
 
 // Integrationer der har fejlet 3+ gange i træk og endnu ikke er meldt → returneres så cron kan sende én besked

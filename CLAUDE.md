@@ -6,6 +6,7 @@ Fnug er Lasses personlige AI-hjælper (dansk). Den har adgang til hans **Gmail, 
 - `worker.js` – Cloudflare Worker: ruter, OAuth, Gmail/kalender, AI-chat med værktøjer (`TOOLS` + `runTool`), godkendelser.
 - `extras.mjs` – husk-liste, strøm/Growatt, bil, push, cron-job.
 - `memory.mjs` – Fnugs hukommelse (KV `memory`).
+- `news.mjs` – nyheder (RSS) til morgenbrief, breaking og chat.
 - `core.mjs` – sikkerhed, fejllog (`logError`, `guard`), handlingslog (`audit`), systemstatus.
 - `index.html` – hele appen (ét dokument, vanilla JS). `fig.js` – træningsfigurer. `sw.js` – service worker.
 - `app/` – Android-skal (Capacitor). Kræver ny APK ved ændringer – undgå hvis muligt.
