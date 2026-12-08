@@ -1263,7 +1263,7 @@ function describeAction(name, a) {
       return { icon: "🚗", title: who, lines: [txt, "Via din Growatt-app"], body: "" };
     }
     case "build_feature":
-      return { icon: "🛠️", title: "Byg ny funktion", lines: [a.title, "Claude bygger et forslag – du godkender det på GitHub, før det går live"], body: a.spec || "" };
+      return { icon: "🛠️", title: "Lær noget nyt", lines: [a.title, "Fnug bygger det selv – du godkender det, før det går live"], body: a.spec || "" };
     case "delete_event":
       return { icon: "🗑️", title: "Slet aftale", lines: [a.title, a.when, `Kalender: ${acct}`].filter(Boolean), body: "" };
   }
@@ -1360,7 +1360,8 @@ async function runConfirmed(name, input, env) {
     message = "Aftalen er slettet 🗑️";
   } else if (name === "build_feature") {
     const issue = await createBuildIssue(env, input);
-    message = `🛠️ Opgaven er sendt til Claude (#${issue.number}). Du får besked, når forslaget er klar.`;
+    const what = String(input.title || "det").replace(/^🛠️\s*/, "");
+    message = `🛠️ Fnug knokler nu på at lære "${what}" 🐹💪 Det tager typisk 5–15 minutter – jeg giver dig besked, når det er klar til, at du godkender det.`;
   } else if (name === "charge_car") {
     const untilMs = input.mode === "cheap" ? carUntilMs(input.until, tz) : null;
     message = "🚗 " + (await carCommand(env, input, untilMs));

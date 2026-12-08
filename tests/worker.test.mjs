@@ -158,7 +158,7 @@ test("byg-ny-funktion: kræver godkendelse og opretter et GitHub-issue med label
   fm = mockFetch([{ match: /api\.github\.com\/repos\/Kronborg1980\/Fnug\/issues$/, reply: (u, o) => { sent = JSON.parse(o.body); return { number: 42 }; } }]);
   const r = await (await call(env, "/confirm", { body: { id: "bld1" } })).json();
   assert.equal(r.ok, true);
-  assert.match(r.message, /#42/);
+  assert.match(r.message, /Fnug knokler/);
   assert.deepEqual(sent.labels, ["fnug-byg"]);
   assert.match(sent.body, /kan du vande haven/);
   assert.match(sent.body, /godkendelseskortet/);
