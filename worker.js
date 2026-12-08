@@ -14,6 +14,7 @@ import {
   carStatus, carCommand, inboxGet, hasListeners, tideTimes,
 } from "./extras.mjs";
 import { fetchNews, newsBrief } from "./news.mjs";
+import { outfitFor } from "./outfit.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
 import { addFeedback, detectMiss, logMiss, getIdeas, dropIdea } from "./learning.mjs";
 import { checkAuth, readBody, SECURITY_HEADERS, seal, unseal, isSealed, logError, markHealth, guard, heartbeat, brokenToAlert, audit, diagnose, everyMinutes } from "./core.mjs";
@@ -1475,7 +1476,8 @@ async function today(env) {
     withTimeout(fetchNews(env, { hours: 12, max: 4 }).catch(() => []), 3000), // overskrifter (ingen AI – hurtigt)
     loc && loc.lat != null ? withTimeout(weather(loc.lat, loc.lon), 3000) : null, // til Fnugs tøj
   ]);
-  return { weather: wx || null, news: (news || []).map(({ title, link, feed, at }) => ({ title, link, source: feed, at })), now, today: d, tomorrow: nextDay(d), tz, accounts: st, events, unread, unreadList, mails: mails.slice(0, 10), reminders, prices, energy, health: healthRaw ? JSON.parse(healthRaw) : null, stepGoal: Number(env.STEP_GOAL || 8000), errors };
+  const hourNow = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tzOf(env), hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+  return { weather: wx || null, outfit: outfitFor(wx, hourNow), news: (news || []).map(({ title, link, feed, at }) => ({ title, link, source: feed, at })), now, today: d, tomorrow: nextDay(d), tz, accounts: st, events, unread, unreadList, mails: mails.slice(0, 10), reminders, prices, energy, health: healthRaw ? JSON.parse(healthRaw) : null, stepGoal: Number(env.STEP_GOAL || 8000), errors };
 }
 
 /* ---------------- Widget (hjemmeskærm) ---------------- */
@@ -1489,13 +1491,14 @@ const WMO = [
 async function weather(lat, lon) {
   if (lat == null || lon == null) return null;
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto`, { cf: { cacheTtl: 600 } });
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto`, { cf: { cacheTtl: 600 } });
     const j = await r.json();
     const code = j.current?.weather_code ?? 0;
     const w = WMO.find(([c]) => c.includes(code)) || WMO[2];
     const icon = !j.current?.is_day && code <= 2 ? "🌙" : w[1];
     return {
       temp: Math.round(j.current?.temperature_2m ?? 0),
+      feels: Math.round(j.current?.apparent_temperature ?? j.current?.temperature_2m ?? 0),
       code, is_day: j.current?.is_day ? 1 : 0,
       icon, text: w[2],
       wind: Math.round((j.current?.wind_speed_10m ?? 0) / 3.6),
@@ -1581,7 +1584,8 @@ async function widgetData(env, body = {}) {
     if (today) bits.unshift("🎂 " + today.text.slice(0, 40));
   } catch {}
   if (rem.length) bits.push(`📝 ${rem.length}`);
-  return { now, weather: w, line: line.slice(0, 90), line2: bits.join("  ·  "), mood, alerts: overdue.length };
+  const outfit = outfitFor(w, Number(String(now).slice(11, 13)));
+  return { now, weather: w, outfit: outfit.o, line: line.slice(0, 90), line2: bits.join("  ·  "), mood, alerts: overdue.length };
 }
 
 /* ---------------- Mail-beskeder (som Muse) ---------------- */

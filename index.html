@@ -563,19 +563,24 @@ let lastWx = null;
 function outfitFor(wx, hour = new Date().getHours()) {
   if (hour >= 21 || hour < 6) return { o: "night" };
   if (!wx) return { o: "" };
-  const c = Number(wx.code ?? 3), t = Number(wx.temp ?? 10), day = wx.is_day !== 0;
+  const c = Number(wx.code ?? 3), t = Number(wx.feels ?? wx.temp ?? 10), day = wx.is_day !== 0;
   const rain = (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
   const snow = (c >= 71 && c <= 77) || c === 85 || c === 86;
   if (snow) return { o: "winter", w: "snow" };
   if (rain) return { o: "rain", w: "rain" };
-  if (t <= 4) return { o: "winter" };
-  if (day && c <= 1 && t >= 13) return { o: "sun" };
+  if (t <= 3) return { o: "winter" };
+  if (day && c <= 1 && Number(wx.temp ?? 0) >= 13) return { o: "sun" };
   return { o: "" };
 }
 const OUTFIT_TIPS = { rain: "Husk paraplyen i dag ☂️", winter: "Det er koldt – tag hue og halstørklæde på 🧣", sun: "Solen skinner – nyd det 😎", night: "Pyjamastid snart 🌙" };
-function applyOutfit(wx) {
+let serverOutfit = null; // { o, w, at } fra workeren – samme beslutning som widgetten
+function applyOutfit(wx, srv) {
   if (wx !== undefined) lastWx = wx;
-  const el = $("#fnug"), f = outfitFor(lastWx);
+  if (srv) serverOutfit = { ...srv, at: Date.now() };
+  // Brug workerens valg (max 1 time gammelt), så app og widget er enige; ellers egen regel
+  const h = new Date().getHours();
+  const f = serverOutfit && Date.now() - serverOutfit.at < 3600e3 && !(h >= 21 || h < 6) ? serverOutfit : outfitFor(lastWx);
+  const el = $("#fnug");
   el.classList.remove("o-rain", "o-winter", "o-sun", "o-night", "w-rain", "w-snow");
   if (f.o) el.classList.add("o-" + f.o);
   if (f.w) el.classList.add("w-" + f.w);
@@ -695,7 +700,7 @@ async function loadToday(quiet) {
     store.set("fnug.today", d);
     syncWidget();
     syncHealth();
-    renderChips(); renderToday(); updateBadge(); greetFromData(); scheduleLocalAlerts(); applyOutfit(d.weather || null);
+    renderChips(); renderToday(); updateBadge(); greetFromData(); scheduleLocalAlerts(); applyOutfit(d.weather || null, d.outfit || null);
     mood(baseMood());
   } catch (e) {
     mood(baseMood());

@@ -71,6 +71,7 @@ test("Fnugs tøj: nat, regn, sne, kulde og sol", () => {
   assert.equal(outfitFor({ code: 61, temp: 8, is_day: 1 }, 10).o, "rain");
   assert.equal(outfitFor({ code: 73, temp: -1, is_day: 1 }, 10).o, "winter");
   assert.equal(outfitFor({ code: 3, temp: 2, is_day: 1 }, 10).o, "winter");
+  assert.equal(outfitFor({ code: 3, temp: 6, feels: 2, is_day: 1 }, 10).o, "winter", "følt temperatur tæller");
   assert.equal(outfitFor({ code: 0, temp: 16, is_day: 1 }, 14).o, "sun");
   assert.equal(outfitFor({ code: 2, temp: 9, is_day: 1 }, 14).o, "");
   // widgetten skal have billeder til hvert tøj
@@ -80,3 +81,11 @@ test("Fnugs tøj: nat, regn, sne, kulde og sol", () => {
 });
 import { existsSync } from "node:fs";
 function require_exists(p) { return existsSync(new URL("../" + p, import.meta.url)); }
+
+test("app og worker har samme tøj-regel", async () => {
+  const { outfitFor: srv } = await import("../outfit.mjs");
+  const html = read("index.html");
+  const app = new Function(html.match(/function outfitFor\(wx, hour = new Date\(\)\.getHours\(\)\) \{[\s\S]*?\n\}/)[0] + "; return outfitFor;")();
+  const cases = [[0, 16, 16, 1, 14], [61, 8, 5, 1, 10], [73, -1, -4, 1, 9], [3, 5, 2, 1, 12], [3, 5, 4, 1, 12], [2, 9, 7, 1, 15], [0, 14, 13, 0, 22]];
+  for (const [code, temp, feels, is_day, h] of cases) assert.equal(app({ code, temp, feels, is_day }, h).o, srv({ code, temp, feels, is_day }, h).o, JSON.stringify([code, temp, feels, h]));
+});

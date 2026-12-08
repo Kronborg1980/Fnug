@@ -176,7 +176,7 @@ public class FnugWidget extends AppWidgetProvider {
         boolean snow = (c >= 71 && c <= 77) || c == 85 || c == 86;
         if (snow) return "winter";
         if (rain) return "rain";
-        if (t <= 4) return "winter";
+        if (t <= 3) return "winter";
         if (day && c <= 1 && t >= 13) return "sun";
         return "";
     }
@@ -195,7 +195,9 @@ public class FnugWidget extends AppWidgetProvider {
 
         // Animeret Fnug: 10 billeder pr. stemning og tøj (paraply, vintertøj, solbriller, nattøj)
         if (!"happy".equals(mood) && !"sleepy".equals(mood) && !"alert".equals(mood)) mood = "normal";
-        String outfit = outfitFor(cur, hour);
+        // Workeren bestemmer tøjet (samme som appen); egen regel kun hvis workeren ikke svarede
+        String outfit = d != null && d.has("outfit") ? d.optString("outfit", "") : outfitFor(cur, hour);
+        if (hour >= 21 || hour < 6) outfit = "night";
         if ("sleepy".equals(mood) && !"night".equals(outfit)) outfit = "";
         int[] ids = {R.id.f0, R.id.f1, R.id.f2, R.id.f3, R.id.f4, R.id.f5, R.id.f6, R.id.f7, R.id.f8, R.id.f9};
         for (int k = 0; k < ids.length; k++) {
