@@ -1500,7 +1500,11 @@ function openSettings() {
   }
   if (HB) {
     $("#sHealth").onclick = connectHealth;
-    HB.status().then((s) => { if (s && s.available && s.granted) { $("#sHealth").style.display = "none"; $("#sHealthOk").style.display = ""; } }).catch(() => {});
+    HB.status().then((s) => {
+      if (!s || !s.available || !s.granted) return;
+      if (s.total && s.granted < s.total) { $("#sHealth").textContent = "Mere adgang"; return; } // fx puls/søvn ikke givet endnu
+      $("#sHealth").style.display = "none"; $("#sHealthOk").style.display = "";
+    }).catch(() => {});
   }
   if (WB && WB.hasWidget) WB.hasWidget().then((r) => { if (r && r.count > 0) { $("#sWidget").style.display = "none"; $("#sWidgetOk").style.display = ""; } }).catch(() => {});
   $("#sNews").onclick = async (e) => {
@@ -1627,6 +1631,7 @@ function healthHint(hl) {
   if (top && top.steps > (hl.steps || 0) * 1.3 + 200) {
     out += `<div class="hint">⌚ <b>${esc(top.name)}</b> har ${Number(top.steps).toLocaleString("da-DK")} skridt, men Health Connect tæller ${Number(hl.steps).toLocaleString("da-DK")}. Sæt ${esc(top.name)} øverst under <i>Datakilder og prioritet</i> → Aktivitet. <button class="btn peach" data-hc="settings">Åbn Health Connect</button></div>`;
   }
+  if (!hl.missing && hl.missing !== undefined && !hl.sleepMin && !(hl.hr && (hl.hr.latest || hl.hr.avg))) out += `<div class="hint">😴❤️ Ingen søvn eller puls fra uret endnu. Åbn <b>Samsung Health → ⋮ → Indstillinger → Health Connect</b> og giv lov til at <b>skrive søvn og puls</b>.</div>`;
   if (hl.missing > 0) out += `<div class="hint">❤️ Giv Fnug adgang til søvn og puls i Health Connect. <button class="btn peach" data-hc="connect">Giv adgang</button></div>`;
   else if (hl.background === false) out += `<div class="hint">🔄 Giv Fnug lov til at læse skridt i baggrunden, så widgetten holder sig opdateret. <button class="btn peach" data-hc="connect">Giv adgang</button></div>`;
   if (src.length > 1 && !out) out += `<div class="sub" style="margin-top:6px;font-size:12px">Kilder: ${src.slice(0, 3).map((s) => `${esc(s.name)} ${Number(s.steps).toLocaleString("da-DK")}`).join(" · ")}</div>`;
