@@ -1418,7 +1418,8 @@ async function widgetData(env, body = {}) {
       const list = await accountsList(env);
       if (!list.length) return null;
       const ns = await Promise.all(list.map((acc) => (acc.type === "google"
-        ? api(acc, env, `${GMAIL}/messages?` + qs({ q: "in:inbox is:unread", maxResults: 1 })).then((r) => r.resultSizeEstimate || 0)
+        // Kun NYE ulæste (sidste døgn), uden reklamer/sociale – ikke hele bunken af gamle ulæste
+        ? api(acc, env, `${GMAIL}/messages?` + qs({ q: "in:inbox is:unread newer_than:1d -category:promotions -category:social -category:forums", maxResults: 50 })).then((r) => (r.messages || []).length)
         : api(acc, env, `${GRAPH}/mailFolders/inbox?$select=unreadItemCount`).then((f) => f.unreadItemCount || 0)).catch(() => 0)));
       return ns.reduce((a, b) => a + b, 0);
     })().catch(() => null),
@@ -1442,7 +1443,7 @@ async function widgetData(env, body = {}) {
   const bits = [];
   if (energy && energy.battery_pct != null) bits.push(`🔋 ${energy.battery_pct}%`);
   if (prices?.now) bits.push(`⚡ ${Math.round(prices.now.ore)} øre`);
-  if (unread != null) bits.push(`📬 ${unread}`);
+  if (unread) bits.push(`📬 ${unread} ny${unread === 1 ? "" : "e"}`);
   if (rem.length) bits.push(`📝 ${rem.length}`);
   return { now, weather: w, line: line.slice(0, 90), line2: bits.join("  ·  "), mood, alerts: overdue.length };
 }
