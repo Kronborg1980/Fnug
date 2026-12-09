@@ -156,7 +156,7 @@ class HealthBridge : Plugin() {
                             hr.put("latest", it.beatsPerMinute).put("latestAt", it.time.atZone(zone).toLocalTime().toString().take(5))
                         }
                         if (hr.length() > 0) o.put("hr", hr)
-                    } catch (e: Exception) { }
+                    } catch (e: Exception) { o.put("hrErr", e.message ?: e.javaClass.simpleName) }
                 }
                 o.put("missing", perms.size - g.intersect(perms).size)
                 // Gem til widgetten
@@ -167,6 +167,62 @@ class HealthBridge : Plugin() {
                 call.resolve(o)
             } catch (e: Exception) { call.reject(e.message ?: "fejl") }
         }
+    }
+
+    /** Fejlfinding: hvad ligger der faktisk i Health Connect de sidste 7 dage, og fra hvilken app? */
+    @PluginMethod
+    fun probe(call: PluginCall) {
+        if (sdk() != HealthConnectClient.SDK_AVAILABLE) { call.resolve(JSObject().put("available", false)); return }
+        CoroutineScope(Dispatchers.IO).launch {
+            val o = JSObject().put("available", true)
+            val hc = client()
+            val now = Instant.now()
+            val from = now.minus(Duration.ofDays(7))
+            val zone = ZoneId.systemDefault()
+            fun fmt(t: Instant) = t.atZone(zone).let { "%02d/%02d %02d:%02d".format(it.dayOfMonth, it.monthValue, it.hour, it.minute) }
+            try {
+                val g = hc.permissionController.getGrantedPermissions()
+                o.put("canHr", HealthPermission.getReadPermission(HeartRateRecord::class) in g)
+                o.put("canSleep", HealthPermission.getReadPermission(SleepSessionRecord::class) in g)
+            } catch (e: Exception) { o.put("permErr", e.message) }
+            try {
+                val r = hc.readRecords(ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(from, now), ascendingOrder = false, pageSize = 500)).records
+                val by = JSObject(); r.groupBy { it.metadata.dataOrigin.packageName }.forEach { (k, v) -> by.put(k, v.size) }
+                o.put("hr7", r.size).put("hrBy", by)
+                r.firstOrNull()?.let { o.put("hrLast", fmt(it.endTime)) }
+            } catch (e: Exception) { o.put("hrErr", e.message ?: e.javaClass.simpleName) }
+            try {
+                val r = hc.readRecords(ReadRecordsRequest(SleepSessionRecord::class, TimeRangeFilter.between(now.minus(Duration.ofDays(14)), now), ascendingOrder = false, pageSize = 50)).records
+                val by = JSObject(); r.groupBy { it.metadata.dataOrigin.packageName }.forEach { (k, v) -> by.put(k, v.size) }
+                o.put("sleep14", r.size).put("sleepBy", by)
+                r.firstOrNull()?.let { o.put("sleepLast", fmt(it.endTime)) }
+            } catch (e: Exception) { o.put("sleepErr", e.message ?: e.javaClass.simpleName) }
+            o.put("shealth", try { context.packageManager.getPackageInfo("com.sec.android.app.shealth", 0); true } catch (e: Exception) { false })
+            call.resolve(o)
+        }
+    }
+
+    /** Åbn Health Connect-adgangen for en bestemt app (fx Samsung Health), så den kan få lov at SKRIVE puls og søvn */
+    @PluginMethod
+    fun openAppPerms(call: PluginCall) {
+        val pkg = call.getString("pkg", "com.sec.android.app.shealth")
+        val tries = listOf(
+            Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS").putExtra(Intent.EXTRA_PACKAGE_NAME, pkg),
+            Intent("androidx.health.ACTION_MANAGE_HEALTH_PERMISSIONS").putExtra(Intent.EXTRA_PACKAGE_NAME, pkg),
+            Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS),
+        )
+        for (i in tries) {
+            try { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); call.resolve(JSObject().put("ok", true)); return } catch (_: Exception) { }
+        }
+        call.resolve(JSObject().put("ok", false))
+    }
+
+    /** Åbn Samsung Health – den synkroniserer til Health Connect, når den åbnes */
+    @PluginMethod
+    fun openSamsungHealth(call: PluginCall) {
+        val i = context.packageManager.getLaunchIntentForPackage("com.sec.android.app.shealth")
+        if (i != null) { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); call.resolve(JSObject().put("ok", true)) }
+        else call.resolve(JSObject().put("ok", false))
     }
 
     @PluginMethod

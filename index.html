@@ -1761,7 +1761,7 @@ function healthHint(hl) {
   if (top && top.steps > (hl.steps || 0) * 1.3 + 200) {
     out += `<div class="hint">⌚ <b>${esc(top.name)}</b> har ${Number(top.steps).toLocaleString("da-DK")} skridt, men Health Connect tæller ${Number(hl.steps).toLocaleString("da-DK")}. Sæt ${esc(top.name)} øverst under <i>Datakilder og prioritet</i> → Aktivitet. <button class="btn peach" data-hc="settings">Åbn Health Connect</button></div>`;
   }
-  if (!hl.missing && hl.missing !== undefined && !hl.sleepMin && !(hl.hr && (hl.hr.latest || hl.hr.avg))) out += `<div class="hint">😴❤️ Ingen søvn eller puls fra uret endnu. Åbn <b>Samsung Health → ⋮ → Indstillinger → Health Connect</b> og giv lov til at <b>skrive søvn og puls</b>.</div>`;
+  if (!hl.missing && hl.missing !== undefined && !hl.sleepMin && !(hl.hr && (hl.hr.latest || hl.hr.avg))) out += `<div class="hint">😴❤️ Ingen søvn eller puls fra uret endnu. <button class="btn peach" data-hc="probe">🔍 Find fejlen</button></div>`;
   if (hl.missing > 0) out += `<div class="hint">❤️ Giv Fnug adgang til søvn og puls i Health Connect. <button class="btn peach" data-hc="connect">Giv adgang</button></div>`;
   else if (hl.background === false) out += `<div class="hint">🔄 Giv Fnug lov til at læse skridt i baggrunden, så widgetten holder sig opdateret. <button class="btn peach" data-hc="connect">Giv adgang</button></div>`;
   if (src.length > 1 && !out) out += `<div class="sub" style="margin-top:6px;font-size:12px">Kilder: ${src.slice(0, 3).map((s) => `${esc(s.name)} ${Number(s.steps).toLocaleString("da-DK")}`).join(" · ")}</div>`;
@@ -1771,8 +1771,40 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-hc]");
   if (!b || !HB) return;
   if (b.dataset.hc === "settings") HB.openSettings().catch(() => toast("Åbn Health Connect under Indstillinger"));
+  else if (b.dataset.hc === "probe") healthProbe();
+  else if (b.dataset.hc === "shperms") (HB.openAppPerms ? HB.openAppPerms({ pkg: "com.sec.android.app.shealth" }) : HB.openSettings()).catch(() => HB.openSettings());
+  else if (b.dataset.hc === "shealth") (HB.openSamsungHealth ? HB.openSamsungHealth() : Promise.reject()).then((r) => { if (r && r.ok === false) toast("Samsung Health er ikke installeret"); }).catch(() => toast("Åbn Samsung Health selv"));
   else connectHealth();
 });
+
+/* Fejlfinding: hvorfor kommer der ingen puls/søvn? */
+async function healthProbe() {
+  if (!HB || !HB.probe) return openSheet(`<h3>🔍 Puls og søvn</h3><p>Hent den nyeste Fnug-app – så kan jeg finde fejlen for dig.</p><div class="rowb"><button class="btn yes" id="pClose">Luk</button></div>`), ($("#pClose").onclick = closeSheet);
+  let p; try { p = await HB.probe(); } catch (e) { return toast("Kunne ikke tjekke: " + e.message); }
+  const name = (k) => ({ "com.sec.android.app.shealth": "Samsung Health", "com.google.android.apps.fitness": "Google Fit", "com.google.android.apps.healthdata": "Health Connect" }[k] || k);
+  const by = (o) => Object.entries(o || {}).map(([k, v]) => `${esc(name(k))}: ${v}`).join(", ");
+  const steps = [];
+  let head = "";
+  if (!p.available) head = "Health Connect mangler på telefonen.";
+  else if (!p.canHr || !p.canSleep) { head = "Fnug har ikke lov til at læse puls/søvn."; steps.push(`<button class="btn peach" data-hc="connect">Giv Fnug adgang</button>`); }
+  else if (p.hrErr || p.sleepErr) head = "Health Connect gav en fejl: " + esc(p.hrErr || p.sleepErr);
+  else if (!p.hr7 && !p.sleep14) {
+    head = p.shealth ? "<b>Samsung Health deler ikke puls og søvn med Health Connect.</b> Fnug har lov at læse – men der er intet at læse." : "Samsung Health er ikke installeret på telefonen.";
+    if (p.shealth) {
+      steps.push(`1. Tryk herunder og slå <b>Tillad alle</b> til (især <i>Puls</i> og <i>Søvn</i> under <b>skrive</b>).<br><button class="btn peach" data-hc="shperms">Åbn Samsung Healths adgang</button>`);
+      steps.push(`2. Virker knappen ikke: Åbn <b>Samsung Health → ☰/⋮ → Indstillinger → Health Connect</b> og slå deling til.`);
+      steps.push(`3. Åbn Samsung Health én gang, så den synkroniserer.<br><button class="btn no" data-hc="shealth">Åbn Samsung Health</button>`);
+    }
+  } else {
+    head = "Der ER data i Health Connect 👍";
+    if (p.hr7 && !(todayData && todayData.health && todayData.health.hr)) steps.push(`Seneste puls er fra <b>${esc(p.hrLast)}</b>. Samsung Health synkroniserer kun ind imellem – åbn den, så kommer det med.<br><button class="btn no" data-hc="shealth">Åbn Samsung Health</button>`);
+    if (!p.sleep14) steps.push(`Ingen søvn de sidste 14 dage. Sov med uret på og slå <b>søvnmåling</b> til i Samsung Health.`);
+  }
+  openSheet(`<h3>🔍 Puls og søvn</h3><p>${head}</p>${steps.map((x) => `<div class="hint" style="margin:8px 0">${x}</div>`).join("")}
+    <p class="sub" style="font-size:12px;margin-top:10px">Puls 7 dage: ${p.hr7 ?? "?"}${p.hrBy && Object.keys(p.hrBy).length ? " (" + by(p.hrBy) + ")" : ""} · Søvn 14 dage: ${p.sleep14 ?? "?"}${p.sleepBy && Object.keys(p.sleepBy).length ? " (" + by(p.sleepBy) + ")" : ""}</p>
+    <div class="rowb"><button class="btn no" id="pAgain">Tjek igen</button><button class="btn yes" id="pClose">Luk</button></div>`);
+  $("#pClose").onclick = closeSheet; $("#pAgain").onclick = () => { syncHealth(true); healthProbe(); };
+}
 document.addEventListener("visibilitychange", () => { if (!document.hidden) syncHealth(); });
 
 async function syncHealth(force) {
