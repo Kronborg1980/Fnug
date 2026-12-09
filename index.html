@@ -1797,7 +1797,15 @@ async function healthProbe() {
     }
   } else {
     head = "Der ER data i Health Connect 👍";
-    if (p.hr7 && !(todayData && todayData.health && todayData.health.hr)) steps.push(`Seneste puls er fra <b>${esc(p.hrLast)}</b>. Samsung Health synkroniserer kun ind imellem – åbn den, så kommer det med.<br><button class="btn no" data-hc="shealth">Åbn Samsung Health</button>`);
+    const m = /^(\d{2})\/(\d{2}) (\d{2}):(\d{2})/.exec(p.hrLast || "");
+    const last = m ? new Date(new Date().getFullYear(), Number(m[2]) - 1, Number(m[1]), Number(m[3]), Number(m[4])) : null;
+    const hoursOld = last ? (Date.now() - last) / 3600e3 : 0;
+    if (p.hr7 && hoursOld > 12) {
+      head = `Samsung Health har <b>ikke sendt noget siden ${esc(p.hrLast)}</b>. Fnug kan kun vise det, Samsung Health deler.`;
+      steps.push(`1. Åbn <b>Samsung Health</b> (den med det grønne ikon – ikke "Health Monitor") og træk ned på forsiden, så uret synkroniserer. Kan du se dagens puls dér?<br><button class="btn no" data-hc="shealth">Åbn Samsung Health</button>`);
+      steps.push(`2. Telefonen lukker nok Samsung Health i baggrunden. Gå til <b>Indstillinger → Apps → Samsung Health → Batteri</b> og vælg <b>Ingen begrænsninger</b>. Gør det samme for <b>Galaxy Wearable</b> og <b>Samsung Health-plugin'et til uret</b>.`);
+      steps.push(`3. Hjælper det ikke: <b>Samsung Health → ☰ → Indstillinger → Health Connect</b> – slå deling fra og til igen.`);
+    } else if (p.hr7 && !(todayData && todayData.health && todayData.health.hr)) steps.push(`Seneste puls er fra <b>${esc(p.hrLast)}</b>. Samsung Health synkroniserer kun ind imellem – åbn den, så kommer det med.<br><button class="btn no" data-hc="shealth">Åbn Samsung Health</button>`);
     if (!p.sleep14) steps.push(`Ingen søvn de sidste 14 dage. Sov med uret på og slå <b>søvnmåling</b> til i Samsung Health.`);
   }
   openSheet(`<h3>🔍 Puls og søvn</h3><p>${head}</p>${steps.map((x) => `<div class="hint" style="margin:8px 0">${x}</div>`).join("")}
