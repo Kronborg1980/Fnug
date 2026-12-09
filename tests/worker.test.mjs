@@ -285,7 +285,8 @@ test("beskeder: tryk på en notifikation åbner selve beskeden i appen (og nyhed
   await pushSend(env, msgs);
   assert.match(msgs[0].url, /^\.\/#besked=\d+$/);
   assert.match(msgs[1].url, /^\.\/#besked=\d+$/);
-  assert.equal(msgs[2].url, "https://github.com/x", "eksterne links bevares");
+  assert.match(msgs[2].url, /^\.\/#besked=\d+$/, "også beskeder med link åbner i appen");
+  assert.equal(msgs[2].link, "https://github.com/x", "linket bliver en knap i beskeden");
   const inbox = JSON.parse(await env.FNUG.get("inbox"));
   assert.equal(inbox[0].items[0].link, "https://dr.dk/a");
 });

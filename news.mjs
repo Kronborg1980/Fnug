@@ -7,7 +7,7 @@ export const DEFAULT_FEEDS = [
   { name: "DR", url: "https://www.dr.dk/nyheder/service/feeds/allenyheder" },
   { name: "Færøerne", url: "https://news.google.com/rss/search?q=F%C3%A6r%C3%B8erne&hl=da&gl=DK&ceid=DK:da" },
 ];
-export const MAX_BREAKING_PER_DAY = 2;
+export const MAX_BREAKING_PER_DAY = 4;
 
 const decode = (s) => String(s || "")
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
@@ -27,7 +27,7 @@ export function parseRss(xml, source = "") {
     if (!title) continue;
     const at = Date.parse(tag(it, "pubDate") || tag(it, "dc:date")) || 0;
     const src = tag(it, "source") || source;
-    items.push({ title: title.slice(0, 200), link: tag(it, "link"), at, source: src, desc: tag(it, "description").slice(0, 240) });
+    items.push({ title: title.slice(0, 200), link: tag(it, "link"), at, source: src, desc: tag(it, "description").slice(0, 400) });
   }
   return items;
 }
@@ -74,42 +74,43 @@ async function liteJSON(env, prompt, maxTokens = 600) {
   return JSON.parse(t.replace(/^```json|```$/g, "").trim());
 }
 
-const list = (items) => items.map((x, i) => `${i}. [${x.feed}] ${x.title}${x.desc ? " – " + x.desc.slice(0, 120) : ""}`).join("\n");
+const list = (items) => items.map((x, i) => `${i}. [${x.feed}] ${x.title}${x.desc ? " – " + x.desc.slice(0, 220) : ""}`).join("\n");
 
 // De vigtigste nyheder lige nu, kort på dansk (til morgenbrief og chat)
-export async function newsBrief(env, { count = 3, interests = "" } = {}) {
-  const items = await fetchNews(env, { hours: 18, max: 30 });
+export async function newsBrief(env, { count = 6, interests = "" } = {}) {
+  const items = await fetchNews(env, { hours: 18, max: 40 });
   if (!items.length) return { items: [], error: "Kunne ikke hente nyheder lige nu" };
   try {
     const j = await liteJSON(env, `Du er nyhedsredaktør for en dansk mand, der bor på Færøerne.${interests ? " Han interesserer sig for: " + interests + "." : ""}
-Vælg de ${count} VIGTIGSTE nyheder herunder (store begivenheder i Danmark/verden, og færøske nyheder hvis der er nogen væsentlige). Undgå sladder og småting.
-Skriv hver som én kort, neutral dansk linje (højst 90 tegn) med en passende emoji først.
+Vælg de ${count} VIGTIGSTE nyheder herunder (store begivenheder i Danmark/verden, og færøske nyheder hvis der er nogen væsentlige). Undgå sladder og småting. Bland gerne emner (indland, udland, Færøerne, økonomi, tech).
+For hver: "line" = én kort, neutral dansk overskrift (højst 90 tegn) med en passende emoji først. "sum" = 1–2 sætninger på dansk (højst 220 tegn), der forklarer hvad der er sket, og hvorfor det betyder noget. Brug kun fakta fra teksten.
 Nyheder:
 ${list(items)}
-Svar KUN med JSON: {"top":[{"i":<nummer>,"line":"..."}]}`);
-    const top = (j.top || []).filter((t) => items[t.i]).slice(0, count).map((t) => ({ line: String(t.line).slice(0, 110), title: items[t.i].title, link: items[t.i].link, source: items[t.i].feed }));
+Svar KUN med JSON: {"top":[{"i":<nummer>,"line":"...","sum":"..."}]}`, 1400);
+    const top = (j.top || []).filter((t) => items[t.i]).slice(0, count).map((t) => ({ line: String(t.line).slice(0, 110), sum: String(t.sum || "").slice(0, 260), title: items[t.i].title, link: items[t.i].link, source: items[t.i].feed }));
     return { items: top };
   } catch (e) {
     await logError(env, "news", "Nyhedsoverblik: " + (e && e.message));
-    return { items: items.slice(0, count).map((x) => ({ line: "📰 " + x.title, title: x.title, link: x.link, source: x.feed })) };
+    return { items: items.slice(0, count).map((x) => ({ line: "📰 " + x.title, sum: x.desc || "", title: x.title, link: x.link, source: x.feed })) };
   }
 }
 
-// Breaking news: kun RIGTIG store nyheder fra den seneste halve time, højst 2 om dagen, ikke om natten
+// Breaking news: store nyheder fra de seneste ~15 min, højst 4 om dagen, ikke om natten
 export async function breakingCron(env, { day, hm }) {
   if ((await env.FNUG.get("set:newsAlerts")) === "off") return [];
   if (hm < (env.QUIET_TO || "07:00") || hm >= (env.QUIET_FROM || "22:00")) return [];
   const sentToday = Number(await env.FNUG.get("news:brk:" + day)) || 0;
   if (sentToday >= MAX_BREAKING_PER_DAY) return [];
-  const fresh = (await fetchNews(env, { hours: 0.6, max: 15 })).filter((x) => x.at && Date.now() - x.at < 35 * 60e3);
+  const fresh = (await fetchNews(env, { hours: 0.5, max: 15 })).filter((x) => x.at && Date.now() - x.at < 15 * 60e3);
   if (!fresh.length) return [];
   let j;
   try {
-    j = await liteJSON(env, `Er en af disse nye nyheder EKSTRAORDINÆR breaking news, som en travl person bør få besked om med det samme?
-Kun: store katastrofer/ulykker med mange døde, krig/angreb, regeringsfald/statsminister går af, store terrorhændelser, kongehuset (dødsfald/tronskifte), eller noget meget alvorligt på Færøerne. IKKE almindelige politiske nyheder, sport, økonomi eller kriminalitet.
-Vær meget streng – i tvivl: nej.
+    j = await liteJSON(env, `Er en af disse nye nyheder breaking news, som en dansk mand på Færøerne gerne vil have besked om med det samme på telefonen?
+Ja til: store ulykker/katastrofer, krig/angreb/terror, regeringskrise eller valg udskrevet, statsminister/minister går af, kongehuset (store begivenheder), store afgørelser der berører mange danskere (fx skatter, renter, grænser, strejker), store hændelser på Færøerne, eller verdensbegivenheder alle taler om.
+Nej til: almindelig politik, sport, kendte, små kriminalsager, lokale småting.
+I tvivl: nej.
 ${list(fresh)}
-Svar KUN med JSON: {"breaking":true|false,"i":<nummer>,"line":"kort dansk overskrift højst 90 tegn"}`, 200);
+Svar KUN med JSON: {"breaking":true|false,"i":<nummer>,"line":"kort dansk overskrift højst 90 tegn","sum":"2-3 sætninger på dansk om hvad der er sket (højst 300 tegn)"}`, 400);
   } catch (e) {
     console.warn("[fnug:news] breaking-tjek fejlede", e && e.message);
     return [];
@@ -120,5 +121,6 @@ Svar KUN med JSON: {"breaking":true|false,"i":<nummer>,"line":"kort dansk oversk
   if (await env.FNUG.get(key)) return [];
   await env.FNUG.put(key, "1", { expirationTtl: 2 * 86400 });
   await env.FNUG.put("news:brk:" + day, String(sentToday + 1), { expirationTtl: 2 * 86400 });
-  return [{ title: "🚨 Breaking", body: String(j.line || it.title).slice(0, 140), tag: "news-brk", url: it.link || "./", actions: [{ action: "open", title: "Læs mere" }] }];
+  const line = String(j.line || it.title).slice(0, 140), sum = String(j.sum || it.desc || "").slice(0, 320);
+  return [{ title: "🚨 Breaking", body: line + (sum ? "\n" + sum : ""), tag: "news-brk-" + Date.now(), url: it.link || "./", items: [{ line, sum, link: it.link, source: it.feed }] }];
 }

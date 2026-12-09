@@ -349,8 +349,11 @@ async function inboxAdd(env, msgs) {
   msgs.forEach((m, i) => {
     m.id = now + i;
     // Beskeder uden eget link åbner selve beskeden i appen (så den ikke forsvinder, når man trykker)
+    // ALLE beskeder åbner selve beskeden i appen; et evt. link/en side vises som knap i beskeden
     const u = String(m.url || "");
-    if (!u || u === "./" || u === "./#nyheder") m.url = "./#besked=" + m.id;
+    if (u && u !== "./" && u !== "./#nyheder" && !m.link) m.link = u;
+    m.url = "./#besked=" + m.id;
+    if (Array.isArray(m.actions)) m.actions = m.actions.filter((a) => a.action === "reply");
     list.push({ ...m, at: now + i });
   });
   await env.FNUG.put("inbox", JSON.stringify(list.filter((m) => now - m.at < 2 * 86400000).slice(-50)));
@@ -472,13 +475,13 @@ export async function runCron(env, { listEvents, tools = [] }) {
     try {
       if ((await env.FNUG.get("set:newsAlerts")) !== "off") {
         const interests = (await memList(env)).filter((m) => m.cat === "præference").map((m) => m.text).slice(-8).join("; ");
-        const nb = await newsBrief(env, { count: 3, interests });
-        if (nb.items.length) msgs.push({ title: "📰 Morgennyheder", body: nb.items.map((n) => n.line).join("\n").slice(0, 300), tag: "news-morning", url: "./#nyheder", items: nb.items.map((n) => ({ line: n.line, link: n.link, source: n.source })) });
+        const nb = await newsBrief(env, { count: 6, interests });
+        if (nb.items.length) msgs.push({ title: "📰 Morgennyheder", body: nb.items.map((n) => n.line).join("\n").slice(0, 700), tag: "news-morning", url: "./#nyheder", items: nb.items.map((n) => ({ line: n.line, sum: n.sum, link: n.link, source: n.source })) });
       }
     } catch (e) { await logError(env, "news", "Morgennyheder: " + (e && e.message)); }
   }
 
-  if (everyMinutes(30) && env.GEMINI_API_KEY) msgs.push(...((await guard(env, "news", () => breakingCron(env, { day, hm }))) || []));
+  if (everyMinutes(10) && env.GEMINI_API_KEY) msgs.push(...((await guard(env, "news", () => breakingCron(env, { day, hm }))) || []));
   if (env.GEMINI_API_KEY) msgs.push(...((await guard(env, "ai", () => weeklyIdeas(env, { day, hm, weekday: new Date(day + "T12:00:00Z").getUTCDay(), tools }))) || []));
   if (everyMinutes(30)) msgs.push(...((await guard(env, "github", () => appUpdateCron(env))) || []));
   msgs.push(...((await guard(env, "github", () => githubCron(env))) || []));

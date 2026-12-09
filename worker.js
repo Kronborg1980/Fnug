@@ -1487,7 +1487,7 @@ async function today(env) {
   const healthRaw = await env.FNUG.get("health:" + d);
   // Seneste beskeder (fra de sidste 2 døgn) – så de ikke forsvinder, når man trykker på dem
   const inbox = JSON.parse((await env.FNUG.get("inbox")) || "[]").slice(-20).reverse()
-    .map(({ id, at, title, body, url, items }) => ({ id, at, title, body, url: /^https:\/\//.test(url || "") ? url : "", items }));
+    .map(({ id, at, title, body, link, items }) => ({ id, at, title, body, link: /^(https:\/\/|\.\/#|#)/.test(link || "") ? link : "", items }));
   const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
   const loc = JSON.parse((await env.FNUG.get("loc:last")) || "null") || { lat: env.HOME_LAT, lon: env.HOME_LON };
   const [reminders, prices, energy, news, wx] = await Promise.all([
