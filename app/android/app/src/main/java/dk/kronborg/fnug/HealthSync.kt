@@ -40,6 +40,15 @@ object HealthSync {
         return arr
     }
 
+    /** Ur + telefon tæller de samme skridt. Er summen tydeligt højere end den bedste enkeltkilde, er det dobbelttælling → brug den bedste kilde. */
+    @JvmStatic
+    fun bestSteps(agg: Long, src: JSONArray): Long {
+        if (src.length() < 2) return agg
+        var best = 0L
+        for (i in 0 until src.length()) best = maxOf(best, src.getJSONObject(i).optLong("steps", 0))
+        return if (best > 0 && agg > best * 1.2) best else agg
+    }
+
     /** Til baggrundsjobbet: læs dagens skridt (kræver baggrunds-tilladelse fra Health Connect). Returnerer null hvis ikke muligt. */
     @JvmStatic
     fun todayBlocking(ctx: Context): JSONObject? = runBlocking {
@@ -58,6 +67,7 @@ object HealthSync {
             val a = hc.aggregate(AggregateRequest(metrics, TimeRangeFilter.between(start, now)))
             val o = JSONObject().put("date", date.toString()).put("partial", true)
             a[StepsRecord.COUNT_TOTAL]?.let { o.put("steps", it) }
+            try { val src = sources(ctx, hc, start, now); if (o.has("steps")) o.put("steps", bestSteps(o.getLong("steps"), src)) } catch (_: Exception) { }
             a[DistanceRecord.DISTANCE_TOTAL]?.let { o.put("km", (it.inKilometers * 10).roundToInt() / 10.0) }
             a[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { o.put("activeKcal", it.inKilocalories.roundToInt()) }
             o

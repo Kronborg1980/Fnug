@@ -313,3 +313,10 @@ test("hjernegymnastik: påmindelse åbner NeuroMatrix, én gang pr. tidspunkt, k
   await env.FNUG.put("set:brain", "0");
   assert.equal((await brainCron(env, { day: "2026-12-10", hm: "19:31" })).length, 0, "slået fra");
 });
+
+test("sundhed: ur + telefon dobbelttæller ikke skridt", async () => {
+  const env = makeEnv();
+  await call(env, "/health", { body: { date: "2026-12-09", steps: 6280, sources: [{ pkg: "com.android.healthconnect.phone", name: "x", steps: 3490 }, { pkg: "com.sec.android.app.shealth", name: "Samsung Health", steps: 3160 }] } });
+  const rec = JSON.parse(await env.FNUG.get("health:2026-12-09"));
+  assert.equal(rec.steps, 3490);
+});

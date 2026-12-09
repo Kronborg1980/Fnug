@@ -172,7 +172,12 @@ export default {
             sleep: body.sleep && typeof body.sleep === "object" ? { start: String(body.sleep.start || "").slice(0, 5), end: String(body.sleep.end || "").slice(0, 5), deep: num(body.sleep.deep), rem: num(body.sleep.rem), light: num(body.sleep.light), awake: num(body.sleep.awake) } : prev.sleep,
             hr: body.hr && typeof body.hr === "object" ? { avg: num(body.hr.avg), min: num(body.hr.min), max: num(body.hr.max), latest: num(body.hr.latest), latestAt: String(body.hr.latestAt || "").slice(0, 5) } : prev.hr,
             missing: body.missing != null ? num(body.missing) : prev.missing, background: typeof body.background === "boolean" ? body.background : prev.background,
-            sources: Array.isArray(body.sources) ? body.sources.slice(0, 6).map((s) => ({ name: String(s.name || s.pkg || "").slice(0, 40), steps: num(s.steps) })) : prev.sources, at: Date.now() };
+            sources: Array.isArray(body.sources) ? body.sources.slice(0, 6).map((s) => ({ name: String(s.name || s.pkg || "").slice(0, 40), pkg: String(s.pkg || "").slice(0, 80), steps: num(s.steps) })) : prev.sources, at: Date.now() };
+          // Ur + telefon tæller de samme skridt: er summen tydeligt over den bedste kilde, så brug den bedste
+          if (Array.isArray(body.sources) && body.sources.length > 1 && rec.steps != null) {
+            const best = Math.max(...rec.sources.map((x) => x.steps || 0));
+            if (best > 0 && rec.steps > best * 1.2) rec.steps = best;
+          }
           // Spar KV: baggrundsopdateringer gemmes kun hvis skridtene har ændret sig
           if (body.partial && prev.steps === rec.steps) return json({ ok: true, unchanged: true }, 200, cors);
           // Spar KV: højst én skrivning pr. 10 min (appen sender ofte), medmindre søvn/puls/kilder er nye

@@ -108,6 +108,7 @@ class HealthBridge : Plugin() {
                 if (has(HealthPermission.getReadPermission(StepsRecord::class))) {
                     try {
                         val src = HealthSync.sources(context, hc, start, now)
+                        o.optLong("steps", -1).takeIf { it >= 0 }?.let { o.put("steps", HealthSync.bestSteps(it, src)) }
                         val arr = JSArray()
                         for (i in 0 until src.length()) arr.put(JSObject(src.getJSONObject(i).toString()))
                         o.put("sources", arr)
