@@ -346,7 +346,13 @@ export async function pushSubscribe(env, sub, android) {
 async function inboxAdd(env, msgs) {
   const list = JSON.parse((await env.FNUG.get("inbox")) || "[]");
   const now = Date.now();
-  msgs.forEach((m, i) => list.push({ ...m, id: now + i, at: now + i }));
+  msgs.forEach((m, i) => {
+    m.id = now + i;
+    // Beskeder uden eget link åbner selve beskeden i appen (så den ikke forsvinder, når man trykker)
+    const u = String(m.url || "");
+    if (!u || u === "./" || u === "./#nyheder") m.url = "./#besked=" + m.id;
+    list.push({ ...m, at: now + i });
+  });
   await env.FNUG.put("inbox", JSON.stringify(list.filter((m) => now - m.at < 2 * 86400000).slice(-50)));
 }
 export async function inboxGet(env, since) {
@@ -467,7 +473,7 @@ export async function runCron(env, { listEvents, tools = [] }) {
       if ((await env.FNUG.get("set:newsAlerts")) !== "off") {
         const interests = (await memList(env)).filter((m) => m.cat === "præference").map((m) => m.text).slice(-8).join("; ");
         const nb = await newsBrief(env, { count: 3, interests });
-        if (nb.items.length) msgs.push({ title: "📰 Morgennyheder", body: nb.items.map((n) => n.line).join("\n").slice(0, 300), tag: "news-morning", url: "./#nyheder" });
+        if (nb.items.length) msgs.push({ title: "📰 Morgennyheder", body: nb.items.map((n) => n.line).join("\n").slice(0, 300), tag: "news-morning", url: "./#nyheder", items: nb.items.map((n) => ({ line: n.line, link: n.link, source: n.source })) });
       }
     } catch (e) { await logError(env, "news", "Morgennyheder: " + (e && e.message)); }
   }

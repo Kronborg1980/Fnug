@@ -273,3 +273,19 @@ test("skridt i baggrunden: fletter med dagens træning/søvn og skriver kun ved 
   await call(env, "/health", { body: { date: "2026-12-08", steps: 3500, partial: true } });
   assert.equal(env.FNUG.writes, 1, "uændret → ingen skrivning");
 });
+
+test("beskeder: tryk på en notifikation åbner selve beskeden i appen (og nyhederne gemmes med links)", async () => {
+  const env = makeEnv();
+  const { pushSend } = await import("../extras.mjs");
+  const msgs = [
+    { title: "📰 Morgennyheder", body: "a\nb", url: "./#nyheder", items: [{ line: "a", link: "https://dr.dk/a" }] },
+    { title: "God morgen ☀️", body: "x", url: "./" },
+    { title: "⚠️ Build", body: "y", url: "https://github.com/x" },
+  ];
+  await pushSend(env, msgs);
+  assert.match(msgs[0].url, /^\.\/#besked=\d+$/);
+  assert.match(msgs[1].url, /^\.\/#besked=\d+$/);
+  assert.equal(msgs[2].url, "https://github.com/x", "eksterne links bevares");
+  const inbox = JSON.parse(await env.FNUG.get("inbox"));
+  assert.equal(inbox[0].items[0].link, "https://dr.dk/a");
+});

@@ -301,6 +301,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .mem .it .tx{flex:1;min-width:0;word-break:break-word}.mem .it small{display:block;color:var(--soft);font-size:12px}
 .mem .add{display:flex;gap:8px;margin-top:10px}.mem .add input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;font:700 15px Nunito,sans-serif}
 .mem .empty{text-align:center;color:var(--soft);font-weight:700;padding:24px 10px}
+.msgrow{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 0;color:var(--ink);font:inherit;cursor:pointer}.msgrow:first-of-type{border-top:0}.msgrow b{display:block;font-size:14px}.msgrow span{display:block;font-size:13px;color:var(--ink);opacity:.85;margin-top:2px;line-height:1.3}.msgrow small{display:block;color:var(--soft);font-weight:700;font-size:12px;margin-top:2px}
 .newsrow{display:block;text-decoration:none;color:var(--ink);padding:8px 0;border-top:1px solid var(--line);font-weight:700;font-size:14px;line-height:1.3}.newsrow:first-of-type{border-top:0}.newsrow small{display:block;color:var(--soft);font-weight:700;font-size:12px;margin-top:2px}
 
 .fbwrap{display:flex;flex-direction:column;align-items:flex-start;max-width:86%}.fbwrap .msg{max-width:100%}
@@ -802,6 +803,10 @@ function renderToday() {
     html += `<div class="card"><h3>📝 Husk i dag <span class="more" data-tab="vHusk">Se alle</span></h3>${rem.map((r) => todoHtml(r)).join("")}</div>`;
   }
 
+  // Seneste beskeder
+  const msgs = (d.inbox || []).filter((m) => Date.now() - m.at < 18 * 3600e3).slice(0, 3);
+  if (msgs.length) html += `<div class="card" id="beskeder"><h3>🔔 Seneste beskeder <span class="more" data-open-msgs="1">Alle</span></h3>${msgs.map((m) => `<button class="msgrow" data-msg="${esc(m.id)}"><b>${esc(m.title)}</b><span>${esc(String(m.body || "").split("\n")[0].slice(0, 90))}</span><small>${msgTime(m.at)}</small></button>`).join("")}</div>`;
+
   // Nyheder (overskrifter)
   if ((d.news || []).length) {
     html += `<div class="card" id="nyheder"><h3>📰 Nyheder <span class="more" data-ask="Hvad er de vigtigste nyheder lige nu?">Opsummér</span></h3>${d.news.map((n) => `<a class="newsrow" href="${esc(/^https:\/\//.test(n.link) ? n.link : "#")}" target="_blank" rel="noopener"><span>${esc(n.title)}</span><small>${esc(n.source)}${n.at ? " · " + new Date(n.at).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }) : ""}</small></a>`).join("")}</div>`;
@@ -847,6 +852,8 @@ function renderToday() {
   if (ug) ug.onclick = () => window.open(appUpdate.url, "_system");
   bindTodos(v);
   v.querySelectorAll("[data-ask]").forEach((el) => (el.onclick = () => { setTab("vChat"); send(el.dataset.ask); }));
+  v.querySelectorAll("[data-msg]").forEach((el) => (el.onclick = () => openMessage(el.dataset.msg)));
+  v.querySelectorAll("[data-open-msgs]").forEach((el) => (el.onclick = openMessages));
   v.querySelectorAll("[data-tab]").forEach((el) => (el.onclick = () => setTab(el.dataset.tab)));
   $("#refreshBtn").onclick = () => loadToday();
 }
@@ -1230,6 +1237,42 @@ async function openIdeas() {
   $("#sheet").querySelectorAll("[data-drop]").forEach((b) => (b.onclick = async () => { await call("/ideas/drop", { id: b.dataset.drop }).catch(() => {}); openIdeas(); }));
 }
 
+
+/* ================= Beskeder (notifikationer) ================= */
+function msgList() { return (todayData && todayData.inbox) || []; }
+function msgTime(at) {
+  const d = new Date(at), today = new Date();
+  const t = d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === today.toDateString() ? "i dag " + t : "i går " + t;
+}
+function msgBodyHtml(m) {
+  const items = Array.isArray(m.items) ? m.items : [];
+  const body = items.length ? "" : `<p style="white-space:pre-wrap;line-height:1.5">${esc(m.body)}</p>`;
+  const links = items.map((n) => `<a class="newsrow" href="${esc(/^https:\/\//.test(n.link || "") ? n.link : "#")}" target="_blank" rel="noopener"><span>${esc(n.line)}</span>${n.source ? `<small>${esc(n.source)}</small>` : ""}</a>`).join("");
+  const open = m.url ? `<a class="btn peach" href="${esc(m.url)}" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:10px;text-decoration:none">Åbn link</a>` : "";
+  return body + links + open;
+}
+async function openMessage(id) {
+  let m = msgList().find((x) => String(x.id) === String(id));
+  if (!m) { // appen er lige startet – hent dagens data først
+    try { await loadToday(true); } catch {}
+    m = msgList().find((x) => String(x.id) === String(id));
+  }
+  if (!m) return openMessages();
+  openSheet(`<h3>${esc(m.title)}</h3><p class="sub">${msgTime(m.at)}</p>${msgBodyHtml(m)}
+    <div class="rowb"><button class="btn no" id="mAll">🔔 Alle beskeder</button><button class="btn yes" id="mClose">Luk</button></div>`);
+  $("#mAll").onclick = openMessages; $("#mClose").onclick = closeSheet;
+}
+function openMessages() {
+  const list = msgList();
+  openSheet(`<h3>🔔 Beskeder</h3><p class="sub">Fra de sidste 2 døgn</p>
+    ${list.length ? list.map((m) => `<button class="msgrow" data-msg="${esc(m.id)}"><b>${esc(m.title)}</b><span>${esc(String(m.body || "").split("\n")[0].slice(0, 90))}</span><small>${msgTime(m.at)}</small></button>`).join("")
+      : `<div class="mem"><div class="empty">Ingen beskeder endnu 🐹</div></div>`}
+    <div class="rowb"><button class="btn yes" id="mClose">Luk</button></div>`);
+  $("#mClose").onclick = closeSheet;
+  $("#sheet").querySelectorAll("[data-msg]").forEach((b) => (b.onclick = () => openMessage(b.dataset.msg)));
+}
+
 /* ================= Hukommelse ================= */
 function memoryCard(v) {
   const d = document.createElement("div");
@@ -1486,6 +1529,7 @@ function openSettings() {
     <div class="acct"><span class="ic">🔊</span><span class="nm">Læs svar højt<small>Fnug taler dansk</small></span><button class="sw ${prefs.speak ? "on" : ""}" id="sSpeak"></button></div>
     <div class="acct" style="flex-wrap:wrap"><span class="ic">🎤</span><span class="nm">Fnugs stemme<small>Tryk for at høre den</small></span>
       <div class="whenchips" style="width:100%;margin:6px 0 0">${[["Leda","Sød"],["Puck","Glad"],["Laomedeia","Frisk"],["Achird","Venlig"],["Sulafat","Varm"],["phone","Telefonens"]].map(([v,l]) => `<button class="wc ${(prefs.voice || "Leda") === v ? "on" : ""}" data-voice="${v}">${l}</button>`).join("")}</div></div>
+    <div class="acct"><span class="ic">🔔</span><span class="nm">Beskeder<small>Morgenbrief, nyheder og andre beskeder fra Fnug</small></span><button class="btn peach" id="sMsgs">Se</button></div>
     <div class="acct"><span class="ic">💡</span><span class="nm">Fnugs idéer<small>Forbedringer Fnug selv har tænkt sig til</small></span><button class="btn peach" id="sIdeas">Se</button></div>
     <div class="acct"><span class="ic">🧠</span><span class="nm">Det Fnug husker<small>Se, ret eller slet alt</small></span><button class="btn peach" id="sMem">Se</button></div>
     <div class="acct"><span class="ic">🛠️</span><span class="nm">Systemstatus<small>Virker alt? Fejl og hvad Fnug har gjort</small></span><button class="btn peach" id="sDiag">Se</button></div>
@@ -1504,6 +1548,7 @@ function openSettings() {
   $("#sDiag").onclick = openDiag;
   $("#sMem").onclick = openMemory;
   $("#sIdeas").onclick = openIdeas;
+  $("#sMsgs").onclick = openMessages;
   $("#sheet").querySelectorAll("[data-theme-set]").forEach((b) => (b.onclick = () => { setTheme(b.dataset.themeSet); openSettings(); }));
   if (WB) {
     $("#sWidget").onclick = pinWidget;
@@ -1755,6 +1800,8 @@ function handleHash() {
   else if (hsh === "#ideer") { history.replaceState(null, "", location.pathname); setTimeout(openIdeas, 300); }
   else if (hsh === "#chat") { history.replaceState(null, "", location.pathname); setTab("vChat"); }
   else if (hsh === "#nyheder") { history.replaceState(null, "", location.pathname); setTab("vToday"); }
+  else if (hsh.startsWith("#besked=")) { const id = hsh.slice(8); history.replaceState(null, "", location.pathname); setTab("vToday"); setTimeout(() => openMessage(id), 400); }
+  else if (hsh === "#beskeder") { history.replaceState(null, "", location.pathname); setTimeout(openMessages, 300); }
   else if (hsh === "#diag") { history.replaceState(null, "", location.pathname); setTimeout(openDiag, 300); }
   else if (hsh === "#chat") setTab("vChat");
   else if (hsh.startsWith("#mail=") || hsh.startsWith("#svar=")) {

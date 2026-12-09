@@ -1485,6 +1485,9 @@ async function today(env) {
   );
   events.sort((x, y) => String(x.start).localeCompare(String(y.start)));
   const healthRaw = await env.FNUG.get("health:" + d);
+  // Seneste beskeder (fra de sidste 2 døgn) – så de ikke forsvinder, når man trykker på dem
+  const inbox = JSON.parse((await env.FNUG.get("inbox")) || "[]").slice(-20).reverse()
+    .map(({ id, at, title, body, url, items }) => ({ id, at, title, body, url: /^https:\/\//.test(url || "") ? url : "", items }));
   const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
   const loc = JSON.parse((await env.FNUG.get("loc:last")) || "null") || { lat: env.HOME_LAT, lon: env.HOME_LON };
   const [reminders, prices, energy, news, wx] = await Promise.all([
@@ -1495,7 +1498,7 @@ async function today(env) {
     loc && loc.lat != null ? withTimeout(weather(loc.lat, loc.lon), 3000) : null, // til Fnugs tøj
   ]);
   const hourNow = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tzOf(env), hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-  return { weather: wx || null, outfit: outfitFor(wx, hourNow), news: (news || []).map(({ title, link, feed, at }) => ({ title, link, source: feed, at })), now, today: d, tomorrow: nextDay(d), tz, accounts: st, events, unread, unreadList, mails: mails.slice(0, 10), reminders, prices, energy, health: healthRaw ? JSON.parse(healthRaw) : null, stepGoal: Number(env.STEP_GOAL || 8000), errors };
+  return { weather: wx || null, outfit: outfitFor(wx, hourNow), news: (news || []).map(({ title, link, feed, at }) => ({ title, link, source: feed, at })), now, today: d, tomorrow: nextDay(d), tz, accounts: st, events, unread, unreadList, mails: mails.slice(0, 10), reminders, prices, energy, health: healthRaw ? JSON.parse(healthRaw) : null, stepGoal: Number(env.STEP_GOAL || 8000), errors, inbox };
 }
 
 /* ---------------- Widget (hjemmeskærm) ---------------- */
