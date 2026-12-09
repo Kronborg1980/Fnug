@@ -106,6 +106,7 @@
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
         <intent><action android:name="android.intent.action.SET_ALARM" /></intent>
         <package android:name="com.google.android.apps.healthdata" />
+        <package android:name="dk.kronborg.neuromatrix" />
         <intent><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" /></intent>
     </queries>
 </manifest>

@@ -353,7 +353,7 @@ async function inboxAdd(env, msgs) {
     const u = String(m.url || "");
     if (u && u !== "./" && u !== "./#nyheder" && !m.link) m.link = u;
     m.url = "./#besked=" + m.id;
-    if (Array.isArray(m.actions)) m.actions = m.actions.filter((a) => a.action === "reply");
+    if (Array.isArray(m.actions)) m.actions = m.actions.filter((a) => a.action === "reply" || (m.open && a.action === "open"));
     list.push({ ...m, at: now + i });
   });
   await env.FNUG.put("inbox", JSON.stringify(list.filter((m) => now - m.at < 2 * 86400000).slice(-50)));
@@ -481,6 +481,7 @@ export async function runCron(env, { listEvents, tools = [] }) {
     } catch (e) { await logError(env, "news", "Morgennyheder: " + (e && e.message)); }
   }
 
+  msgs.push(...((await guard(env, "brain", () => brainCron(env, { day, hm }))) || []));
   if (everyMinutes(10) && env.GEMINI_API_KEY) msgs.push(...((await guard(env, "news", () => breakingCron(env, { day, hm }))) || []));
   if (env.GEMINI_API_KEY) msgs.push(...((await guard(env, "ai", () => weeklyIdeas(env, { day, hm, weekday: new Date(day + "T12:00:00Z").getUTCDay(), tools }))) || []));
   if (everyMinutes(30)) msgs.push(...((await guard(env, "github", () => appUpdateCron(env))) || []));
@@ -779,4 +780,31 @@ export async function carCron(env, prev) {
     if (!state.charging && prev.charging && state.mode === "off") msgs.push({ title: "🚗 Bilen er færdig", body: j.note || "Opladningen er stoppet.", tag: "ev" });
   }
   return { msgs, state };
+}
+
+
+// 🧠 Hjernegymnastik: påmindelse et par gange om dagen, der åbner NeuroMatrix direkte i en runde med 3 opgaver
+export const BRAIN_TIMES = { 1: ["19:00"], 2: ["10:00", "19:00"], 3: ["10:00", "14:30", "19:30"] };
+const BRAIN_LINES = [
+  "3 hurtige opgaver – ca. 2 minutter. Klar? 🐹",
+  "Tid til lidt hjernegymnastik! Hvad kommer mon næste gang i rækken?",
+  "2 minutters træning til hjernen – hold din 🔥 kørende",
+  "Fnug har 3 nye mønstre til dig 🧩",
+  "En lille pause med logik? 3 opgaver venter",
+  "Hjernen er en muskel 💪 – 3 hurtige opgaver",
+];
+export async function brainCron(env, { day, hm }) {
+  const n = Number((await env.FNUG.get("set:brain")) ?? 3);
+  const times = BRAIN_TIMES[n] || [];
+  const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const now = mins(hm);
+  for (const t of times) {
+    if (now < mins(t) || now >= mins(t) + 15) continue;
+    const key = `brain:${day}:${t}`;
+    if (await env.FNUG.get(key)) return [];
+    await env.FNUG.put(key, "1", { expirationTtl: 2 * 86400 });
+    const line = BRAIN_LINES[(mins(t) + Number(day.slice(8, 10))) % BRAIN_LINES.length];
+    return [{ title: "🧠 Hjernegymnastik", body: line, tag: "brain", open: "neuromatrix://quick", url: "./", link: "neuromatrix://quick", actions: [{ action: "open", title: "🧠 Start" }] }];
+  }
+  return [];
 }

@@ -96,6 +96,17 @@ public class FnugWorker extends Worker {
         return PendingIntent.getActivity(ctx, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    // Åbn en anden af Lasses apps (fx NeuroMatrix: neuromatrix://quick) – ellers falder vi tilbage til Fnug
+    static PendingIntent targetIntent(Context ctx, String open, String hash, int code) {
+        if (open != null && open.startsWith("neuromatrix://")) {
+            Intent v = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(open))
+                .setPackage("dk.kronborg.neuromatrix").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (v.resolveActivity(ctx.getPackageManager()) != null)
+                return PendingIntent.getActivity(ctx, code, v, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        }
+        return openIntent(ctx, hash, code);
+    }
+
     static String hashOf(String url) {
         if (url == null) return "";
         int k = url.indexOf('#');
@@ -117,14 +128,14 @@ public class FnugWorker extends Worker {
             .setColor(0xFFFFB38A)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            .setContentIntent(openIntent(ctx, hashOf(m.optString("url")), id));
+            .setContentIntent(targetIntent(ctx, m.optString("open"), hashOf(m.optString("url")), id));
         JSONArray actions = m.optJSONArray("actions");
         if (actions != null) {
             for (int i = 0; i < Math.min(2, actions.length()); i++) {
                 JSONObject a = actions.optJSONObject(i);
                 if (a == null) continue;
                 String target = "reply".equals(a.optString("action")) ? m.optString("replyUrl") : m.optString("url");
-                b.addAction(0, a.optString("title", "Åbn"), openIntent(ctx, hashOf(target), id + 1 + i));
+                b.addAction(0, a.optString("title", "Åbn"), "open".equals(a.optString("action")) ? targetIntent(ctx, m.optString("open"), hashOf(target), id + 1 + i) : openIntent(ctx, hashOf(target), id + 1 + i));
             }
         }
         // Svar Fnug med stemmen – også direkte fra Galaxy Watch

@@ -190,6 +190,19 @@ public class WidgetBridge extends Plugin {
     }
 
     /** Telefonens egen talegenkendelse (dansk) – virker også hvor WebView ikke kan. */
+    // Åbn NeuroMatrix direkte i en runde (neuromatrix://quick)
+    @PluginMethod
+    public void openApp(PluginCall call) {
+        String uri = call.getString("uri", "");
+        if (!uri.startsWith("neuromatrix://")) { call.reject("Ikke tilladt"); return; }
+        android.content.Intent v = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(uri))
+            .setPackage("dk.kronborg.neuromatrix").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        JSObject r = new JSObject();
+        if (v.resolveActivity(getContext().getPackageManager()) == null) { r.put("ok", false); call.resolve(r); return; }
+        getContext().startActivity(v);
+        r.put("ok", true); call.resolve(r);
+    }
+
     @PluginMethod
     public void recognize(PluginCall call) {
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)

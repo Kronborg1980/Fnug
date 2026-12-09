@@ -305,6 +305,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .mem .add{display:flex;gap:8px;margin-top:10px}.mem .add input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;font:700 15px Nunito,sans-serif}
 .mem .empty{text-align:center;color:var(--soft);font-weight:700;padding:24px 10px}
 .newsitem{padding:10px 0;border-top:1px solid var(--line)}.newsitem:first-of-type{border-top:0}.newsitem b{display:block;font-size:15px;line-height:1.3}.newsitem p{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--ink);opacity:.9}.newsitem a{display:inline-block;margin-top:5px;font-size:13px;font-weight:800;color:var(--peach-d,#e0815a);text-decoration:none}
+.seg{display:flex;gap:4px;margin-top:6px}.seg button{border:0;background:var(--line);color:var(--ink);font:inherit;font-size:12px;font-weight:800;padding:4px 10px;border-radius:99px;cursor:pointer}.seg button.on{background:var(--mint);color:#1d3b33}
 .msgrow{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 0;color:var(--ink);font:inherit;cursor:pointer}.msgrow:first-of-type{border-top:0}.msgrow b{display:block;font-size:14px}.msgrow span{display:block;font-size:13px;color:var(--ink);opacity:.85;margin-top:2px;line-height:1.3}.msgrow small{display:block;color:var(--soft);font-weight:700;font-size:12px;margin-top:2px}
 .newsrow{display:block;text-decoration:none;color:var(--ink);padding:8px 0;border-top:1px solid var(--line);font-weight:700;font-size:14px;line-height:1.3}.newsrow:first-of-type{border-top:0}.newsrow small{display:block;color:var(--soft);font-weight:700;font-size:12px;margin-top:2px}
 
@@ -1063,6 +1064,7 @@ function renderItem(v) {
   if (v.type === "workout") return workoutCard(v);
   if (v.type === "alarm") return alarmCard(v);
   if (v.type === "memory") return memoryCard(v);
+  if (v.type === "app") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>${esc(v.icon || "🧠")}</span><div class="t"><b>${esc(v.title)}</b><br><small>${esc(v.sub || "")}</small></div><button>Start</button>`; d.querySelector("button").onclick = () => openApp(v.uri); return d; }
   if (v.type === "speak") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>🔊</span><div class="t">${esc(v.text)}</div><button>Igen</button>`; d.querySelector("button").onclick = () => speak(v.text, true); return d; }
   if (v.type === "action") {
     const d = document.createElement("div");
@@ -1131,7 +1133,7 @@ async function send(text) {
     const lastQ = [...view].reverse().find((x) => x.type === "user");
     if (r.reply) { addView({ type: "bot", text: r.reply, q: lastQ ? lastQ.text.slice(0, 200) : "" }); if (!(r.cards || []).some((c) => c.type === "speak")) speak(r.reply); }
     for (const p of r.pending || []) addView({ type: "action", ...p });
-    for (const c of r.cards || []) { const card = { ...c, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }; addView(card); if (card.type === "alarm") runAlarm(card); if (card.type === "speak") speak(card.text, true); }
+    for (const c of r.cards || []) { const card = { ...c, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }; addView(card); if (card.type === "alarm") runAlarm(card); if (card.type === "app") openApp(card.uri); if (card.type === "speak") speak(card.text, true); }
     busy = false; mood("happy");
     if (/_reminder/.test(JSON.stringify((r.messages || []).slice(-4)))) loadReminders();
   } catch (e) {
@@ -1261,6 +1263,13 @@ async function openIdeas() {
 }
 
 
+
+/* ================= Andre apps (NeuroMatrix) ================= */
+async function openApp(uri) {
+  if (!WB || !WB.openApp) return toast("Det virker kun i Fnug-appen på telefonen");
+  try { const r = await WB.openApp({ uri }); if (!r || !r.ok) toast("Hent nyeste NeuroMatrix-app for at åbne den herfra"); }
+  catch { toast("Opdater Fnug-appen for at åbne NeuroMatrix"); }
+}
 /* ================= Beskeder (notifikationer) ================= */
 function msgList() { return (todayData && todayData.inbox) || []; }
 function msgTime(at) {
@@ -1274,7 +1283,9 @@ function msgBodyHtml(m) {
   const links = items.map((n) => `<div class="newsitem"><b>${esc(n.line)}</b>${n.sum ? `<p>${esc(n.sum)}</p>` : ""}${/^https:\/\//.test(n.link || "") ? `<a href="${esc(n.link)}" target="_blank" rel="noopener">Læs hele artiklen${n.source ? " hos " + esc(n.source) : ""} →</a>` : ""}</div>`).join("");
   const l = String(m.link || "");
   const showLink = l && !(items.length === 1 && items[0].link === l);
-  const open = !showLink ? "" : /^https:\/\//.test(l)
+  const open = !showLink ? "" : /^neuromatrix:\/\//.test(l)
+    ? `<button class="btn peach" data-app="${esc(l)}" style="display:block;width:100%;margin-top:10px">🧠 Start hjernegymnastik</button>`
+    : /^https:\/\//.test(l)
     ? `<a class="btn peach" href="${esc(l)}" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:10px;text-decoration:none">Åbn link</a>`
     : `<button class="btn peach" data-goto="${esc(l.replace(/^\.\//, ""))}" style="display:block;width:100%;margin-top:10px">Åbn</button>`;
   return body + links + open;
@@ -1289,6 +1300,7 @@ async function openMessage(id) {
   openSheet(`<h3>${esc(m.title)}</h3><p class="sub">${msgTime(m.at)}</p>${msgBodyHtml(m)}
     <div class="rowb"><button class="btn no" id="mAll">🔔 Alle beskeder</button><button class="btn yes" id="mClose">Luk</button></div>`);
   $("#mAll").onclick = openMessages; $("#mClose").onclick = closeSheet;
+  $("#sheet").querySelectorAll("[data-app]").forEach((b) => (b.onclick = () => { closeSheet(); openApp(b.dataset.app); }));
   $("#sheet").querySelectorAll("[data-goto]").forEach((b) => (b.onclick = () => { closeSheet(); location.hash = b.dataset.goto; }));
 }
 function openMessages() {
@@ -1550,7 +1562,8 @@ function openSettings() {
       <div class="acct"><span class="ic">🌤️</span><span class="nm">Vejr i widgetten<small id="sWxSub">Min placering</small></span><button class="btn peach" id="sWx">Skift</button></div>` : ""}
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
     <div class="acct"><span class="ic">📬</span><span class="nm">Besked om vigtige mails<small>Fnug opsummerer nye mails (ikke kl. 22–7)</small></span><button class="sw ${prefs.mailAlerts !== false ? "on" : ""}" id="sMail"></button></div>
-    <div class="acct"><span class="ic">📰</span><span class="nm">Nyheder<small>Morgennyheder kl. 7 og breaking news (højst 2 om dagen, ikke om natten)</small></span><button class="sw ${prefs.newsAlerts !== false ? "on" : ""}" id="sNews"></button></div>
+    <div class="acct"><span class="ic">🧠</span><span class="nm">Hjernegymnastik<small>Påmindelse der åbner NeuroMatrix med 3 hurtige opgaver</small><span class="seg" id="sBrain">${[0, 1, 2, 3].map((n) => `<button data-n="${n}" class="${(prefs.brain ?? 3) === n ? "on" : ""}">${n ? n + "×" : "Fra"}</button>`).join("")}</span></span><button class="btn peach" id="sBrainGo">Start</button></div>
+    <div class="acct"><span class="ic">📰</span><span class="nm">Nyheder<small>Morgennyheder kl. 7 og breaking news (højst 4 om dagen, ikke om natten)</small></span><button class="sw ${prefs.newsAlerts !== false ? "on" : ""}" id="sNews"></button></div>
     <div class="acct"><span class="ic">🔋</span><span class="nm">Besked om batteri og bil<small>Når husbatteriet lader/er fuldt, og når bilen lader</small></span><button class="sw ${prefs.energyAlerts !== false ? "on" : ""}" id="sEnergy"></button></div>
     <div class="acct" style="flex-wrap:wrap"><span class="ic">🌙</span><span class="nm">Udseende<small>Auto følger telefonens indstilling</small></span>
       <div class="whenchips" style="width:100%;margin:6px 0 0">${[["auto","Auto"],["light","☀️ Lys"],["dark","🌙 Mørk"]].map(([v,l]) => `<button class="wc ${themePref() === v ? "on" : ""}" data-theme-set="${v}">${l}</button>`).join("")}</div></div>
@@ -1597,6 +1610,12 @@ function openSettings() {
     }).catch(() => {});
   }
   if (WB && WB.hasWidget) WB.hasWidget().then((r) => { if (r && r.count > 0) { $("#sWidget").style.display = "none"; $("#sWidgetOk").style.display = ""; } }).catch(() => {});
+  $("#sBrainGo").onclick = () => openApp("neuromatrix://quick");
+  $("#sBrain").querySelectorAll("button").forEach((b) => (b.onclick = async () => {
+    prefs.brain = Number(b.dataset.n); store.set("fnug.prefs", prefs);
+    $("#sBrain").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    try { await call("/settings", { brain: prefs.brain }); toast(prefs.brain ? `🧠 ${prefs.brain} gange om dagen` : "🧠 Påmindelser slået fra"); } catch (err) { toast(err.message); }
+  }));
   $("#sNews").onclick = async (e) => {
     prefs.newsAlerts = prefs.newsAlerts === false; store.set("fnug.prefs", prefs);
     e.target.classList.toggle("on", prefs.newsAlerts);

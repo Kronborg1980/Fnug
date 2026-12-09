@@ -89,7 +89,9 @@ export default {
           if (body.mailAlerts !== undefined) await env.FNUG.put("set:mailAlerts", body.mailAlerts ? "on" : "off");
           if (body.energyAlerts !== undefined) await env.FNUG.put("set:energyAlerts", body.energyAlerts ? "on" : "off");
           if (body.newsAlerts !== undefined) await env.FNUG.put("set:newsAlerts", body.newsAlerts ? "on" : "off");
+          if (body.brain !== undefined) await env.FNUG.put("set:brain", String(Math.max(0, Math.min(3, Number(body.brain) || 0))));
           return json({
+            brain: Number((await env.FNUG.get("set:brain")) ?? 3),
             newsAlerts: (await env.FNUG.get("set:newsAlerts")) !== "off",
             mailAlerts: (await env.FNUG.get("set:mailAlerts")) !== "off",
             energyAlerts: (await env.FNUG.get("set:energyAlerts")) !== "off",
@@ -1113,6 +1115,11 @@ TOOLS.push(
     input_schema: { type: "object", properties: { count: { type: "integer", description: "Antal nyheder, standard 5" } } },
   },
   {
+    name: "brain_training",
+    description: "Åbn Lasses NeuroMatrix-app (hjernegymnastik / Mensa-træning) direkte i en runde. Brug når han vil have hjernegymnastik, en hjernegåde, logikopgaver eller træne til Mensa. mode 'quick' = 3 hurtige opgaver (standard), 'daily' = dagens udfordring med 10 opgaver. Kan også slå de daglige påmindelser til/fra (times_per_day 0-3).",
+    input_schema: { type: "object", properties: { mode: { type: "string", enum: ["quick", "daily"] }, times_per_day: { type: "number", description: "Kun hvis han vil ændre antal daglige påmindelser (0 = fra)" } } },
+  },
+  {
     name: "say_aloud",
     description: "Fnug kan TALE med sin egen stemme. Brug når Lasse beder dig sige/læse noget højt ('sig det', 'læs det op', 'hvordan udtales …'). Skriv den tekst der skal siges (kort).",
     input_schema: { type: "object", properties: { text: { type: "string", description: "Det der skal siges højt" } }, required: ["text"] },
@@ -1218,6 +1225,16 @@ async function runTool(name, input, env, ctx) {
     case "get_news": {
       const interests = (await memList(env)).filter((m) => m.cat === "præference").map((m) => m.text).slice(-8).join("; ");
       return newsBrief(env, { count: Math.min(Math.max(Number(input.count) || 5, 1), 8), interests });
+    }
+    case "brain_training": {
+      if (input.times_per_day !== undefined) {
+        const n = Math.max(0, Math.min(3, Math.round(Number(input.times_per_day) || 0)));
+        await env.FNUG.put("set:brain", String(n));
+        if (!input.mode) return { ok: true, times_per_day: n, note: n ? `Påmindelser ${n} gange om dagen` : "Påmindelser slået fra" };
+      }
+      const mode = input.mode === "daily" ? "daily" : "quick";
+      ctx.cards.push({ type: "app", uri: "neuromatrix://" + mode, icon: "🧠", title: mode === "daily" ? "Dagens udfordring" : "Hjernegymnastik", sub: mode === "daily" ? "10 opgaver i NeuroMatrix" : "3 hurtige opgaver i NeuroMatrix" });
+      return { ok: true, note: "Appen åbner NeuroMatrix nu. Svar med én kort, opmuntrende sætning." };
     }
     case "say_aloud": {
       const t = String(input.text || "").trim().slice(0, 600);
@@ -1526,7 +1543,7 @@ async function today(env) {
   const healthRaw = await env.FNUG.get("health:" + d);
   // Seneste beskeder (fra de sidste 2 døgn) – så de ikke forsvinder, når man trykker på dem
   const inbox = JSON.parse((await env.FNUG.get("inbox")) || "[]").slice(-20).reverse()
-    .map(({ id, at, title, body, link, items }) => ({ id, at, title, body, link: /^(https:\/\/|\.\/#|#)/.test(link || "") ? link : "", items }));
+    .map(({ id, at, title, body, link, items }) => ({ id, at, title, body, link: /^(https:\/\/|\.\/#|#|neuromatrix:\/\/)/.test(link || "") ? link : "", items }));
   const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
   const loc = JSON.parse((await env.FNUG.get("loc:last")) || "null") || { lat: env.HOME_LAT, lon: env.HOME_LON };
   const [reminders, prices, energy, news, wx] = await Promise.all([

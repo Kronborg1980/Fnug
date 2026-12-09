@@ -300,3 +300,16 @@ test("chat: nye beskeder får tidsstempel, så Fnug kan regne med tid", async ()
   assert.match(sent.contents.at(-1).parts[0].text, /^\[[^\]]+\d{2}[.:]\d{2}\] hvor længe siden\?$/);
   assert.equal(j.reply, "Hej", "Fnug skriver ikke tidsstempler i svaret");
 });
+
+test("hjernegymnastik: påmindelse åbner NeuroMatrix, én gang pr. tidspunkt, kan slås fra", async () => {
+  const env = makeEnv();
+  const { brainCron } = await import("../extras.mjs");
+  const a = await brainCron(env, { day: "2026-12-10", hm: "10:05" });
+  assert.equal(a.length, 1);
+  assert.equal(a[0].open, "neuromatrix://quick");
+  assert.equal((await brainCron(env, { day: "2026-12-10", hm: "10:10" })).length, 0, "ikke to gange");
+  assert.equal((await brainCron(env, { day: "2026-12-10", hm: "12:00" })).length, 0);
+  assert.equal((await brainCron(env, { day: "2026-12-10", hm: "14:31" })).length, 1);
+  await env.FNUG.put("set:brain", "0");
+  assert.equal((await brainCron(env, { day: "2026-12-10", hm: "19:31" })).length, 0, "slået fra");
+});
