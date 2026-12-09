@@ -25,6 +25,7 @@ Fnug består af **tre dele**: appen på telefonen, en lille server i Cloudflare 
 | `sw.js` | Service worker: offline-skal, push-beskeder, henter altid nyeste HTML. |
 | `worker.js` | Serveren: login (OAuth), Gmail, kalender, AI-chat med værktøjer, godkendelser. |
 | `extras.mjs` | Husk-liste, elpriser, Growatt, bil, push, GitHub, sprog og alle baggrundsjob. |
+| `lights.mjs` | Smart-lys via Govee: tænd, sluk, dæmp pr. rum. Kræver godkendelseskort. Secret: `GOVEE_API_KEY`. |
 | `news.mjs` | Nyheder: DR + færøske (Google News) RSS, morgenoverblik og breaking (højst 2/dag). |
 | `learning.mjs` | Selvlæring: 👍/👎 (👎 med kommentar → stil-regel), "kunne ikke"-log, søndagens forbedringsidéer. |
 | `memory.mjs` | Fnugs hukommelse: gem/ret/glem, dubletter, følsomt-filter, kommende datoer. |

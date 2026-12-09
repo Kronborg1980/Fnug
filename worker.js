@@ -14,6 +14,7 @@ import {
   carStatus, carCommand, inboxGet, hasListeners, tideTimes,
 } from "./extras.mjs";
 import { fetchNews, newsBrief } from "./news.mjs";
+import { controlLights } from "./lights.mjs";
 import { outfitFor } from "./outfit.mjs";
 import { cleanDevice, getCalls, getSms } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
@@ -1089,6 +1090,20 @@ TOOLS.push(
     },
   },
   {
+    name: "control_lights",
+    description: "Styr smart-lys (Govee): tænd, sluk eller dæmp. action: 'on', 'off' eller 'dim' (dim kræver brightness 1-100). room: rummets navn, fx 'stuen' – udelad eller 'alt' for alle lys. Kræver Lasses Ja i appen.",
+    input_schema: {
+      type: "object",
+      properties: {
+        reason: { type: "string", description: "Kort begrundelse på dansk (én sætning). Vises på godkendelseskortet." },
+        action: { type: "string", enum: ["on", "off", "dim"] },
+        room: { type: "string", description: "Rum, fx 'stuen' eller 'køkken'. Tom/'alt' = alle lys." },
+        brightness: { type: "integer", description: "Kun for dim: 1-100 (%)" },
+      },
+      required: ["action"],
+    },
+  },
+  {
     name: "show_workout",
     description: "Vis et træningspas som et flot kort med Lasses egne animerede MadBasen-figurer og en Start-knap (afspiller med nedtælling). Brug ALTID dette til træningsforslag i stedet for YouTube. Øvelser (id=navn): jj=Sprællemand (tid); squat=Squat (gentagelser); pushup=Armstrækning (gent.); kneepush=Armstrækning på knæ (gent.); crunch=Mavebøjning (gent.); plank=Planke (tid); mclimb=Bjergbestiger (tid); lunge=Udfaldsskridt (gent.); bridge=Bækkenløft (gent.); hknees=Høje knæløft (tid); legraise=Benløft (gent.); superman=Superman (gent.); wallsit=Vægsiddning (tid); calf=Tåhævninger (gent.); burpee=Burpees (gent.); sqjump=Squat-hop (gent.); flutter=Saksespark (tid); arms=Armcirkler (tid); fold=Fremadbøjning (tid); cobra=Kobra (tid). amt = antal gentagelser, eller sekunder for tids-øvelser. 3-8 øvelser." ,
     input_schema: { type: "object", properties: {
@@ -1191,7 +1206,7 @@ TOOLS.push(
   }
 );
 
-const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car", "build_feature"]);
+const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car", "control_lights", "build_feature"]);
 
 async function runTool(name, input, env, ctx) {
   const tz = tzOf(env);
@@ -1383,6 +1398,11 @@ function describeAction(name, a) {
       const txt = { cheap: `Lad når strømmen er billigst – færdig senest kl. ${carUntilLabel(a.until)}`, now: "Lad nu fra nettet (husbatteriet holder pause)", solar: "Lad med overskud fra solen", stop: "Stop opladningen" }[a.mode];
       return { icon: "🚗", title: who, lines: [txt, "Via din Growatt-app"], body: "" };
     }
+    case "control_lights": {
+      const where = a.room && !["alt", "alle"].includes(String(a.room).toLowerCase()) ? a.room : "alle lys";
+      const txt = { on: "Tænd", off: "Sluk", dim: `Dæm til ${a.brightness}%` }[a.action] || "Styr";
+      return { icon: "💡", title: "Lys", lines: [`${txt} – ${where}`, "Via Govee"], body: "" };
+    }
     case "build_feature":
       return { icon: "🛠️", title: "Lær noget nyt", lines: [a.title, "Fnug bygger det selv – du godkender det, før det går live"], body: a.spec || "" };
     case "delete_event":
@@ -1393,7 +1413,7 @@ function describeAction(name, a) {
 
 async function queuePending(name, input, env, ctx) {
   const id = crypto.randomUUID().slice(0, 12);
-  if (name !== "charge_car") {
+  if (name !== "charge_car" && name !== "control_lights") {
     try { const acc = await oneAccount(env, input.account); input = { ...input, account: acc.id, _label: `${accName(acc)}${acc.email ? " · " + acc.email : ""}` }; } catch {}
   }
   await env.FNUG.put("pending:" + id, JSON.stringify({ name, input }), { expirationTtl: 86400 });
@@ -1426,7 +1446,7 @@ async function executePending({ name, input }, env) {
     await audit(env, { kind: "handling", what: `${card.title}: ${(card.lines || []).slice(0, 2).join(" · ")}`, why: input.reason || "", ok: true });
     return { ok: true, message };
   } catch (e) {
-    await logError(env, name.includes("event") ? "calendar" : name === "charge_car" ? "car" : "gmail", e);
+    await logError(env, name.includes("event") ? "calendar" : name === "charge_car" ? "car" : name === "control_lights" ? "lights" : "gmail", e);
     await audit(env, { kind: "handling", what: `${card.title} (fejlede)`, why: input.reason || "", ok: false, err: String(e.message).slice(0, 160) });
     return { ok: false, message: e.message };
   }
@@ -1483,6 +1503,8 @@ async function runConfirmed(name, input, env) {
     const issue = await createBuildIssue(env, input);
     const what = String(input.title || "det").replace(/^🛠️\s*/, "");
     message = `🛠️ Fnug knokler nu på at lære "${what}" 🐹💪 Det tager typisk 5–15 minutter – jeg giver dig besked, når det er klar til, at du godkender det.`;
+  } else if (name === "control_lights") {
+    message = await controlLights(env, input);
   } else if (name === "charge_car") {
     const untilMs = input.mode === "cheap" ? carUntilMs(input.until, tz) : null;
     message = "🚗 " + (await carCommand(env, input, untilMs));
@@ -1821,6 +1843,7 @@ Regler:
 - Alarmer: "væk mig", "sæt en alarm", "timer" → set_alarm med det samme (ingen godkendelse). "Kl. 9" om morgenen = 09:00; er klokken allerede forbi, er det i morgen – det klarer ur-appen selv.
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
+- Lys: "tænd lyset i stuen", "sluk alt lys", "dæmp til 50%" → control_lights (action on/off/dim, room, brightness). Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GOVEE_API_KEY.
 - Tidevand: brug get_tides (standard Tórshavn). Sig tider og vandstand kort, og at det er en modelberegning (ikke til sejlads).
 - Solceller/batteri: brug get_house_energy og svar med tal (kW, %, kWh). Står der stale_minutes, så sig "for X min siden". Siger Growatt "én gang i minuttet", er det IKKE et nedbrud – sig bare "prøv igen om et minut". Er der overskud af sol, så foreslå at bruge strømmen nu.`;
 }
