@@ -1264,6 +1264,35 @@ async function openIdeas() {
 
 
 
+
+/* ================= Aqara ================= */
+async function openAqara() {
+  let st = {}; try { st = await call("/aqara/status", {}); } catch {}
+  if (!st.configured) {
+    openSheet(`<h3>🏠 Aqara</h3><p>Først skal Fnug have nøgler fra Aqara:</p>
+      <div class="hint">1. Log ind på <b>developer.aqara.com</b> med din Aqara-konto.<br>2. Opret et projekt (personligt brug) og vent på godkendelse.<br>3. Kopiér <b>App ID</b>, <b>Key ID</b> og <b>App Key</b> ind i Cloudflare som Secrets: <code>AQARA_APP_ID</code>, <code>AQARA_KEY_ID</code>, <code>AQARA_APP_KEY</code>.</div>
+      <div class="rowb"><button class="btn yes" id="aqClose">OK</button></div>`);
+    return ($("#aqClose").onclick = closeSheet);
+  }
+  openSheet(`<h3>🏠 Forbind Aqara</h3>${st.connected ? `<p>✓ Forbundet. Du kan forbinde igen herunder, hvis det driller.</p>` : `<p>Aqara sender en kode til din mail (eller sms).</p>`}
+    <input id="aqAcc" type="email" placeholder="Din Aqara-mail eller telefonnr." style="width:100%;margin:6px 0" value="${esc(store.get("fnug.aqaraAcc", ""))}">
+    <button class="btn peach" id="aqSend" style="width:100%">Send kode</button>
+    <div id="aqStep2" style="display:none;margin-top:10px"><input id="aqCode" inputmode="numeric" placeholder="Koden fra mailen" style="width:100%;margin:6px 0"><button class="btn yes" id="aqOk" style="width:100%">Forbind</button></div>
+    <div class="rowb">${st.connected ? `<button class="btn no" id="aqOff">Fjern forbindelse</button>` : ""}<button class="btn no" id="aqClose">Luk</button></div>`);
+  $("#aqClose").onclick = closeSheet;
+  if ($("#aqOff")) $("#aqOff").onclick = async () => { await call("/aqara/disconnect", {}); toast("Aqara fjernet"); closeSheet(); };
+  $("#aqSend").onclick = async (e) => {
+    const acc = $("#aqAcc").value.trim(); if (!acc) return;
+    e.target.disabled = true; store.set("fnug.aqaraAcc", acc);
+    try { await call("/aqara/code", { account: acc }); $("#aqStep2").style.display = ""; toast("📬 Kode sendt"); }
+    catch (err) { toast(err.message); } finally { e.target.disabled = false; }
+  };
+  $("#aqOk").onclick = async (e) => {
+    e.target.disabled = true;
+    try { await call("/aqara/connect", { account: $("#aqAcc").value.trim(), code: $("#aqCode").value.trim() }); toast("🏠 Aqara forbundet!"); closeSheet(); }
+    catch (err) { toast(err.message); e.target.disabled = false; }
+  };
+}
 /* ================= Andre apps (NeuroMatrix) ================= */
 async function openApp(uri) {
   if (!WB || !WB.openApp) return toast("Det virker kun i Fnug-appen på telefonen");
@@ -1562,6 +1591,7 @@ function openSettings() {
       <div class="acct"><span class="ic">🌤️</span><span class="nm">Vejr i widgetten<small id="sWxSub">Min placering</small></span><button class="btn peach" id="sWx">Skift</button></div>` : ""}
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
     <div class="acct"><span class="ic">📬</span><span class="nm">Besked om vigtige mails<small>Fnug opsummerer nye mails (ikke kl. 22–7)</small></span><button class="sw ${prefs.mailAlerts !== false ? "on" : ""}" id="sMail"></button></div>
+    <div class="acct"><span class="ic">🏠</span><span class="nm">Aqara<small id="sAqaraTxt">Sensorer, stik og scener</small></span><button class="btn peach" id="sAqara">Forbind</button></div>
     <div class="acct"><span class="ic">🧠</span><span class="nm">Hjernegymnastik<small>Påmindelse der åbner NeuroMatrix med 3 hurtige opgaver</small><span class="seg" id="sBrain">${[0, 1, 2, 3].map((n) => `<button data-n="${n}" class="${(prefs.brain ?? 3) === n ? "on" : ""}">${n ? n + "×" : "Fra"}</button>`).join("")}</span></span><button class="btn peach" id="sBrainGo">Start</button></div>
     <div class="acct"><span class="ic">📰</span><span class="nm">Nyheder<small>Morgennyheder kl. 7 og breaking news (højst 4 om dagen, ikke om natten)</small></span><button class="sw ${prefs.newsAlerts !== false ? "on" : ""}" id="sNews"></button></div>
     <div class="acct"><span class="ic">🔋</span><span class="nm">Besked om batteri og bil<small>Når husbatteriet lader/er fuldt, og når bilen lader</small></span><button class="sw ${prefs.energyAlerts !== false ? "on" : ""}" id="sEnergy"></button></div>
@@ -1611,6 +1641,8 @@ function openSettings() {
   }
   if (WB && WB.hasWidget) WB.hasWidget().then((r) => { if (r && r.count > 0) { $("#sWidget").style.display = "none"; $("#sWidgetOk").style.display = ""; } }).catch(() => {});
   $("#sBrainGo").onclick = () => openApp("neuromatrix://quick");
+  $("#sAqara").onclick = openAqara;
+  call("/aqara/status", {}).then((r) => { if (r.connected) { $("#sAqara").textContent = "Forbundet ✓"; $("#sAqaraTxt").textContent = "Spørg fx: hvor varmt er der i stuen?"; } else if (!r.configured) $("#sAqaraTxt").textContent = "Kræver Aqara-nøgler i Cloudflare først"; }).catch(() => {});
   $("#sBrain").querySelectorAll("button").forEach((b) => (b.onclick = async () => {
     prefs.brain = Number(b.dataset.n); store.set("fnug.prefs", prefs);
     $("#sBrain").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));

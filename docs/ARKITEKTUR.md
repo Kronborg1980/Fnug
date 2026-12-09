@@ -80,3 +80,4 @@ Alle job kører gennem `guard()`, så en fejl i ét job ikke stopper de andre og
 3. Workflow **"Fnug bygger"** starter Claude (`CLAUDE_CODE_OAUTH_TOKEN` eller `ANTHROPIC_API_KEY` i GitHub-secrets). Claude følger `CLAUDE.md`, bygger på en `claude/…`-gren, skriver tests og laver en pull request.
 4. Testene kører automatisk på PR'en. Fnug sender en push, når forslaget er klar.
 5. **Du** læser og merger PR'en på GitHub → Cloudflare deployer. Intet går live uden dit merge.
+- `aqara.mjs` – Aqara Open API (sensorer, stik, scener). Secrets: `AQARA_APP_ID`, `AQARA_KEY_ID`, `AQARA_APP_KEY` (+ valgfri `AQARA_REGION`, standard `ger`). Lasses token ligger krypteret i KV `aqara:token`. Styring kræver godkendelseskort.
