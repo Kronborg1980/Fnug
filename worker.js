@@ -847,13 +847,32 @@ async function createEvent(env, a, tz) {
   });
 }
 
+// Eksisterende deltagere først, derefter nye (uden dubletter, kun gyldige mailadresser)
+export function mergeAttendees(existing, added) {
+  const out = [];
+  const seen = new Set();
+  for (const e of [...(existing || []), ...(added || [])]) {
+    const m = String(e || "").trim();
+    const k = m.toLowerCase();
+    if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(m) || seen.has(k)) continue;
+    seen.add(k);
+    out.push(m);
+  }
+  return out;
+}
+
 async function updateEvent(env, a, tz) {
   const acc = await oneAccount(env, a.account);
   const id = encodeURIComponent(a.id);
   let { start, end } = eventTimes(a);
   if (start && !end) end = plusHour(start, tz);
+  const invite = toList(a.attendees);
   if (acc.type === "microsoft") {
     const body = {};
+    if (invite.length) {
+      const old = await api(acc, env, `${GRAPH}/events/${id}?$select=attendees`);
+      body.attendees = mergeAttendees((old?.attendees || []).map((x) => x.emailAddress?.address), invite).map((address) => ({ emailAddress: { address }, type: "required" }));
+    }
     if (a.title) body.subject = a.title;
     if (a.location) body.location = { displayName: a.location };
     if (start) {
@@ -864,6 +883,13 @@ async function updateEvent(env, a, tz) {
     return api(acc, env, `${GRAPH}/events/${id}`, { method: "PATCH", body });
   }
   const body = {};
+  if (invite.length) {
+    const old = await api(acc, env, `${GCAL}/${id}`);
+    const had = old?.attendees || [];
+    const haveSet = new Set(had.map((x) => String(x.email || "").toLowerCase()));
+    const extra = mergeAttendees([], invite).filter((e) => !haveSet.has(e.toLowerCase()));
+    body.attendees = [...had, ...extra.map((email) => ({ email }))];
+  }
   if (a.title) body.summary = a.title;
   if (a.location) body.location = a.location;
   if (start) {
@@ -997,6 +1023,7 @@ const TOOLS = [
         start: { type: "string", description: TIME_DESC },
         end: { type: "string", description: TIME_DESC },
         location: { type: "string" },
+        attendees: { type: "array", items: { type: "string" }, description: "Mailadresser der tilføjes og får en kalenderinvitation (eksisterende deltagere beholdes)" },
       },
       required: ["account", "id", "current_title"],
     },
@@ -1306,7 +1333,7 @@ function describeAction(name, a) {
       return {
         icon: "📅",
         title: "Ny aftale",
-        lines: [a.title, when(a.start, a.end), a.location ? `📍 ${a.location}` : null, `Kalender: ${acct}`].filter(Boolean),
+        lines: [a.title, when(a.start, a.end), a.location ? `📍 ${a.location}` : null, toList(a.attendees).length ? `Inviter: ${toList(a.attendees).join(", ")}` : null, `Kalender: ${acct}`].filter(Boolean),
         body: a.description || "",
       };
     case "update_event":
@@ -1318,6 +1345,7 @@ function describeAction(name, a) {
           a.title ? `Ny titel: ${a.title}` : null,
           a.start ? `Ny tid: ${when(a.start, a.end)}` : null,
           a.location ? `Nyt sted: ${a.location}` : null,
+          toList(a.attendees).length ? `Inviter: ${toList(a.attendees).join(", ")}` : null,
           `Kalender: ${acct}`,
         ].filter(Boolean),
         body: "",
@@ -1744,6 +1772,7 @@ Når du søger mails/aftaler uden at han nævner en konto, så brug alle. Svarer
 
 Regler:
 - Brug værktøjerne til at finde fakta. Gæt aldrig på indholdet af mails eller aftaler.
+- Skal nogen inviteres til en aftale, så brug attendees i create_event, eller update_event på en eksisterende aftale (find id med kalenderopslag først). Deltagerne får en kalenderinvitation, når ${name} har godkendt.
 - send_email, create_event, update_event, delete_event og charge_car udføres IKKE med det samme. Udfyld altid reason med en kort begrundelse (fx "Svar på Mettes spørgsmål om torsdag"). De bliver et kort i appen, hvor ${name} trykker "Ja". Sig fx "Jeg har lagt den klar – tryk Ja for at sende." Sig aldrig at noget er sendt, oprettet eller slettet før det er godkendt.
 - Skriver du mails for ${name}, så skriv i hans navn og på samme sprog som den mail, der svares på.
 - Tider uden tidszone er lokal tid (${tz}).
