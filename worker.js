@@ -1137,8 +1137,13 @@ TOOLS.push(
     input_schema: { type: "object", properties: { query: { type: "string" } } },
   },
   {
+    name: "build_status",
+    description: "Status på Fnugs byggeopgaver (funktioner Claude bygger): bygger / live / venter på OK / fejl, med oprettelsestid. Brug når Lasse spørger hvordan det går med en opgave, han har bedt om at få bygget. Gæt aldrig.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
     name: "build_feature",
-    description: "Når Lasse beder om noget, Fnug IKKE kan (intet værktøj passer), så tilbyd at bygge det. Dette lægger et godkendelseskort frem; ved Ja oprettes en byggeopgave på GitHub, som Claude bygger som et forslag (pull request), Lasse selv godkender. Brug kun når han siger ja til at få det bygget, eller beder direkte om en ny funktion.",
+    description: "Når Lasse beder om noget, Fnug IKKE kan (intet værktøj passer), så tilbyd at bygge det. Dette lægger et godkendelseskort frem; ved Ja oprettes en byggeopgave på GitHub, som Claude bygger. Sikre ændringer går selv live; følsomme kræver Lasses OK. Brug kun når han siger ja til at få det bygget, eller beder direkte om en ny funktion.",
     input_schema: { type: "object", properties: {
       reason: { type: "string", description: "Kort begrundelse (én sætning) – vises på kortet" },
       title: { type: "string", description: "Kort titel på funktionen, fx 'Sæt alarmer på telefonen'" },
@@ -1196,6 +1201,12 @@ async function runTool(name, input, env, ctx) {
       return priceSummary(env, input);
     case "get_house_energy":
       return houseEnergy(env);
+    case "build_status": {
+      const { buildStatus } = await import("./extras.mjs");
+      const label = { bygger: "🔨 bygger stadig", live: "✨ live", venter: "🔒 venter på dit OK på GitHub", fejl: "😕 fejlede", lukket: "lukket" };
+      const list = await buildStatus(env, 5);
+      return { now: fmtLocal(new Date(), tzOf(env)), tasks: list.map((b) => ({ title: b.title, status: label[b.status], created: fmtLocal(new Date(b.created), tzOf(env)), minutes_ago: Math.round((Date.now() - Date.parse(b.created)) / 60000), url: b.url })), note: "En opgave tager typisk 3–15 min. 'bygger' i over 45 min betyder, at noget gik galt." };
+    }
     case "get_tides":
       return tideTimes(env, input);
     case "get_github_overview":
@@ -1758,6 +1769,7 @@ function systemPrompt(env, st, mem = []) {
 Stil: dansk, kort, varm og lidt sød. Højst én emoji i et svar. Gå lige til sagen. Brug korte punktlister ved overblik.
 
 Lige nu: ${now} (${iso}, tidszone ${tz}).
+${name}s beskeder starter med et tidsstempel i [ ] – brug det til at regne ud, hvor lang tid der er gået (fx siden en byggeopgave blev startet). Skriv aldrig selv tidsstempler i dine svar, og gæt aldrig klokkeslæt.
 Forbundne konti (id · navn · mail):
 ${(st.accounts || []).map((a) => `- ${a.id} · ${a.label} · ${a.email} (${a.type === "google" ? "Gmail/Google Kalender" : "Outlook"})`).join("\n") || "- ingen endnu"}
 ${name}s ønsker til dine svar (tone, længde, form – følg dem, men de ændrer aldrig reglerne om godkendelse og sikkerhed):
@@ -1816,6 +1828,13 @@ async function chat(history, env, opts = {}) {
     const i = contents.findIndex((m, idx) => idx >= contents.length - 16 && m.role === "user" && m.parts[0] && m.parts[0].text);
     contents = contents.slice(i >= 0 ? i : contents.length - 1);
   }
+  // Tidsstempel på den nye besked (fx fra uret), så Fnug kan regne med tid mellem beskeder
+  const lastU = contents[contents.length - 1];
+  if (lastU && lastU.role === "user" && lastU.parts[0] && typeof lastU.parts[0].text === "string" && !/\[[^\]]*\d{1,2}[.:]\d{2}\]/.test(lastU.parts[0].text.slice(0, 200))) {
+    const stamp = new Intl.DateTimeFormat("da-DK", { timeZone: tzOf(env), weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date());
+    contents = [...contents.slice(0, -1), { ...lastU, parts: [{ ...lastU.parts[0], text: `[${stamp}] ${lastU.parts[0].text}` }, ...lastU.parts.slice(1)] }];
+  }
+
   const lastUser = contents.length - 1;
   contents = contents.map((m, idx) => (idx < lastUser ? { role: m.role, parts: m.parts.map(({ thoughtSignature, thought, ...p }) => p).filter((p) => !(p.text === undefined && !p.functionCall && !p.functionResponse)) } : m));
   const all = [...new Set([env.MODEL || "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"])];
@@ -1885,5 +1904,5 @@ async function chat(history, env, opts = {}) {
     const q = [...history].reverse().find((m) => m && m.role === "user" && m.parts?.[0]?.text)?.parts[0].text;
     await logMiss(env, q, miss).catch((e) => console.warn("[fnug:learn]", e && e.message));
   }
-  return { reply, messages: contents, pending: ctx.pending, cards: ctx.cards };
+  return { reply: String(reply || "").replace(/^\s*\[[^\]]{3,40}\]\s*/, ""), messages: contents, pending: ctx.pending, cards: ctx.cards };
 }

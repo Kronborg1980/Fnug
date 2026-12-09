@@ -579,7 +579,31 @@ export async function buildPrCron(env) {
       }
     }
   } catch (e) { console.warn("[fnug:github] PR-tjek fejlede", e && e.message); }
+  // Byggeopgaver: workflowet sætter label fnug-live / fnug-venter / fnug-fejl på issuet
+  try {
+    for (const b of await buildStatus(env, 8)) {
+      const st = b.status;
+      if (!["live", "venter", "fejl"].includes(st) || Date.now() - Date.parse(b.updated) > 3 * 86400e3) continue;
+      const key = `gh:issue:${b.number}:${st}`;
+      if (await env.FNUG.get(key)) continue;
+      await env.FNUG.put(key, "1", { expirationTtl: 30 * 86400 });
+      if (st === "live") out.push({ title: "✨ Fnug har lært noget nyt", body: `${b.title} – prøv det i chatten`, tag: "live-i" + b.number, url: "./" });
+      else if (st === "venter") out.push({ title: "🛠️ Fnug venter på dit OK", body: `${b.title} – rører noget følsomt, så du skal godkende på GitHub`, tag: "wait-i" + b.number, url: b.url });
+      else out.push({ title: "😕 Fnug kunne ikke bygge det", body: `${b.title} – se forklaringen på GitHub`, tag: "fail-i" + b.number, url: b.url });
+    }
+  } catch (e) { console.warn("[fnug:github] issue-tjek fejlede", e && e.message); }
   return out;
+}
+
+// Status på Fnugs byggeopgaver (til build_status-værktøjet og notifikationer)
+export async function buildStatus(env, n = 5) {
+  const repo = env.FNUG_REPO || "Kronborg1980/Fnug";
+  const list = await gh(env, `/repos/${repo}/issues?labels=fnug-byg&state=all&sort=created&direction=desc&per_page=${n}`);
+  return (list || []).map((i) => {
+    const labels = (i.labels || []).map((l) => l.name);
+    const status = labels.includes("fnug-live") ? "live" : labels.includes("fnug-venter") ? "venter" : labels.includes("fnug-fejl") ? "fejl" : i.state === "closed" ? "lukket" : "bygger";
+    return { number: i.number, title: String(i.title || "").replace(/^🛠️\s*/, ""), status, created: i.created_at, updated: i.updated_at, url: i.html_url };
+  });
 }
 
 

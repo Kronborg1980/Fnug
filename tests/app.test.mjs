@@ -92,7 +92,7 @@ test("app og worker har samme tøj-regel", async () => {
 
 test("update_event kan invitere deltagere og viser dem på kortet", async () => {
   const { mergeAttendees } = await import("../worker.js");
-  assert.deepEqual(mergeAttendees(["a@x.dk"], ["A@x.dk", "muhre93@gmail.com", "ugyldig"]), ["a@x.dk", "muhre93@gmail.com"]);
+  assert.deepEqual(mergeAttendees(["a@x.dk"], ["A@x.dk", "bo@eksempel.dk", "ugyldig"]), ["a@x.dk", "bo@eksempel.dk"]);
   const w = read("worker.js");
   assert.match(w, /name: "update_event"[\s\S]*?attendees:[\s\S]*?required: \["account", "id", "current_title"\]/);
   assert.match(w, /Inviter: /);

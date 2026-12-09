@@ -290,3 +290,13 @@ test("beskeder: tryk på en notifikation åbner selve beskeden i appen (og nyhed
   const inbox = JSON.parse(await env.FNUG.get("inbox"));
   assert.equal(inbox[0].items[0].link, "https://dr.dk/a");
 });
+
+test("chat: nye beskeder får tidsstempel, så Fnug kan regne med tid", async () => {
+  const env = makeEnv({ GEMINI_API_KEY: "x" });
+  let sent;
+  fm = mockFetch([{ match: /generativelanguage/, reply: (u, o) => { sent = JSON.parse(o.body); return new Response(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "[ons. 9. dec. 16.40] Hej" }] } }] })); } }]);
+  const r = await call(env, "/chat", { body: { messages: [{ role: "user", parts: [{ text: "hvor længe siden?" }] }] } });
+  const j = await r.json();
+  assert.match(sent.contents.at(-1).parts[0].text, /^\[[^\]]+\d{2}[.:]\d{2}\] hvor længe siden\?$/);
+  assert.equal(j.reply, "Hej", "Fnug skriver ikke tidsstempler i svaret");
+});

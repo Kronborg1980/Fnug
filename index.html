@@ -130,6 +130,9 @@ header{position:relative;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;d
 .grp.red{color:var(--red)}
 
 /* ---------- Chat ---------- */
+.daysep{align-self:center;font-size:12px;font-weight:800;color:var(--soft);background:var(--card);padding:3px 12px;border-radius:99px;margin:8px 0 2px;opacity:.9}
+.ts{display:block;text-align:right;font-size:11px;font-weight:700;opacity:.55;margin-top:4px;line-height:1}
+.msg.user .ts{color:#fff}
 .msg{max-width:86%;padding:10px 14px;border-radius:18px;line-height:1.45;font-size:15px;word-wrap:break-word;animation:pop .25s ease-out}
 .msg.user{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:6px}
 .msg.bot{align-self:flex-start;background:var(--card);box-shadow:var(--shadow);border-bottom-left-radius:6px}
@@ -1029,11 +1032,30 @@ async function speak(text, force) {
 }
 
 /* ================= CHAT ================= */
+function addView(x) { if (x && !x.at) x.at = Date.now(); view.push(x); return x; }
+// Tidsstempel til Fnug, så den kan regne med tid ("for 25 min siden")
+function stampNow() { return new Date().toLocaleString("da-DK", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+function dayLabel(at) {
+  const d = new Date(at), t = new Date(); const y = new Date(); y.setDate(t.getDate() - 1);
+  if (d.toDateString() === t.toDateString()) return "I dag";
+  if (d.toDateString() === y.toDateString()) return "I går";
+  return d.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" });
+}
+const hhmm = (at) => new Date(at).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
 function renderChat() {
   const chat = $("#vChat");
   chat.innerHTML = "";
-  if (!view.length) view.push({ type: "bot", text: `Hej ${NAME}! Spørg mig om mail, kalender, husk-listen eller strøm. Du kan også trykke 🎙️ og tale til mig.` });
-  for (const v of view) chat.appendChild(renderItem(v));
+  if (!view.length) addView({ type: "bot", text: `Hej ${NAME}! Spørg mig om mail, kalender, husk-listen eller strøm. Du kan også trykke 🎙️ og tale til mig.` });
+  let lastDay = "";
+  for (const v of view) {
+    if (v.at) {
+      const dl = new Date(v.at).toDateString();
+      if (dl !== lastDay) { lastDay = dl; const sep = document.createElement("div"); sep.className = "daysep"; sep.textContent = dayLabel(v.at); chat.appendChild(sep); }
+    }
+    const el = renderItem(v);
+    if (v.at) { const ts = document.createElement("span"); ts.className = "ts"; ts.textContent = hhmm(v.at); (el.classList.contains("fbwrap") ? el.firstChild : el).appendChild(ts); }
+    chat.appendChild(el);
+  }
   if (busy) { const t = document.createElement("div"); t.className = "typing"; t.innerHTML = "<i></i><i></i><i></i>"; chat.appendChild(t); }
   requestAnimationFrame(() => (chat.scrollTop = chat.scrollHeight));
 }
@@ -1099,22 +1121,22 @@ async function send(text) {
   if (!text || busy) return;
   if (!cfg.url) return openSetup();
   if (tab !== "vChat") setTab("vChat");
-  view.push({ type: "user", text });
-  let content = text;
-  if (notes.length) { content = `(Note fra appen: ${notes.join(" ")})\n\n${text}`; notes = []; }
+  addView({ type: "user", text });
+  let content = `[${stampNow()}] ${text}`;
+  if (notes.length) { content = `(Note fra appen: ${notes.join(" ")})\n\n${content}`; notes = []; }
   busy = true; mood("thinking"); renderChat();
   try {
     const r = await call("/chat", { messages: [...convo, { role: "user", parts: [{ text: content }] }], device: await deviceSnapshot() });
     convo = trimHistory(r.messages || []);
     const lastQ = [...view].reverse().find((x) => x.type === "user");
-    if (r.reply) { view.push({ type: "bot", text: r.reply, q: lastQ ? lastQ.text.slice(0, 200) : "" }); if (!(r.cards || []).some((c) => c.type === "speak")) speak(r.reply); }
-    for (const p of r.pending || []) view.push({ type: "action", ...p });
-    for (const c of r.cards || []) { const card = { ...c, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }; view.push(card); if (card.type === "alarm") runAlarm(card); if (card.type === "speak") speak(card.text, true); }
+    if (r.reply) { addView({ type: "bot", text: r.reply, q: lastQ ? lastQ.text.slice(0, 200) : "" }); if (!(r.cards || []).some((c) => c.type === "speak")) speak(r.reply); }
+    for (const p of r.pending || []) addView({ type: "action", ...p });
+    for (const c of r.cards || []) { const card = { ...c, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }; addView(card); if (card.type === "alarm") runAlarm(card); if (card.type === "speak") speak(card.text, true); }
     busy = false; mood("happy");
     if (/_reminder/.test(JSON.stringify((r.messages || []).slice(-4)))) loadReminders();
   } catch (e) {
     busy = false; mood(baseMood());
-    view.push({ type: "err", text: "Ups: " + e.message });
+    addView({ type: "err", text: "Ups: " + e.message });
   }
   save(); renderChat();
 }
@@ -1125,12 +1147,12 @@ async function decide(v, yes, btn) {
       mood("thinking");
       const r = await call("/confirm", { id: v.id });
       v.state = r.ok ? "✓ " + r.message : "⚠️ " + r.message;
-      notes.push(`${NAME} godkendte "${v.title}" (${(v.lines || [])[0] || ""}) – ${r.ok ? "udført" : "ikke udført"}.`);
+      notes.push(`${NAME} godkendte "${v.title}" (${(v.lines || [])[0] || ""}) [${stampNow()}] – ${r.ok ? "udført" : "ikke udført"}.`);
       mood("happy");
     } else {
       await call("/cancel", { id: v.id });
       v.state = "Annulleret";
-      notes.push(`${NAME} afviste "${v.title}" (${(v.lines || [])[0] || ""}).`);
+      notes.push(`${NAME} afviste "${v.title}" (${(v.lines || [])[0] || ""}) [${stampNow()}].`);
       mood(baseMood());
     }
   } catch (e) { v.state = "⚠️ " + e.message; mood(baseMood()); }

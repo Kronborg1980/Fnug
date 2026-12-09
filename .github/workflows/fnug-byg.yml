@@ -50,52 +50,54 @@ jobs:
             2. Byg den mindste løsning der virker. Genbrug eksisterende mønstre (værktøj i TOOLS + case i runTool, kort i appen, WRITE_TOOLS for alt der ændrer noget).
             3. Skriv tests i tests/ og kør `npm test` til alt er grønt.
             4. Opdater docs/ARKITEKTUR.md hvis du tilføjer filer eller KV-nøgler.
-            5. Lav en pull request på dansk: hvad er bygget, hvordan Lasse bruger det, og hvilke Secrets/indstillinger han evt. skal tilføje. Skriv "Closes #${{ github.event.issue.number }}".
+            5. Commit og push til din gren (claude/issue-…). Lav IKKE en pull request – workflowet tager sig af resten. Skriv til sidst en kort dansk kommentar på issuet: hvad er bygget, hvordan Lasse bruger det, og hvilke Secrets/indstillinger han evt. skal tilføje.
 
             Kan opgaven ikke bygges sikkert (fx kræver adgang Fnug ikke må have), så byg intet og forklar hvorfor i en kommentar på issuet.
           claude_args: >-
             --max-turns 60
-            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(npm test),Bash(npm test:*),Bash(node:*),Bash(git:*),Bash(gh pr:*),Bash(ls:*)"
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(npm test),Bash(npm test:*),Bash(node:*),Bash(git:*),Bash(gh issue comment:*),Bash(ls:*)"
 
       # Claude skubber sin gren – her laves forslaget (pull request) automatisk, så Lasse kan godkende det
-      - name: Lav forslag til Lasse
+      # GitHub tillader ikke at Actions laver pull requests i dette repo, så Fnug merger selv
+      # sikre ændringer direkte til main, og beder om Lasses OK på issuet for resten.
+      # Status vises som label på issuet (fnug-live / fnug-venter / fnug-fejl), som Fnug-workeren læser.
+      - name: Live hvis sikker – ellers bed om OK
         if: success()
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ github.event.issue.number }}
           TITLE: ${{ github.event.issue.title }}
+          REPO: ${{ github.repository }}
         run: |
           BR=$(git ls-remote --heads origin "claude/issue-${ISSUE}-*" | tail -1 | sed 's#.*refs/heads/##')
-          if [ -z "$BR" ]; then echo "Ingen gren – Claude byggede ikke noget"; exit 0; fi
-          if [ "$(gh pr list --head "$BR" --json number --jq length)" != "0" ]; then echo "Forslaget findes allerede"; exit 0; fi
-          gh pr create --head "$BR" --base main --title "${TITLE}" --body "Closes #${ISSUE}
+          if [ -z "$BR" ]; then
+            gh issue edit "$ISSUE" --add-label fnug-fejl || true
+            echo "Ingen gren – Claude byggede ikke noget"; exit 0
+          fi
+          cp scripts/safe-change.mjs /tmp/safe-change.mjs
+          git config user.name "Fnug (Claude)"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin main "$BR"
+          git checkout -q "origin/$BR"
+          if node /tmp/safe-change.mjs origin/main HEAD > /tmp/safe.txt && npm test; then
+            git checkout -q -B main origin/main
+            git merge --squash "origin/$BR"
+            git commit -q -m "🛠️ ${TITLE} (Fnug byggede selv, #${ISSUE})"
+            git push origin main
+            git push origin --delete "$BR" || true
+            gh issue edit "$ISSUE" --add-label fnug-live
+            gh issue close "$ISSUE" --comment "✨ Sikker ændring og grønne tests – den er gået live automatisk. Fnug kan nu noget nyt 🐹"
+          else
+            gh issue edit "$ISSUE" --add-label fnug-venter
+            gh issue comment "$ISSUE" --body "🔒 **Venter på din godkendelse**, fordi ændringen rører noget følsomt (eller en test fejler):
+          $(sed 's/^/> /' /tmp/safe.txt)
 
-          Fnug har bygget dette selv med Claude 🐹 Se Claudes forklaring på opgave #${ISSUE}.
+          1. Åbn https://github.com/${REPO}/compare/main...${BR}
+          2. Tryk **Create pull request** og derefter **Merge pull request**, hvis den ser rigtig ud."
+          fi
 
-          **Godkend:** tryk *Merge pull request* nedenfor. **Afvis:** tryk *Close pull request*.
-
-          🤖 Generated with [Claude Code](https://claude.com/claude-code)"
-
-      # Sikker ændring (kun læsning, rører ikke sikkerhed/login/godkendelser)? → live med det samme
-      - name: Automatisk live hvis sikker
-        if: success()
+      - name: Marker fejl
+        if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ github.event.issue.number }}
-        run: |
-          BR=$(git ls-remote --heads origin "claude/issue-${ISSUE}-*" | tail -1 | sed 's#.*refs/heads/##')
-          [ -z "$BR" ] && exit 0
-          # Tjekket køres fra main (betroet) – ikke fra Claudes gren, så det ikke kan snydes
-          cp scripts/safe-change.mjs /tmp/safe-change.mjs
-          git fetch -q origin main "$BR"
-          git checkout -q "origin/$BR"
-          if node /tmp/safe-change.mjs origin/main HEAD > /tmp/safe.txt; then
-            npm test
-            gh pr merge "$BR" --squash --delete-branch
-            gh issue comment "$ISSUE" --body "✨ Sikker ændring (kun læsning) og grønne tests – den er gået live automatisk. Fnug kan nu noget nyt 🐹"
-          else
-            gh pr comment "$BR" --body "🔒 **Venter på din godkendelse**, fordi ændringen rører noget følsomt:
-          $(sed 's/^/> /' /tmp/safe.txt)
-
-          Læs den igennem, og tryk *Merge pull request* hvis den ser rigtig ud."
-          fi
+        run: gh issue edit "$ISSUE" --add-label fnug-fejl || true
