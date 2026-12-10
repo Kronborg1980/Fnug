@@ -1337,7 +1337,7 @@ async function loadDevices(el, query) {
   const hidden = r.hidden || [];
   html += items.length ? `<div class="rowb" style="margin-top:8px"><button class="btn no" data-all="0">Sluk alle</button><button class="btn yes" data-all="1">Tænd alle</button></div>` : "";
   html += `<div class="dfoot"><span>${esc(info)}</span><button class="lnk" data-edit="1">✏️ Grupper</button></div>`;
-  if (hidden.length || (r.errors || []).length) html += `<details class="dhid"><summary>Vises ikke (${hidden.length})</summary>${(r.errors || []).map((e) => `<div class="dhr">⚠️ ${esc(e)}</div>`).join("")}${hidden.map((h) => `<div class="dhr"><b>${esc(h.name)}</b> – ${esc(h.why)}</div>`).join("")}${st.goveeOn ? `<div class="dhr">Govee-lys der kun bruger Bluetooth, og grupper fra Govee-appen, kan Govee ikke dele med andre apps.</div>` : ""}</details>`;
+  if (hidden.length || (r.errors || []).length) html += `<details class="dhid"${(r.errors || []).length ? " open" : ""}><summary>Vises ikke (${hidden.length})</summary>${(r.errors || []).map((e) => `<div class="dhr">⚠️ ${esc(e)}</div>`).join("")}${hidden.map((h) => `<div class="dhr"><b>${esc(h.name)}</b> – ${esc(h.why)}</div>`).join("")}${st.aqaraOn ? `<div class="dhr"><button class="lnk" data-aqdbg="1">🔧 Vis Aqara-detaljer</button></div>` : ""}${st.goveeOn ? `<div class="dhr">Govee-lys der kun bruger Bluetooth, og grupper fra Govee-appen, kan Govee ikke dele med andre apps.</div>` : ""}</details>`;
   list.innerHTML = html;
   list.querySelectorAll(".drow").forEach((rowEl) => {
     const d = all.find((x) => x.key === rowEl.dataset.k);
@@ -1356,6 +1356,11 @@ async function loadDevices(el, query) {
     await Promise.all(items.filter((d) => d.online !== false && d.on !== on).map((d) => set(d, { on })));
     toast(on ? "💡 Tændt" : "🌙 Slukket"); loadDevices(el, query);
   }));
+  const dbg = list.querySelector("[data-aqdbg]");
+  if (dbg) dbg.onclick = async () => {
+    try { const j = await call("/aqara/debug", {}); openSheet(`<h3>🔧 Aqara-detaljer</h3><p class="sub">Send et billede af dette til Claude</p><pre style="white-space:pre-wrap;font-size:11px;line-height:1.35;max-height:60vh;overflow:auto">${esc(JSON.stringify(j, null, 1))}</pre><div class="rowb"><button class="btn yes" id="dbgC">Luk</button></div>`); $("#dbgC").onclick = closeSheet; }
+    catch (e) { toast(e.message); }
+  };
   list.querySelector("[data-edit]").onclick = () => editGroups(all, groups, () => loadDevices(el, query));
 }
 

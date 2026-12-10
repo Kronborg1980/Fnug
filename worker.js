@@ -16,7 +16,7 @@ import {
 import { fetchNews, newsBrief } from "./news.mjs";
 import { controlLights } from "./lights.mjs";
 import { allDevices, getGroups, saveGroups, setDevice, findGroup, groupSet } from "./groups.mjs";
-import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl } from "./aqara.mjs";
+import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl, aqaraDebug } from "./aqara.mjs";
 import { outfitFor } from "./outfit.mjs";
 import { cleanDevice, getCalls, getSms } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
@@ -135,6 +135,8 @@ export default {
           await audit(env, { kind: "handling", what: `${body.name || "Enhed"}: ${body.on === true ? "tændt" : body.on === false ? "slukket" : "lysstyrke " + body.bri + "%"}`, why: "Trykket i appen", ok: true });
           return json(r, 200, cors);
         }
+        case "/aqara/debug":
+          return json(await aqaraDebug(env), 200, cors);
         case "/aqara/status":
           return json(await aqaraStatus(env), 200, cors);
         case "/aqara/code":

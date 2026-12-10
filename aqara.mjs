@@ -204,15 +204,36 @@ export async function aqaraSwitches(env) {
     if (!sw.length) hidden.push({ name: d.name, room: d.room, why: infoErr ? "Aqara-fejl: " + infoErr : Object.keys(info).length ? "sensor – kan ikke tændes/slukkes" : "ukendt model (" + d.model + ")" });
     sw.forEach((res, i) => out.push({ kind: "aqara", id: d.id, res, name: d.name + (sw.length > 1 ? ` (${i + 1})` : ""), room: d.room, online: d.online, on: null }));
   }
-  if (out.length) {
-    const vals = await call(env, "query.resource.value", { resources: [...new Set(out.map((o) => o.id))].map((id) => ({ subjectId: id, resourceIds: out.filter((o) => o.id === id).map((o) => o.res) })) }, at).catch(() => []);
-    for (const o of out) { const v = (vals || []).find((x) => x.subjectId === o.id && x.resourceId === o.res); if (v) o.on = String(v.value) === "1"; }
+  let valErr = "";
+  const ids = [...new Set(out.map((o) => o.id))];
+  for (let i = 0; i < ids.length; i += 10) { // små bidder – Aqara afviser store forespørgsler
+    const chunk = ids.slice(i, i + 10);
+    let vals = await call(env, "query.resource.value", { resources: chunk.map((id) => ({ subjectId: id, resourceIds: out.filter((o) => o.id === id).map((o) => o.res) })) }, at).catch((e) => { valErr = e.message; return null; });
+    if (!vals) vals = await call(env, "query.resource.value", { resources: chunk.map((id) => ({ subjectId: id })) }, at).catch((e) => { valErr = e.message; return []; });
+    for (const o of out.filter((x) => chunk.includes(x.id))) {
+      const v = (vals || []).find((x) => x.subjectId === o.id && x.resourceId === o.res);
+      if (v) o.on = String(v.value) === "1";
+    }
   }
-  return { items: out, hidden, total: devices.length };
+  return { items: out, hidden, total: devices.length, error: valErr && out.every((o) => o.on == null) ? "kunne ikke læse status: " + valErr : undefined };
 }
 export async function aqaraSet(env, { id, res, on } = {}) {
   if (!id || !/^4\.\d+\.85$/.test(String(res || ""))) throw new Error("Mangler enhed");
   const at = await token(env);
   await call(env, "write.resource.device", [{ subjectId: id, resources: [{ resourceId: res, value: on ? "1" : "0" }] }], at);
   return { ok: true };
+}
+
+// Fejlfinding: hvad siger Aqara om de første lys/kontakter (model, ressourcer, værdier)
+export async function aqaraDebug(env) {
+  const { at, devices } = await aqaraDevices(env);
+  const pick = devices.filter((d) => /light|switch|plug|ctrl|relay|bulb|lamp|dimmer/i.test(d.model)).slice(0, 3);
+  const out = [];
+  for (const d of (pick.length ? pick : devices.slice(0, 3))) {
+    const r = { name: d.name, model: d.model, online: d.online };
+    try { r.resources = ((await call(env, "query.resource.info", { model: d.model }, at)) || []).map((x) => `${x.resourceId} ${x.name || ""} access=${x.access}`).slice(0, 25); } catch (e) { r.infoError = e.message; }
+    try { r.values = ((await call(env, "query.resource.value", { resources: [{ subjectId: d.id }] }, at)) || []).map((x) => `${x.resourceId}=${x.value}`).slice(0, 25); } catch (e) { r.valueError = e.message; }
+    out.push(r);
+  }
+  return { total: devices.length, devices: out };
 }

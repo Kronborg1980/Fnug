@@ -27,6 +27,7 @@ export async function allDevices(env, logError = () => {}) {
   const items = [...((g && g.items) || []), ...((a && a.items) || [])].map((d) => ({ ...d, key: devKey(d) }));
   const hidden = [...((g && g.hidden) || []).map((h) => ({ ...h, kind: "govee" })), ...((a && a.hidden) || []).map((h) => ({ ...h, kind: "aqara" }))];
   const errors = [g && g.error && "Govee: " + g.error, a && a.error && "Aqara: " + a.error].filter(Boolean);
+  if (a && a.error && a.items) logError(env, "aqara", a.error);
   const stats = { govee: g && !g.error ? g.total : null, aqara: a && !a.error ? a.total : null, goveeOn: !!env.GOVEE_API_KEY, aqaraOn: !!a };
   return { items, hidden, errors, stats };
 }
