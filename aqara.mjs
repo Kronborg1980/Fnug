@@ -150,8 +150,16 @@ export async function aqaraOverview(env, query = "") {
 
 export async function aqaraScenes(env) {
   const at = await token(env);
-  const r = await call(env, "query.scene.listByPositionId", { pageNum: 1, pageSize: 50 }, at).catch(() => ({ data: [] }));
-  return { at, scenes: (r?.data || []).map((s) => ({ id: s.sceneId, name: s.name })) };
+  let list = ((await call(env, "query.scene.listByPositionId", { pageNum: 1, pageSize: 50 }, at).catch(() => null))?.data) || [];
+  if (!list.length) { // nogle konti kræver et rum (positionId)
+    const pos = ((await call(env, "query.position.info", { pageNum: 1, pageSize: 50 }, at).catch(() => null))?.data) || [];
+    for (const p of pos.slice(0, 15)) {
+      const r = await call(env, "query.scene.listByPositionId", { positionId: p.positionId, pageNum: 1, pageSize: 50 }, at).catch(() => null);
+      list.push(...((r && r.data) || []));
+    }
+  }
+  const seen = new Set();
+  return { at, scenes: list.filter((x) => !seen.has(x.sceneId) && seen.add(x.sceneId)).map((x) => ({ id: x.sceneId, name: x.name })) };
 }
 
 const norm = (s) => String(s || "").toLowerCase().trim();
@@ -179,7 +187,7 @@ export async function aqaraControl(env, { action, device, scene } = {}) {
   if (!hit.length) throw new Error(`Fandt ingen Aqara-enhed der hedder "${device}"`);
   const d = hit[0];
   const info = await resourcesOf(env, at, d.model);
-  const sw = Object.keys(info).filter((id) => /^4\.\d+\.85$/.test(id) && (info[id].access == null || (Number(info[id].access) & 2)));
+  const sw = Object.keys(info).filter((id) => /^4\.\d+\.85$/.test(id) && (info[id].access == null || (Number(info[id].access) & 4)));
   if (!sw.length) throw new Error(`${d.name} kan ikke tændes/slukkes`);
   let value = action === "on" ? "1" : "0";
   if (action === "toggle") {
@@ -191,31 +199,32 @@ export async function aqaraControl(env, { action, device, scene } = {}) {
 }
 
 // ---- Panel: stik og kontakter med tilstand ----
+const LIGHTISH = /light|switch|plug|ctrl|relay|bulb|lamp|dimmer|^aqara\.matter\.|^app\.group\.(color|temperature|light|switch)/i;
 export async function aqaraSwitches(env) {
   const { at, devices } = await aqaraDevices(env);
   const out = [], hidden = [];
   for (const d of devices.slice(0, 60)) {
     let info = await resourcesOf(env, at, d.model);
     const infoErr = info.__err; if (infoErr) info = {};
-    // Tænd/sluk: 4.x.85 (stik, kontakter, pærer). access er en bitmaske – 2 = må skrives
-    let sw = Object.keys(info).filter((id) => /^4\.\d+\.85$/.test(id) && (info[id].access == null || (Number(info[id].access) & 2)));
+    // Tænd/sluk: 4.x.85 (stik, kontakter, pærer). access er en bitmaske: 1 læs, 2 rapportér, 4 skriv
+    let sw = Object.keys(info).filter((id) => /^4\.\d+\.85$/.test(id) && (info[id].access == null || (Number(info[id].access) & 4)));
     // Ingen beskrivelse fra Aqara, men modellen er tydeligvis lys/kontakt/stik → standard tænd/sluk-ressource
-    if (!sw.length && !Object.keys(info).length && /light|switch|plug|ctrl|relay|bulb|lamp|dimmer/i.test(d.model)) sw = ["4.1.85"];
+    // T2-pærer, Matter-lys og Aqara-grupper beskrives ikke af Aqaras API, men bruger 4.1.85 til tænd/sluk
+    if (!sw.length && !Object.keys(info).length && (LIGHTISH.test(d.model) || (/light|lys|lampe|lamp/i.test(d.name) && !/sensor|camera|sen_/i.test(d.model + d.name)))) sw = ["4.1.85"];
     if (!sw.length) hidden.push({ name: d.name, room: d.room, why: infoErr ? "Aqara-fejl: " + infoErr : Object.keys(info).length ? "sensor – kan ikke tændes/slukkes" : "ukendt model (" + d.model + ")" });
     sw.forEach((res, i) => out.push({ kind: "aqara", id: d.id, res, name: d.name + (sw.length > 1 ? ` (${i + 1})` : ""), room: d.room, online: d.online, on: null }));
   }
-  let valErr = "";
+  // Læs status pr. enhed (én fejlende enhed må ikke ødelægge resten)
+  let valErr = "", okCount = 0;
   const ids = [...new Set(out.map((o) => o.id))];
-  for (let i = 0; i < ids.length; i += 10) { // små bidder – Aqara afviser store forespørgsler
-    const chunk = ids.slice(i, i + 10);
-    let vals = await call(env, "query.resource.value", { resources: chunk.map((id) => ({ subjectId: id, resourceIds: out.filter((o) => o.id === id).map((o) => o.res) })) }, at).catch((e) => { valErr = e.message; return null; });
-    if (!vals) vals = await call(env, "query.resource.value", { resources: chunk.map((id) => ({ subjectId: id })) }, at).catch((e) => { valErr = e.message; return []; });
-    for (const o of out.filter((x) => chunk.includes(x.id))) {
-      const v = (vals || []).find((x) => x.subjectId === o.id && x.resourceId === o.res);
-      if (v) o.on = String(v.value) === "1";
-    }
+  for (let i = 0; i < ids.length; i += 6) {
+    await Promise.all(ids.slice(i, i + 6).map(async (id) => {
+      const mine = out.filter((o) => o.id === id);
+      const vals = await call(env, "query.resource.value", { resources: [{ subjectId: id, resourceIds: mine.map((o) => o.res) }] }, at).catch((e) => { valErr = e.message; return []; });
+      for (const o of mine) { const v = (vals || []).find((x) => x.resourceId === o.res); if (v) { o.on = String(v.value) === "1"; okCount++; } }
+    }));
   }
-  return { items: out, hidden, total: devices.length, error: valErr && out.every((o) => o.on == null) ? "kunne ikke læse status: " + valErr : undefined };
+  return { items: out, hidden, total: devices.length, error: valErr && !okCount ? "kunne ikke læse status: " + valErr : undefined };
 }
 export async function aqaraSet(env, { id, res, on } = {}) {
   if (!id || !/^4\.\d+\.85$/.test(String(res || ""))) throw new Error("Mangler enhed");
@@ -227,13 +236,24 @@ export async function aqaraSet(env, { id, res, on } = {}) {
 // Fejlfinding: hvad siger Aqara om de første lys/kontakter (model, ressourcer, værdier)
 export async function aqaraDebug(env) {
   const { at, devices } = await aqaraDevices(env);
-  const pick = devices.filter((d) => /light|switch|plug|ctrl|relay|bulb|lamp|dimmer/i.test(d.model)).slice(0, 3);
+  const pick = [...devices.filter((d) => /^lumi\.light/.test(d.model)).slice(0, 1), ...devices.filter((d) => /^aqara\.matter/.test(d.model)).slice(0, 1), ...devices.filter((d) => /^app\.group/.test(d.model)).slice(0, 1), ...devices.filter((d) => /plug|switch/.test(d.model)).slice(0, 1)];
   const out = [];
   for (const d of (pick.length ? pick : devices.slice(0, 3))) {
     const r = { name: d.name, model: d.model, online: d.online };
     try { r.resources = ((await call(env, "query.resource.info", { model: d.model }, at)) || []).map((x) => `${x.resourceId} ${x.name || ""} access=${x.access}`).slice(0, 25); } catch (e) { r.infoError = e.message; }
     try { r.values = ((await call(env, "query.resource.value", { resources: [{ subjectId: d.id }] }, at)) || []).map((x) => `${x.resourceId}=${x.value}`).slice(0, 25); } catch (e) { r.valueError = e.message; }
+    try { r.power = ((await call(env, "query.resource.value", { resources: [{ subjectId: d.id, resourceIds: ["4.1.85", "1.7.85", "14.1.85"] }] }, at)) || []).map((x) => `${x.resourceId}=${x.value}`); } catch (e) { r.powerError = e.message; }
+    r.id = String(d.id).slice(0, 6) + "…";
     out.push(r);
   }
   return { total: devices.length, devices: out };
+}
+
+export async function aqaraSceneList(env) {
+  try { return (await aqaraScenes(env)).scenes.slice(0, 20); } catch { return []; }
+}
+export async function aqaraRunScene(env, id) {
+  const at = await token(env);
+  await call(env, "config.scene.run", { sceneId: String(id) }, at);
+  return { ok: true };
 }

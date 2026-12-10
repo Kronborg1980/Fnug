@@ -1,6 +1,6 @@
 // Lasses egne grupper af lys og stik (fx "Stuen", "Godnat"). Gemmes i KV "devgroups" – skrives kun når han gemmer.
 import { lightsPanel, setLight } from "./lights.mjs";
-import { aqaraSwitches, aqaraSet, aqaraConfigured } from "./aqara.mjs";
+import { aqaraSwitches, aqaraSet, aqaraConfigured, aqaraSceneList } from "./aqara.mjs";
 
 export const devKey = (d) => [d.kind, d.id, d.res || ""].join(":");
 
@@ -28,8 +28,9 @@ export async function allDevices(env, logError = () => {}) {
   const hidden = [...((g && g.hidden) || []).map((h) => ({ ...h, kind: "govee" })), ...((a && a.hidden) || []).map((h) => ({ ...h, kind: "aqara" }))];
   const errors = [g && g.error && "Govee: " + g.error, a && a.error && "Aqara: " + a.error].filter(Boolean);
   if (a && a.error && a.items) logError(env, "aqara", a.error);
+  const scenes = a && !a.error ? await aqaraSceneList(env) : [];
   const stats = { govee: g && !g.error ? g.total : null, aqara: a && !a.error ? a.total : null, goveeOn: !!env.GOVEE_API_KEY, aqaraOn: !!a };
-  return { items, hidden, errors, stats };
+  return { items, hidden, errors, stats, scenes };
 }
 
 export async function setDevice(env, d, patch) {
