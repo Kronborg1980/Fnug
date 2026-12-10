@@ -62,3 +62,36 @@ export async function controlLights(env, input) {
   const what = action === "on" ? "tændt" : action === "off" ? "slukket" : `dæmpet til ${brightness}%`;
   return `💡 ${ok} lys${where} ${what}`;
 }
+
+// ---- Panel: alle lys med nuværende tilstand (til kortet hvor Lasse selv trykker) ----
+async function stateOf(env, d) {
+  try {
+    const j = await govee(env, "/device/state", { method: "POST", body: JSON.stringify({ requestId: crypto.randomUUID(), payload: { sku: d.sku, device: d.device } }) });
+    const caps = (j.payload && j.payload.capabilities) || [];
+    const get = (inst) => (caps.find((c) => c.instance === inst) || {}).state?.value;
+    return { on: get("powerSwitch") === 1, bri: get("brightness") ?? null, online: get("online") !== false };
+  } catch { return { on: null, bri: null, online: true }; }
+}
+export async function lightsPanel(env) {
+  const list = await listLights(env);
+  const states = await Promise.all(list.slice(0, 30).map((d) => stateOf(env, d)));
+  return list.slice(0, 30).map((d, i) => ({
+    kind: "govee", id: d.device, sku: d.sku, name: d.deviceName || d.sku,
+    dim: (d.capabilities || []).some((c) => c.instance === "brightness"), ...states[i],
+  }));
+}
+export async function setLight(env, { id, sku, on, bri } = {}) {
+  if (!id || !sku) throw new Error("Mangler enhed");
+  const caps = [];
+  if (on !== undefined) caps.push({ type: "devices.capabilities.on_off", instance: "powerSwitch", value: on ? 1 : 0 });
+  if (bri !== undefined) {
+    const b = Math.round(Number(bri));
+    if (!Number.isFinite(b) || b < 1 || b > 100) throw new Error("Lysstyrke skal være 1-100");
+    caps.push({ type: "devices.capabilities.range", instance: "brightness", value: b });
+  }
+  for (const capability of caps) {
+    const j = await govee(env, "/device/control", { method: "POST", body: JSON.stringify({ requestId: crypto.randomUUID(), payload: { sku, device: id, capability } }) });
+    if (j.code && j.code !== 200) throw new Error("Govee: " + (j.msg || j.code));
+  }
+  return { ok: true };
+}

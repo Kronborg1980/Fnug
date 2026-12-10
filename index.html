@@ -339,6 +339,8 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .htile .stages{margin-top:10px}.htile .legend{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;margin-top:6px;font-size:11px}.htile .legend em{font-style:normal;color:var(--ink);opacity:.8}
 .hrange{position:relative;height:6px;border-radius:6px;margin-top:12px;background:linear-gradient(90deg,#8FD3E8,#FFC94D,#FF8A8A)}.hrange i{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid #FF6B81;transform:translate(-50%,-50%)}
 .hrl{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;font-weight:700;color:var(--soft)}.htile .legend span{white-space:nowrap}
+.devc{background:var(--card);border-radius:20px;padding:14px;margin:6px 0;align-self:stretch;box-shadow:0 2px 10px rgba(0,0,0,.08)}.devc .dh{font-weight:900;font-size:15px;margin-bottom:6px}
+.drow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.drow:first-child{border-top:0}.drow.off{opacity:.5}.drow.busy{opacity:.6;pointer-events:none}.drow .di{font-size:20px}.dn{flex:1;min-width:0}.dn b{display:block;font-size:14px}.dn small{display:block;font-size:12px;font-weight:700;color:var(--soft)}.dbri{width:100%;margin-top:6px;accent-color:#FFB38A}
 .srcline{margin-top:10px;font-size:11px;font-weight:700;color:var(--soft);overflow-wrap:anywhere}
 .hrow{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.hrow .hi{font-size:20px}.hrow>div{flex:1}.hrow b{display:block;font-size:15px}.hrow small{display:block;color:var(--soft);font-weight:700;font-size:12px}
 .stages{display:flex;height:8px;border-radius:6px;overflow:hidden;margin-top:6px;gap:2px}.stages i{display:block}
@@ -516,6 +518,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
       <button class="q" data-p="Giv mig en kort morgenbrief: aftaler i dag, vigtige mails, husk-listen og strøm.">☀️ Morgenbrief</button>
       <button class="q" data-p="Hvilke ulæste mails har jeg? Kort opsummering, vigtigste først.">📬 Ulæste</button>
       <button class="q" data-p="Hvad har jeg i kalenderen resten af ugen?">📅 Min uge</button>
+      <button class="q" data-p="Vis mine lys og stik">💡 Mine lys</button>
       <button class="q" data-p="Hvornår er det billigst at vaske tøj og lade bilen i dag?">⚡ Billig strøm</button>
       <button class="q" data-p="Hvordan står det til med solceller og batteri lige nu?">☀️ Solceller</button>
       <button class="q" data-p="Lad bilen når strømmen er billigst, så den er færdig kl. 07:00.">🚗 Lad bilen billigt</button>
@@ -1076,6 +1079,7 @@ function renderItem(v) {
   if (v.type === "workout") return workoutCard(v);
   if (v.type === "alarm") return alarmCard(v);
   if (v.type === "memory") return memoryCard(v);
+  if (v.type === "devices") return devicesCard(v);
   if (v.type === "app") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>${esc(v.icon || "🧠")}</span><div class="t"><b>${esc(v.title)}</b><br><small>${esc(v.sub || "")}</small></div><button>Start</button>`; d.querySelector("button").onclick = () => openApp(v.uri); return d; }
   if (v.type === "speak") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>🔊</span><div class="t">${esc(v.text)}</div><button>Igen</button>`; d.querySelector("button").onclick = () => speak(v.text, true); return d; }
   if (v.type === "action") {
@@ -1277,6 +1281,49 @@ async function openIdeas() {
 
 
 
+
+/* ================= Enheder (lys + stik) – Lasse trykker selv ================= */
+function devicesCard(v) {
+  const el = document.createElement("div");
+  el.className = "devc";
+  el.innerHTML = `<div class="dh">💡 Dine enheder${v.query ? ` · ${esc(v.query)}` : ""}</div><div class="dl"><div class="sub">Henter…</div></div>`;
+  loadDevices(el, v.query);
+  return el;
+}
+async function loadDevices(el, query) {
+  const list = el.querySelector(".dl");
+  let r;
+  try { r = await call("/devices", {}); } catch (e) { list.innerHTML = `<div class="sub">${esc(e.message)}</div>`; return; }
+  const q = String(query || "").toLowerCase().replace(/(en|et|n)$/, "");
+  let items = r.items || [];
+  if (q && !["alt", "alle", "lys", "lyse", "mine lys"].includes(q)) { const f = items.filter((d) => (d.name + " " + (d.room || "")).toLowerCase().includes(q)); if (f.length) items = f; }
+  if (!items.length) { list.innerHTML = `<div class="sub">${(r.errors || []).map(esc).join("<br>") || "Ingen enheder fundet. Forbind Govee eller Aqara først."}</div>`; return; }
+  const row = (d, i) => `<div class="drow${d.online === false ? " off" : ""}" data-i="${i}">
+      <span class="di">${d.kind === "aqara" ? "🔌" : "💡"}</span>
+      <div class="dn"><b>${esc(d.name)}</b><small>${[d.room, d.kind === "aqara" ? "Aqara" : "Govee", d.online === false ? "offline" : d.on == null ? "ukendt" : d.on ? "tændt" : "slukket"].filter(Boolean).map(esc).join(" · ")}</small>
+        ${d.dim && d.on ? `<input type="range" min="1" max="100" value="${d.bri || 100}" class="dbri">` : ""}</div>
+      <button class="sw ${d.on ? "on" : ""}" aria-label="Tænd/sluk"></button></div>`;
+  const anyOn = items.some((d) => d.on);
+  list.innerHTML = items.map(row).join("") + `<div class="rowb" style="margin-top:8px"><button class="btn no" data-all="0">Sluk alle${items.length > 1 ? " (" + items.length + ")" : ""}</button><button class="btn yes" data-all="1">Tænd alle</button></div>`
+    + ((r.errors || []).length ? `<div class="sub" style="font-size:11px;margin-top:6px">${r.errors.map(esc).join(" · ")}</div>` : "");
+  const set = async (d, patch, rowEl) => {
+    rowEl && rowEl.classList.add("busy");
+    try { await call("/devices/set", { kind: d.kind, id: d.id, sku: d.sku, res: d.res, name: d.name, ...patch }); Object.assign(d, patch); }
+    catch (e) { toast(e.message); }
+    rowEl && rowEl.classList.remove("busy");
+  };
+  list.querySelectorAll(".drow").forEach((rowEl) => {
+    const d = items[Number(rowEl.dataset.i)];
+    rowEl.querySelector(".sw").onclick = async () => { await set(d, { on: !d.on }, rowEl); loadDevices(el, query); };
+    const br = rowEl.querySelector(".dbri");
+    if (br) br.onchange = () => set(d, { bri: Number(br.value) }, rowEl);
+  });
+  list.querySelectorAll("[data-all]").forEach((b) => (b.onclick = async () => {
+    const on = b.dataset.all === "1"; b.disabled = true;
+    await Promise.all(items.filter((d) => d.online !== false && d.on !== on).map((d) => set(d, { on })));
+    toast(on ? "💡 Tændt" : "🌙 Slukket"); loadDevices(el, query);
+  }));
+}
 /* ================= Aqara ================= */
 async function openAqara() {
   let st = {}; try { st = await call("/aqara/status", {}); } catch {}
@@ -1692,6 +1739,11 @@ async function connect(provider) {
 $("#gear").onclick = () => (cfg.url ? openSettings() : openSetup());
 
 /* ================= Demo ================= */
+const demoDevices = [
+  { kind: "govee", id: "A", sku: "x", name: "Stue loftslys", on: true, bri: 60, dim: true, online: true },
+  { kind: "govee", id: "B", sku: "x", name: "Køkken strip", on: false, dim: true, online: true },
+  { kind: "aqara", id: "D", res: "4.1.85", name: "Kaffemaskine", room: "Køkken", on: false, online: true },
+];
 const demo = (() => {
   const n = new Date();
   const L = (h, m = 0, off = 0) => { const d = new Date(n); d.setDate(d.getDate() + off); d.setHours(h, m, 0, 0); return localStr(d).replace("T", " "); };
@@ -1699,7 +1751,7 @@ const demo = (() => {
   const hrs = [];
   for (let i = 0; i < 24; i++) { const d = new Date(n); d.setMinutes(0); d.setHours(d.getHours() + i); hrs.push({ time: localStr(d).slice(11), ore: [180, 160, 120, 90, 70, 60, 55, 60, 80, 110, 150, 210, 260, 240, 190, 140, 110, 90, 75, 65, 70, 95, 130, 170][d.getHours()] }); }
   const cheap = (len) => { let best = 0, bi = 0; for (let i = 0; i + len <= 24; i++) { const s = hrs.slice(i, i + len).reduce((a, h) => a + h.ore, 0); if (!bi && !best || s < best) { best = s; bi = i; } } const st = new Date(n); st.setMinutes(0, 0, 0); st.setHours(st.getHours() + bi); return { start: localStr(st).replace("T", " "), end: hrs[(bi + len) % 24].time, avg_ore: Math.round(best / len) }; };
-  return {
+  return { devices: demoDevices,
     accounts: { google: { email: "demo-konto" }, microsoft: { email: "demo" }, accounts: [{ id: "g1", type: "google", email: "privat@gmail.com", label: "Privat" }, { id: "g2", type: "google", email: "shop@gmail.com", label: "Shop" }, { id: "m1", type: "microsoft", email: "mig@outlook.com", label: "Outlook" }] },
     reminders: [
       { id: "r1", text: "Tag skraldespanden ind", due: localStr(new Date(Date.now() - 90 * 60e3)), done: false, nags: 1 },
@@ -1728,6 +1780,8 @@ const demo = (() => {
 function demoCall(path, body) {
   return new Promise((ok) => setTimeout(() => {
     if (path === "/today") return ok(demo.today());
+    if (path === "/devices") return ok({ items: demo.devices, errors: [] });
+    if (path === "/devices/set") { const d = demo.devices.find((x) => x.id === body.id); if (d) Object.assign(d, body.on !== undefined ? { on: body.on } : { bri: body.bri }); return ok({ ok: true }); }
     if (path === "/reminders") return ok({ reminders: demo.reminders });
     if (path === "/reminders/add") { const r = { id: "d" + Date.now(), text: body.text, due: body.due, done: false }; demo.reminders.push(r); return ok(r); }
     if (path === "/reminders/update") { const r = demo.reminders.find((x) => x.id === body.id); if (r) r.done = body.done; return ok(r); }

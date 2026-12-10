@@ -14,8 +14,8 @@ import {
   carStatus, carCommand, inboxGet, hasListeners, tideTimes,
 } from "./extras.mjs";
 import { fetchNews, newsBrief } from "./news.mjs";
-import { controlLights } from "./lights.mjs";
-import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl } from "./aqara.mjs";
+import { controlLights, lightsPanel, setLight } from "./lights.mjs";
+import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl, aqaraSwitches, aqaraSet, aqaraConfigured } from "./aqara.mjs";
 import { outfitFor } from "./outfit.mjs";
 import { cleanDevice, getCalls, getSms } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
@@ -121,6 +121,21 @@ export default {
           await dropIdea(env, idea.id);
           await audit(env, { kind: "handling", what: `Byg idé: ${idea.title}`, why: idea.why, ok: true });
           return json({ ok: true, number: issue.number, message: `🛠️ Fnug knokler nu på "${idea.title}" 🐹💪` }, 200, cors);
+        }
+        // Kort med alle lys/stik – Lasse trykker selv (hans tryk er godkendelsen)
+        case "/devices": {
+          const [g, a] = await Promise.all([
+            env.GOVEE_API_KEY ? lightsPanel(env).catch((e) => (logError(env, "lights", e), { error: e.message })) : [],
+            aqaraConfigured(env) && (await env.FNUG.get("aqara:token")) ? aqaraSwitches(env).catch((e) => (logError(env, "aqara", e), { error: e.message })) : [],
+          ]);
+          const items = [...(Array.isArray(g) ? g : []), ...(Array.isArray(a) ? a : [])];
+          const errors = [g.error && "Govee: " + g.error, a.error && "Aqara: " + a.error].filter(Boolean);
+          return json({ items, errors }, 200, cors);
+        }
+        case "/devices/set": {
+          const r = body.kind === "aqara" ? await aqaraSet(env, body) : await setLight(env, body);
+          await audit(env, { kind: "handling", what: `${body.name || "Enhed"}: ${body.on === true ? "tændt" : body.on === false ? "slukket" : "lysstyrke " + body.bri + "%"}`, why: "Trykket i appen", ok: true });
+          return json(r, 200, cors);
         }
         case "/aqara/status":
           return json(await aqaraStatus(env), 200, cors);
@@ -1107,6 +1122,11 @@ TOOLS.push(
     },
   },
   {
+    name: "show_devices",
+    description: "Vis et kort i appen med ALLE Lasses lys (Govee) og stik/kontakter (Aqara) med tænd/sluk-knapper, så han selv kan trykke og se at det er de rigtige. Brug ved generelle ønsker som 'sluk mine lys', 'mine lys', 'hvilke lys er tændt', 'styr mine enheder'. query = valgfrit filter (rum/navn).",
+    input_schema: { type: "object", properties: { query: { type: "string" } } },
+  },
+  {
     name: "get_aqara",
     description: "Læs Lasses Aqara-enheder: temperatur, fugt, døre/vinduer åbne/lukket, bevægelse, vandlæk, batteri, stik/kontakter tændt/slukket – pr. rum. query = valgfrit rum/enhedsnavn. scenes=true giver listen over Aqara-scener.",
     input_schema: { type: "object", properties: { query: { type: "string" }, scenes: { type: "boolean" } } },
@@ -1260,6 +1280,10 @@ async function runTool(name, input, env, ctx) {
       const label = { bygger: "🔨 bygger stadig", live: "✨ live", venter: "🔒 venter på dit OK på GitHub", fejl: "😕 fejlede", lukket: "lukket" };
       const list = await buildStatus(env, 5);
       return { now: fmtLocal(new Date(), tzOf(env)), tasks: list.map((b) => ({ title: b.title, status: label[b.status], created: fmtLocal(new Date(b.created), tzOf(env)), minutes_ago: Math.round((Date.now() - Date.parse(b.created)) / 60000), url: b.url })), note: "En opgave tager typisk 3–15 min. 'bygger' i over 45 min betyder, at noget gik galt." };
+    }
+    case "show_devices": {
+      ctx.cards.push({ type: "devices", query: String(input.query || "").slice(0, 40) });
+      return { ok: true, note: "Appen viser nu et kort med enhederne og deres tænd/sluk-knapper. Svar med én kort sætning (fx 'Her er dine lys – tryk for at tænde/slukke')." };
     }
     case "get_aqara": {
       if (input.scenes) { const { scenes } = await aqaraScenes(env); return { scenes: scenes.map((x) => x.name) }; }
@@ -1886,6 +1910,7 @@ Regler:
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
 - Aqara: "hvor varmt er der i soveværelset?", "er hoveddøren lukket?", "er der vand i kælderen?" → get_aqara. "Tænd kaffemaskinen", "kør godnat-scenen" → aqara_control (Lasse trykker Ja). Er Aqara ikke forbundet, så sig: ⚙️ → 🏠 Aqara i appen.
+- Generelle ønsker om lys/stik ("sluk mine lys", "mine lys", "hvad er tændt?") → show_devices, så Lasse selv trykker og ser at det er de rigtige. Kun når han nævner et bestemt rum/en bestemt lampe, bruges control_lights/aqara_control direkte.
 - Lys: "tænd lyset i stuen", "sluk alt lys", "dæmp til 50%" → control_lights (action on/off/dim, room, brightness). Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GOVEE_API_KEY.
 - Tidevand: brug get_tides (standard Tórshavn). Sig tider og vandstand kort, og at det er en modelberegning (ikke til sejlads).
 - Solceller/batteri: brug get_house_energy og svar med tal (kW, %, kWh). Står der stale_minutes, så sig "for X min siden". Siger Growatt "én gang i minuttet", er det IKKE et nedbrud – sig bare "prøv igen om et minut". Er der overskud af sol, så foreslå at bruge strømmen nu.`;

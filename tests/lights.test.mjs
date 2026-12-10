@@ -51,3 +51,19 @@ test("mangler nøgle eller rum giver fejl", async () => {
   await assert.rejects(controlLights(makeEnv(), { action: "on" }), /GOVEE_API_KEY/);
   await assert.rejects(controlLights(makeEnv({ GOVEE_API_KEY: "k" }), { action: "on", room: "garage" }), /ingen lys/);
 });
+
+test("panel: viser lys med tænd/sluk-tilstand og kan styre ét lys", async () => {
+  const { lightsPanel, setLight } = await import("../lights.mjs");
+  const sent = [];
+  fm = mockFetch([
+    { match: /user\/devices/, reply: () => new Response(JSON.stringify({ data: [{ sku: "H6001", device: "AA", deviceName: "Stue loftslys", capabilities: [{ instance: "powerSwitch" }, { instance: "brightness" }] }] })) },
+    { match: /device\/state/, reply: () => new Response(JSON.stringify({ payload: { capabilities: [{ instance: "powerSwitch", state: { value: 1 } }, { instance: "brightness", state: { value: 40 } }] } })) },
+    { match: /device\/control/, reply: (u, o) => { sent.push(JSON.parse(o.body).payload); return new Response(JSON.stringify({ code: 200 })); } },
+  ]);
+  const env = makeEnv({ GOVEE_API_KEY: "k" });
+  const p = await lightsPanel(env);
+  assert.deepEqual([p[0].name, p[0].on, p[0].bri, p[0].dim], ["Stue loftslys", true, 40, true]);
+  await setLight(env, { id: "AA", sku: "H6001", on: false });
+  assert.equal(sent[0].capability.value, 0);
+  assert.equal(sent[0].device, "AA");
+});

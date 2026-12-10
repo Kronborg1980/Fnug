@@ -187,3 +187,25 @@ export async function aqaraControl(env, { action, device, scene } = {}) {
   await call(env, "write.resource.device", [{ subjectId: d.id, resources: [{ resourceId: sw[0], value }] }], at);
   return `🏠 ${d.name}${d.room ? " (" + d.room + ")" : ""} er ${value === "1" ? "tændt" : "slukket"}`;
 }
+
+// ---- Panel: stik og kontakter med tilstand ----
+export async function aqaraSwitches(env) {
+  const { at, devices } = await aqaraDevices(env);
+  const out = [];
+  for (const d of devices.slice(0, 40)) {
+    const info = await resourcesOf(env, at, d.model);
+    const sw = Object.keys(info).filter((id) => /^4\.\d+\.85$/.test(id) && String(info[id].access ?? "7") !== "1");
+    sw.forEach((res, i) => out.push({ kind: "aqara", id: d.id, res, name: d.name + (sw.length > 1 ? ` (${i + 1})` : ""), room: d.room, online: d.online, on: null }));
+  }
+  if (out.length) {
+    const vals = await call(env, "query.resource.value", { resources: [...new Set(out.map((o) => o.id))].map((id) => ({ subjectId: id, resourceIds: out.filter((o) => o.id === id).map((o) => o.res) })) }, at).catch(() => []);
+    for (const o of out) { const v = (vals || []).find((x) => x.subjectId === o.id && x.resourceId === o.res); if (v) o.on = String(v.value) === "1"; }
+  }
+  return out;
+}
+export async function aqaraSet(env, { id, res, on } = {}) {
+  if (!id || !/^4\.\d+\.85$/.test(String(res || ""))) throw new Error("Mangler enhed");
+  const at = await token(env);
+  await call(env, "write.resource.device", [{ subjectId: id, resources: [{ resourceId: res, value: on ? "1" : "0" }] }], at);
+  return { ok: true };
+}
