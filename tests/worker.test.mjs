@@ -320,3 +320,9 @@ test("sundhed: ur + telefon dobbelttæller ikke skridt", async () => {
   const rec = JSON.parse(await env.FNUG.get("health:2026-12-09"));
   assert.equal(rec.steps, 3490);
 });
+
+test("lys-kort: generelle spørgsmål giver altid kortet, bestemte rum gør ikke", async () => {
+  const { wantsDevices } = await import("../worker.js");
+  for (const t of ["Hvad er tændt", "sluk mine lys", "[tor. 10. dec. 12.49] hvad er tændt?", "tænd alle", "Vis mine lys og stik", "sluk lyset"]) assert.ok(wantsDevices(t), t);
+  for (const t of ["sluk lyset i stuen", "hvor varmt er der", "tænd kaffemaskinen"]) assert.ok(!wantsDevices(t), t);
+});

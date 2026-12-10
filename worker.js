@@ -1926,6 +1926,11 @@ export function thinkingFor(model) {
   return undefined;
 }
 
+export function wantsDevices(t) {
+  t = String(t || "").toLowerCase().replace(/^\[[^\]]*\]\s*/, "");
+  return /(hvad|hvilke|hvilken|er der).{0,20}(tændt|slukket)|mine (lys|lamper|stik|enheder)|(sluk|tænd)\s+(mine|alle|alt|lyse?t?)\b(?!.{0,4}i\s)|lys og stik/.test(t);
+}
+
 async function chat(history, env, opts = {}) {
   if (!env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY mangler i workeren");
   const [st, mem] = await Promise.all([status(env), memList(env)]);
@@ -2012,5 +2017,9 @@ async function chat(history, env, opts = {}) {
     const q = [...history].reverse().find((m) => m && m.role === "user" && m.parts?.[0]?.text)?.parts[0].text;
     await logMiss(env, q, miss).catch((e) => console.warn("[fnug:learn]", e && e.message));
   }
+  // Generelle spørgsmål om lys/stik → altid kortet med knapper (også hvis AI'en valgte et andet værktøj)
+  const lastText = String(((history[history.length - 1] || {}).parts || [{}])[0].text || "").toLowerCase();
+  if (wantsDevices(lastText) && !ctx.cards.some((c) => c.type === "devices") && (env.GOVEE_API_KEY || env.AQARA_APP_ID))
+    ctx.cards.push({ type: "devices", query: "" });
   return { reply: String(reply || "").replace(/^\s*\[[^\]]{3,40}\]\s*/, ""), messages: contents, pending: ctx.pending, cards: ctx.cards };
 }
