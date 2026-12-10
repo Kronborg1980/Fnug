@@ -343,6 +343,13 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .drow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.drow:first-child{border-top:0}.drow.off{opacity:.5}.drow.busy{opacity:.6;pointer-events:none}.drow .di{font-size:20px}.dn{flex:1;min-width:0}.dn b{display:block;font-size:14px}.dn small{display:block;font-size:12px;font-weight:700;color:var(--soft)}.dbri{width:100%;margin-top:6px;accent-color:#FFB38A}
 .dgrp{margin-top:6px}.dgrp+.dgrp{margin-top:12px}.dgh{display:flex;align-items:center;gap:8px;padding:6px 0 4px}.dgh b{flex:1;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--soft)}.dgh span{font-size:12px;font-weight:700;color:var(--soft)}
 .qopts{display:grid;gap:8px;margin-top:8px}.qopts .btn{width:100%;padding:13px}
+.seg2{display:flex;background:var(--card);border-radius:99px;padding:4px;margin:0 0 10px;gap:4px}.seg2 button{flex:1;border:0;background:none;color:var(--soft);font:900 14px Nunito,sans-serif;padding:9px;border-radius:99px;cursor:pointer}.seg2 button.on{background:var(--peach,#FFB38A);color:#3B2F4A}
+.shoplist{margin-top:8px}.shopi{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-weight:700}.shopi:first-child{border-top:0}.shopi span{flex:1}.shopi input{width:20px;height:20px;accent-color:#5BBFA8}.shopi.done span{text-decoration:line-through;color:var(--soft)}.shopdone{margin-top:8px;opacity:.8}
+.plan{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);border-radius:14px;padding:11px 12px;margin-top:8px}.plan.best{outline:2px solid #5BBFA8}.plan small{display:block;font-size:12px;color:var(--soft);font-weight:700}.shops{margin-top:8px}.shopo{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line);color:var(--ink)}.shopo small{display:block;font-size:11px;color:var(--soft)}
+.shortcuts{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}.shortcuts button{border:0;background:var(--card);color:var(--ink);border-radius:16px;padding:10px 2px;font:800 11px Nunito,sans-serif;cursor:pointer;display:grid;gap:2px;justify-items:center}.shortcuts button span{font-size:22px}
+.chatbar{position:sticky;top:0;z-index:3;display:flex;gap:8px;justify-content:center;padding:4px 0 8px;background:linear-gradient(var(--bg) 70%,transparent)}.chatbar button{border:0;background:var(--card);color:var(--ink);font:800 13px Nunito,sans-serif;padding:7px 14px;border-radius:99px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.fbwrap:not(.last) .fb{display:none}
+.shead{margin:16px 0 4px;font-size:12px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:var(--soft)}
 .scn{display:flex;flex-wrap:wrap;gap:6px}.scn .btn{flex:0 0 auto;padding:8px 12px;font-size:13px}
 .dfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:11px;font-weight:700;color:var(--soft)}.lnk{background:none;border:0;color:var(--mint2,#5BBFA8);font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
 .dhid{margin-top:8px;font-size:12px;color:var(--soft)}.dhid summary{cursor:pointer;font-weight:800}.dhr{padding:4px 0;border-top:1px solid var(--line)}
@@ -509,6 +516,9 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
   <div class="views">
     <section class="view on" id="vToday"></section>
     <section class="view" id="vHusk">
+      <div class="seg2" id="huskSeg"><button class="on" data-pane="huskPane">📝 Husk</button><button data-pane="shopPane">🛒 Indkøb</button></div>
+      <div id="shopPane" style="display:none"></div>
+      <div id="huskPane">
       <div class="card">
         <h3>📝 Husk</h3>
         <div class="add">
@@ -519,6 +529,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
         <button class="dict" id="dictBtn">🎙️ Indtal – fx "husk at ringe til mor i morgen kl. 10"</button>
       </div>
       <div class="card" id="todoList"><div class="empty">Indlæser…</div></div>
+      </div>
     </section>
     <section class="view" id="vChat"></section>
   </div>
@@ -709,7 +720,7 @@ function setTab(id) {
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === id));
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === id));
   $("#chatDock").classList.toggle("on", id === "vChat");
-  if (id === "vChat") renderChat();
+  if (id === "vChat") { autoNewChat(); renderChat(); }
   if (id === "vHusk") loadReminders();
   if (id === "vToday") renderToday();
 }
@@ -771,6 +782,12 @@ function renderToday() {
   const evToday = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) <= todayStr && String(e.end || e.start).slice(0, 10) >= todayStr);
   const evTom = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) === tomStr);
   let html = updateBannerHtml();
+  html += `<div class="shortcuts">
+    <button data-sc="shop"><span>🛒</span>Indkøb</button>
+    <button data-sc="lights"><span>💡</span>Lys</button>
+    <button data-sc="web"><span>🌐</span>Nettet</button>
+    <button data-sc="week"><span>📅</span>Min uge</button>
+    <button data-sc="brain"><span>🧠</span>Hjerne</button></div>`;
 
   // Næste aftale
   const nx = nextEvent();
@@ -883,6 +900,14 @@ function renderToday() {
   if (ug) ug.onclick = () => window.open(appUpdate.url, "_system");
   bindTodos(v);
   v.querySelectorAll("[data-ask]").forEach((el) => (el.onclick = () => { setTab("vChat"); send(el.dataset.ask); }));
+  v.querySelectorAll("[data-sc]").forEach((el) => (el.onclick = () => {
+    const k = el.dataset.sc;
+    if (k === "shop") openShop();
+    else if (k === "lights") { setTab("vChat"); send("Vis mine lys og stik"); }
+    else if (k === "web") { setTab("vChat"); input.value = "Find på nettet: "; input.focus(); }
+    else if (k === "week") { setTab("vChat"); send("Hvad har jeg i kalenderen resten af ugen?"); }
+    else if (k === "brain") openApp("neuromatrix://quick");
+  }));
   v.querySelectorAll("[data-msg]").forEach((el) => (el.onclick = () => openMessage(el.dataset.msg)));
   v.querySelectorAll("[data-open-msgs]").forEach((el) => (el.onclick = openMessages));
   v.querySelectorAll("[data-tab]").forEach((el) => (el.onclick = () => setTab(el.dataset.tab)));
@@ -1069,9 +1094,52 @@ function dayLabel(at) {
   return d.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" });
 }
 const hhmm = (at) => new Date(at).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+/* ---- Samtaler: ny samtale + tidligere samtaler (gemt på telefonen) ---- */
+const hasTalk = () => view.some((v) => v.type === "user");
+function archiveChat() {
+  if (!hasTalk()) return false;
+  const first = view.find((v) => v.type === "user");
+  const last = [...view].reverse().find((v) => v.at) || {};
+  const chats = store.get("fnug.chats", []);
+  chats.unshift({ id: Date.now().toString(36), at: last.at || Date.now(), title: String(first.text || "Samtale").slice(0, 60), view: view.map((v) => (v.shot ? { ...v, shot: "" } : v)), convo });
+  store.set("fnug.chats", chats.slice(0, 15));
+  return true;
+}
+function newChat(silent) {
+  const had = archiveChat();
+  convo = []; view = []; notes = []; save(); renderChat();
+  if (!silent && had) toast("💬 Ny samtale – den gamle ligger under 🕘 Tidligere");
+}
+// Efter 6 timers pause starter Fnug automatisk en frisk samtale
+function autoNewChat() {
+  const last = [...view].reverse().find((v) => v.at);
+  if (last && Date.now() - last.at > 6 * 3600e3 && hasTalk()) newChat(true);
+}
+function openChats() {
+  const chats = store.get("fnug.chats", []);
+  openSheet(`<h3>🕘 Tidligere samtaler</h3><p class="sub">De sidste ${chats.length} samtaler (gemt på telefonen)</p>
+    ${chats.map((c, i) => `<div class="acct"><span class="ic">💬</span><span class="nm" data-open="${i}" style="cursor:pointer">${esc(c.title)}<small>${new Date(c.at).toLocaleString("da-DK", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></span><button class="ibtn" data-delc="${i}" aria-label="Slet">🗑️</button></div>`).join("") || `<div class="mem"><div class="empty">Ingen tidligere samtaler endnu</div></div>`}
+    <div class="rowb">${chats.length ? `<button class="btn no" id="cAll">Slet alle</button>` : ""}<button class="btn yes" id="cClose">Luk</button></div>`);
+  $("#cClose").onclick = closeSheet;
+  if ($("#cAll")) $("#cAll").onclick = () => { if (confirm("Slet alle tidligere samtaler?")) { store.set("fnug.chats", []); openChats(); } };
+  $("#sheet").querySelectorAll("[data-delc]").forEach((b) => (b.onclick = () => { const c = store.get("fnug.chats", []); c.splice(Number(b.dataset.delc), 1); store.set("fnug.chats", c); openChats(); }));
+  $("#sheet").querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => {
+    const c = store.get("fnug.chats", []); const pick = c.splice(Number(b.dataset.open), 1)[0];
+    store.set("fnug.chats", c); archiveChat();
+    view = pick.view || []; convo = pick.convo || []; notes = []; save(); closeSheet(); renderChat();
+  }));
+}
+
 function renderChat() {
   const chat = $("#vChat");
   chat.innerHTML = "";
+  const bar = document.createElement("div");
+  bar.className = "chatbar";
+  const nOld = store.get("fnug.chats", []).length;
+  bar.innerHTML = `<button id="cNew">＋ Ny samtale</button><button id="cOld">🕘 Tidligere${nOld ? " (" + nOld + ")" : ""}</button>`;
+  chat.appendChild(bar);
+  bar.querySelector("#cNew").onclick = () => newChat();
+  bar.querySelector("#cOld").onclick = openChats;
   if (!view.length) addView({ type: "bot", text: `Hej ${NAME}! Spørg mig om mail, kalender, husk-listen eller strøm. Du kan også trykke 🎙️ og tale til mig.` });
   let lastDay = "";
   for (const v of view) {
@@ -1083,6 +1151,7 @@ function renderChat() {
     if (v.at) { const ts = document.createElement("span"); ts.className = "ts"; ts.textContent = hhmm(v.at); (el.classList.contains("fbwrap") ? el.firstChild : el).appendChild(ts); }
     chat.appendChild(el);
   }
+  const fbs = chat.querySelectorAll(".fbwrap"); if (fbs.length) fbs[fbs.length - 1].classList.add("last");
   if (busy) { const t = document.createElement("div"); t.className = "typing"; t.innerHTML = "<i></i><i></i><i></i>"; chat.appendChild(t); }
   requestAnimationFrame(() => (chat.scrollTop = chat.scrollHeight));
 }
@@ -1092,6 +1161,7 @@ function renderItem(v) {
   if (v.type === "memory") return memoryCard(v);
   if (v.type === "devices") return devicesCard(v);
   if (v.type === "browser") return browserCard(v);
+  if (v.type === "shop") return shopCard(v);
   if (v.type === "app") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>${esc(v.icon || "🧠")}</span><div class="t"><b>${esc(v.title)}</b><br><small>${esc(v.sub || "")}</small></div><button>Start</button>`; d.querySelector("button").onclick = () => openApp(v.uri); return d; }
   if (v.type === "speak") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>🔊</span><div class="t">${esc(v.text)}</div><button>Igen</button>`; d.querySelector("button").onclick = () => speak(v.text, true); return d; }
   if (v.type === "action") {
@@ -1295,6 +1365,93 @@ async function openIdeas() {
 
 
 
+
+/* ================= 🛒 Indkøbsliste ================= */
+let shop = { list: [], area: null };
+function showPane(id) {
+  document.querySelectorAll("#huskSeg button").forEach((b) => b.classList.toggle("on", b.dataset.pane === id));
+  $("#huskPane").style.display = id === "huskPane" ? "" : "none";
+  $("#shopPane").style.display = id === "shopPane" ? "" : "none";
+  if (id === "shopPane") loadShop();
+}
+document.querySelectorAll("#huskSeg button").forEach((b) => (b.onclick = () => showPane(b.dataset.pane)));
+function openShop() { setTab("vHusk"); showPane("shopPane"); }
+async function loadShop() {
+  try { shop = await call("/shop", {}); } catch (e) { $("#shopPane").innerHTML = `<div class="card"><div class="sub">${esc(e.message)}</div></div>`; return; }
+  renderShop();
+}
+async function saveShop() { try { shop.list = (await call("/shop/save", { list: shop.list })).list; } catch (e) { toast(e.message); } }
+function renderShop(result) {
+  const p = $("#shopPane");
+  const open = shop.list.filter((x) => !x.done), done = shop.list.filter((x) => x.done);
+  p.innerHTML = `<div class="card"><h3>🛒 Indkøbsliste</h3>
+      <div class="add"><input id="shopIn" placeholder="Fx mælk, æg, kaffe" enterkeyhint="done"><button class="round send" id="shopAdd" aria-label="Tilføj">＋</button></div>
+      <div class="shoplist">${open.map((x) => `<label class="shopi"><input type="checkbox" data-sid="${esc(x.id)}"><span>${esc(x.text)}</span><button class="ibtn" data-sdel="${esc(x.id)}" aria-label="Slet">✕</button></label>`).join("") || `<div class="empty">Listen er tom – skriv hvad du mangler 🐹</div>`}
+      ${done.length ? `<div class="shopdone">${done.map((x) => `<label class="shopi done"><input type="checkbox" checked data-sid="${esc(x.id)}"><span>${esc(x.text)}</span></label>`).join("")}<button class="lnk" id="shopClr">Fjern ${done.length} købte</button></div>` : ""}</div>
+      ${open.length ? `<button class="btn peach" id="shopCmp" style="width:100%;margin-top:12px">💰 Find hvor det er billigst</button>` : ""}
+      <div class="sub" style="font-size:12px;margin-top:8px">Tilbud omkring <b>${esc((shop.area && shop.area.name) || "?")}</b> · <button class="lnk" id="shopArea">Skift område</button></div>
+    </div><div id="shopRes">${result ? shopResultHtml(result) : ""}</div>`;
+  const add = async () => {
+    const v = $("#shopIn").value.trim(); if (!v) return;
+    v.split(/,|\n/).map((t) => t.trim()).filter(Boolean).forEach((t, i) => shop.list.push({ id: Date.now().toString(36) + i, text: t, done: false }));
+    $("#shopIn").value = ""; renderShop(); await saveShop(); $("#shopIn").focus();
+  };
+  $("#shopAdd").onclick = add; $("#shopIn").onkeydown = (e) => { if (e.key === "Enter") add(); };
+  p.querySelectorAll("[data-sid]").forEach((c) => (c.onchange = () => { const x = shop.list.find((y) => y.id === c.dataset.sid); x.done = c.checked; renderShop(); saveShop(); }));
+  p.querySelectorAll("[data-sdel]").forEach((b) => (b.onclick = (e) => { e.preventDefault(); shop.list = shop.list.filter((y) => y.id !== b.dataset.sdel); renderShop(); saveShop(); }));
+  if ($("#shopClr")) $("#shopClr").onclick = () => { shop.list = shop.list.filter((y) => !y.done); renderShop(); saveShop(); };
+  if ($("#shopCmp")) $("#shopCmp").onclick = async (e) => {
+    e.target.disabled = true; e.target.textContent = "🔎 Tjekker ugens tilbud…";
+    try { renderShop(await call("/shop/compare", {})); } catch (err) { toast(err.message); e.target.disabled = false; }
+  };
+  $("#shopArea").onclick = pickShopArea;
+}
+function shopResultHtml(r) {
+  if (r.error) return `<div class="card"><div class="sub">${esc(r.error)}</div></div>`;
+  const p = r.plan || {};
+  const kr = (n) => n.toLocaleString("da-DK", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kr";
+  const storeList = (pl) => Object.entries(pl.by).map(([st, its]) => `<div class="shops"><b>🏪 ${esc(st)}</b>${its.map((o) => `<div class="shopo"><span>${esc(o.item)}<small>${esc(o.title)}${o.size ? " · " + esc(o.size) : ""}${o.till ? " · til " + o.till.slice(8, 10) + "/" + o.till.slice(5, 7) : ""}</small></span><b>${kr(o.price)}</b></div>`).join("")}</div>`).join("");
+  let h = `<div class="card"><h3>💰 Her er det billigst</h3>`;
+  if (p.one) h += `<div class="plan best"><div><b>Alt i ${esc(p.one.stores[0])}</b><small>${p.one.found} af ${r.items.length} varer på tilbud</small></div><b>${kr(p.one.sum)}</b></div>`;
+  if (p.two) h += `<div class="plan"><div><b>${esc(p.two.stores.join(" + "))}</b><small>${p.two.found} af ${r.items.length} varer · ${p.two.found > p.one.found ? `${p.two.found - p.one.found} vare${p.two.found - p.one.found > 1 ? "r" : ""} mere på tilbud` : "spar " + kr(Math.max(0, p.one.sum - p.two.sum))}</small></div><b>${kr(p.two.sum)}</b></div>`;
+  const best = p.two || p.one;
+  if (best) h += `<details class="brsteps" open><summary>Hvad du skal købe hvor</summary>${storeList(best)}</details>`;
+  if ((p.missing || []).length) h += `<div class="sub" style="margin-top:8px;font-size:13px">Ikke på tilbud: ${p.missing.map(esc).join(", ")}</div>`;
+  h += `<div class="sub" style="font-size:11px;margin-top:8px">${esc(r.note || "")}</div></div>`;
+  return h;
+}
+async function pickShopArea() {
+  openSheet(`<h3>📍 Hvor handler du?</h3><p class="sub">Tilbudsaviserne dækker Danmark</p>
+    <input id="saQ" placeholder="By, fx Hirtshals"><button class="btn peach" id="saGo" style="width:100%;margin-top:8px">Søg</button><div id="saRes"></div>
+    <div class="rowb"><button class="btn no" id="saAuto">Brug min placering</button><button class="btn yes" id="saC">Luk</button></div>`);
+  $("#saC").onclick = closeSheet;
+  $("#saAuto").onclick = async () => { await call("/shop/area", { area: null }); closeSheet(); loadShop(); };
+  $("#saGo").onclick = async () => {
+    const q = $("#saQ").value.trim(); if (!q) return;
+    try {
+      const j = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=da&countryCode=DK`)).json();
+      $("#saRes").innerHTML = (j.results || []).map((x, i) => `<button class="btn no" data-sa="${i}" style="width:100%;margin-top:6px">${esc(x.name)}${x.admin1 ? ", " + esc(x.admin1) : ""}</button>`).join("") || `<div class="sub">Fandt ingen by</div>`;
+      $("#saRes").querySelectorAll("[data-sa]").forEach((b) => (b.onclick = async () => { const x = j.results[Number(b.dataset.sa)]; await call("/shop/area", { area: { lat: x.latitude, lon: x.longitude, name: x.name } }); closeSheet(); loadShop(); }));
+    } catch { toast("Kunne ikke søge"); }
+  };
+}
+// Kort i chatten
+function shopCard(v) {
+  const el = document.createElement("div");
+  el.className = "devc";
+  el.innerHTML = `<div class="dh">🛒 Indkøbsliste</div><div class="sub">Henter…</div>`;
+  (async () => {
+    try {
+      const s2 = await call("/shop", {}); shop = s2;
+      const open = s2.list.filter((x) => !x.done);
+      let h = `<div class="dh">🛒 Indkøbsliste (${open.length})</div><div class="sub" style="font-size:13px">${open.map((x) => esc(x.text)).join(", ") || "Tom"}</div>`;
+      if (v.compare && open.length) { h += `<div class="sub" style="margin-top:6px">🔎 Tjekker tilbud…</div>`; el.innerHTML = h; const r = v.result || (v.result = await call("/shop/compare", {})); save(); h = h.replace(/<div class="sub" style="margin-top:6px">🔎 Tjekker tilbud…<\/div>/, "") + shopResultHtml(r); }
+      el.innerHTML = h + `<button class="btn no" style="width:100%;margin-top:8px" data-openshop="1">Åbn indkøbslisten</button>`;
+      el.querySelector("[data-openshop]").onclick = openShop;
+    } catch (e) { el.innerHTML = `<div class="sub">${esc(e.message)}</div>`; }
+  })();
+  return el;
+}
 /* ================= Widget-knapper: tryk på et punkt → Fnug spørger hvad du vil ================= */
 const QUICK = {
   mail: { t: "📬 Mail", o: [["Læs mine ulæste her", "ask", "Hvad er mine ulæste mails? Kort."], ["Åbn Gmail", "pkg", "com.google.android.gm"]] },
@@ -1302,6 +1459,8 @@ const QUICK = {
   house: { t: "🏠 Strøm i huset", o: [["Se strøm-oversigten", "card", "energy"], ["Hvad bruger strøm lige nu?", "ask", "Hvad bruger vi strøm på lige nu, og er det dyrt?"], ["Åbn Growatt-appen", "pkg", "com.growatt.shinephone"]] },
   battery: { t: "🔋 Husbatteri", o: [["Se strøm-oversigten", "card", "energy"], ["Hvornår lader batteriet?", "ask", "Hvornår lader husbatteriet næste gang, og hvor længe holder det?"], ["Åbn Growatt-appen", "pkg", "com.growatt.shinephone"]] },
   price: { t: "⚡ Strømpris", o: [["Se priserne i dag", "card", "energy"], ["Hvornår er strømmen billigst?", "ask", "Hvornår er strømmen billigst i dag og i nat? Hvornår skal jeg vaske og lade bilen?"]] },
+  cal: { t: "📅 Kalender", o: [["Hvad skal jeg i dag og i morgen?", "ask", "Hvad har jeg i kalenderen i dag og i morgen?"], ["Min uge", "ask", "Hvad har jeg i kalenderen resten af ugen?"], ["Opret en aftale", "fill", "Opret en aftale "], ["Åbn kalender-appen", "cal"]] },
+  shop: { t: "🛒 Indkøb", o: [["Åbn indkøbslisten", "shop"], ["Hvor er det billigst?", "ask", "Hvor er det billigst at handle min indkøbsliste?"]] },
   todo: { t: "📝 Husk-listen", o: [["Åbn husk-listen", "tab", "vHusk"], ["Tilføj noget", "tabadd", "vHusk"]] },
   calls: { t: "📞 Opkald", o: [["Hvem har ringet?", "ask", "Hvem har jeg missede opkald fra i dag?"], ["Åbn opkaldslisten", "pkg", "calllog"]] },
   alarm: { t: "⏰ Vækkeur", o: [["Se mine alarmer", "alarms"], ["Sæt en ny alarm", "fill", "Sæt en alarm til kl. "]] },
@@ -1322,6 +1481,8 @@ function openQuick(kind) {
     else if (how === "card") { setTab("vToday"); setTimeout(() => { const el = [...document.querySelectorAll("#vToday .card h3")].find((h) => arg === "act" ? /Aktivitet/.test(h.textContent) : /Strøm/.test(h.textContent)); if (el) el.closest(".card").scrollIntoView({ behavior: "smooth", block: "start" }); }, 350); }
     else if (how === "shealth") { try { const r = await HB.openSamsungHealth(); if (r && r.ok === false) toast("Samsung Health er ikke installeret"); } catch { toast("Hent nyeste Fnug-app"); } }
     else if (how === "pkg") { try { const r = await WB.openPackage({ pkg: arg }); if (r && r.ok === false) toast("Appen er ikke installeret"); } catch { toast("Hent nyeste Fnug-app for at åbne apps herfra"); } }
+    else if (how === "shop") openShop();
+    else if (how === "cal") { let ok = false; for (const pk of ["com.google.android.calendar", "com.samsung.android.calendar"]) { try { const r = await WB.openPackage({ pkg: pk }); if (r && r.ok) { ok = true; break; } } catch {} } if (!ok) toast("Kunne ikke åbne kalenderen – hent nyeste Fnug-app"); }
     else if (how === "alarms") { try { await WB.showAlarms(); } catch { toast("Åbn ur-appen"); } }
     else if (how === "update") checkAppUpdate(true);
   }));
@@ -1812,30 +1973,35 @@ function openSettings() {
       <span class="nm">${esc(a.label)}<small class="em">${esc(a.email || "")}</small></span>
       <button class="ibtn" data-ren="${esc(a.id)}" data-label="${esc(a.label)}" aria-label="Omdøb">✏️</button>
       <button class="ibtn" data-off="${esc(a.id)}" aria-label="Fjern">🗑️</button></div>`).join("");
-  openSheet(`<h3>Indstillinger</h3><p>${isDemo() ? "Demo-tilstand." : "Konti og påmindelser."}</p>
+  openSheet(`<h3>⚙️ Indstillinger</h3>
+    <div class="shead">📮 Konti</div>
     ${accRows || `<div class="sub">Ingen konti forbundet endnu.</div>`}
     <div class="rowb" style="margin-top:10px"><button class="btn peach" data-on="google">＋ Gmail-konto</button></div>
-    ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald<small>Fnug kan svare på "hvem ringede?" og "har jeg missede opkald?"</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
+    <div class="shead">🔗 Forbindelser</div>
     ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button><span class="ok-pill" id="sHealthOk" style="display:none">Forbundet ✓</span></div>` : ""}
-    ${WB ? `<div class="acct"><span class="ic">📱</span><span class="nm">Fnug-widget<small>Ur, vejr og din dag på hjemmeskærmen</small></span><button class="btn peach" id="sWidget">Tilføj</button><span class="ok-pill" id="sWidgetOk" style="display:none">På skærmen ✓</span></div>
-      <div class="acct"><span class="ic">🌤️</span><span class="nm">Vejr i widgetten<small id="sWxSub">Min placering</small></span><button class="btn peach" id="sWx">Skift</button></div>` : ""}
+    ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald<small>Fnug kan svare på "hvem ringede?" og "har jeg missede opkald?"</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
+    <div class="acct"><span class="ic">🏠</span><span class="nm">Aqara<small id="sAqaraTxt">Sensorer, stik og scener</small></span><button class="btn peach" id="sAqara">Forbind</button></div>
+    <div class="acct"><span class="ic">🔐</span><span class="nm">Gemte logins<small>Til når Fnug bruger hjemmesider for dig</small></span><button class="btn peach" id="sLogins">Se</button></div>
+    <div class="shead">🔔 Beskeder fra Fnug</div>
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
     <div class="acct"><span class="ic">📬</span><span class="nm">Besked om vigtige mails<small>Fnug opsummerer nye mails (ikke kl. 22–7)</small></span><button class="sw ${prefs.mailAlerts !== false ? "on" : ""}" id="sMail"></button></div>
-    <div class="acct"><span class="ic">🔐</span><span class="nm">Gemte logins<small>Til når Fnug bruger hjemmesider for dig</small></span><button class="btn peach" id="sLogins">Se</button></div>
-    <div class="acct"><span class="ic">🏠</span><span class="nm">Aqara<small id="sAqaraTxt">Sensorer, stik og scener</small></span><button class="btn peach" id="sAqara">Forbind</button></div>
-    <div class="acct"><span class="ic">🧠</span><span class="nm">Hjernegymnastik<small>Påmindelse der åbner NeuroMatrix med 3 hurtige opgaver</small><span class="seg" id="sBrain">${[0, 1, 2, 3].map((n) => `<button data-n="${n}" class="${(prefs.brain ?? 3) === n ? "on" : ""}">${n ? n + "×" : "Fra"}</button>`).join("")}</span></span><button class="btn peach" id="sBrainGo">Start</button></div>
     <div class="acct"><span class="ic">📰</span><span class="nm">Nyheder<small>Morgennyheder kl. 7 og breaking news (højst 4 om dagen, ikke om natten)</small></span><button class="sw ${prefs.newsAlerts !== false ? "on" : ""}" id="sNews"></button></div>
     <div class="acct"><span class="ic">🔋</span><span class="nm">Besked om batteri og bil<small>Når husbatteriet lader/er fuldt, og når bilen lader</small></span><button class="sw ${prefs.energyAlerts !== false ? "on" : ""}" id="sEnergy"></button></div>
-    <div class="acct" style="flex-wrap:wrap"><span class="ic">🌙</span><span class="nm">Udseende<small>Auto følger telefonens indstilling</small></span>
-      <div class="whenchips" style="width:100%;margin:6px 0 0">${[["auto","Auto"],["light","☀️ Lys"],["dark","🌙 Mørk"]].map(([v,l]) => `<button class="wc ${themePref() === v ? "on" : ""}" data-theme-set="${v}">${l}</button>`).join("")}</div></div>
+    <div class="acct"><span class="ic">🧠</span><span class="nm">Hjernegymnastik<small>Påmindelse der åbner NeuroMatrix med 3 hurtige opgaver</small><span class="seg" id="sBrain">${[0, 1, 2, 3].map((n) => `<button data-n="${n}" class="${(prefs.brain ?? 3) === n ? "on" : ""}">${n ? n + "×" : "Fra"}</button>`).join("")}</span></span><button class="btn peach" id="sBrainGo">Start</button></div>
+    <div class="acct"><span class="ic">🔔</span><span class="nm">Beskeder<small>Morgenbrief, nyheder og andre beskeder fra Fnug</small></span><button class="btn peach" id="sMsgs">Se</button></div>
+    <div class="shead">📱 Widget og vejr</div>
+    ${WB ? `<div class="acct"><span class="ic">📱</span><span class="nm">Fnug-widget<small>Ur, vejr og din dag på hjemmeskærmen</small></span><button class="btn peach" id="sWidget">Tilføj</button><span class="ok-pill" id="sWidgetOk" style="display:none">På skærmen ✓</span></div>
+      <div class="acct"><span class="ic">🌤️</span><span class="nm">Vejr i widgetten<small id="sWxSub">Min placering</small></span><button class="btn peach" id="sWx">Skift</button></div>` : ""}
+    <div class="shead">🐹 Fnug</div>
     <div class="acct"><span class="ic">🔊</span><span class="nm">Læs svar højt<small>Fnug taler dansk</small></span><button class="sw ${prefs.speak ? "on" : ""}" id="sSpeak"></button></div>
     <div class="acct" style="flex-wrap:wrap"><span class="ic">🎤</span><span class="nm">Fnugs stemme<small>Tryk for at høre den</small></span>
       <div class="whenchips" style="width:100%;margin:6px 0 0">${[["Leda","Sød"],["Puck","Glad"],["Laomedeia","Frisk"],["Achird","Venlig"],["Sulafat","Varm"],["phone","Telefonens"]].map(([v,l]) => `<button class="wc ${(prefs.voice || "Leda") === v ? "on" : ""}" data-voice="${v}">${l}</button>`).join("")}</div></div>
-    <div class="acct"><span class="ic">🔔</span><span class="nm">Beskeder<small>Morgenbrief, nyheder og andre beskeder fra Fnug</small></span><button class="btn peach" id="sMsgs">Se</button></div>
-    <div class="acct"><span class="ic">💡</span><span class="nm">Fnugs idéer<small>Forbedringer Fnug selv har tænkt sig til</small></span><button class="btn peach" id="sIdeas">Se</button></div>
+    <div class="acct" style="flex-wrap:wrap"><span class="ic">🌙</span><span class="nm">Udseende<small>Auto følger telefonens indstilling</small></span>
+      <div class="whenchips" style="width:100%;margin:6px 0 0">${[["auto","Auto"],["light","☀️ Lys"],["dark","🌙 Mørk"]].map(([v,l]) => `<button class="wc ${themePref() === v ? "on" : ""}" data-theme-set="${v}">${l}</button>`).join("")}</div></div>
     <div class="acct"><span class="ic">🧠</span><span class="nm">Det Fnug husker<small>Se, ret eller slet alt</small></span><button class="btn peach" id="sMem">Se</button></div>
+    <div class="acct"><span class="ic">💡</span><span class="nm">Fnugs idéer<small>Forbedringer Fnug selv har tænkt sig til</small></span><button class="btn peach" id="sIdeas">Se</button></div>
     <div class="acct"><span class="ic">🛠️</span><span class="nm">Systemstatus<small>Virker alt? Fejl og hvad Fnug har gjort</small></span><button class="btn peach" id="sDiag">Se</button></div>
-    <div class="rowb"><button class="btn no" id="sClear">Ryd chat</button><button class="btn no" id="sSetup">Skift worker</button><button class="btn yes" id="sClose">Luk</button></div>`);
+    <div class="rowb"><button class="btn no" id="sSetup">Skift worker</button><button class="btn yes" id="sClose">Luk</button></div>`);
   $("#sheet").querySelectorAll("[data-on]").forEach((b) => (b.onclick = () => connect(b.dataset.on)));
   $("#sheet").querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => {
     if (!confirm("Fjern kontoen fra Fnug?")) return;
@@ -1901,7 +2067,7 @@ function openSettings() {
     $("#sheet").querySelectorAll("[data-voice]").forEach((x) => x.classList.toggle("on", x === b));
     speak(`Hej ${NAME}! Sådan lyder jeg. Skal vi tage dagen sammen?`, true);
   }));
-  $("#sClear").onclick = () => { convo = []; view = []; notes = []; save(); renderChat(); closeSheet(); };
+  if ($("#sClear")) $("#sClear").onclick = () => { convo = []; view = []; notes = []; save(); renderChat(); closeSheet(); };
   $("#sSetup").onclick = openSetup;
   $("#sClose").onclick = closeSheet;
 }
@@ -1953,6 +2119,9 @@ const demo = (() => {
 function demoCall(path, body) {
   return new Promise((ok) => setTimeout(() => {
     if (path === "/today") return ok(demo.today());
+    if (path === "/shop") return ok({ list: demo.shop || (demo.shop = [{ id: "a", text: "Mælk", done: false }, { id: "b", text: "Kaffe", done: false }, { id: "c", text: "Æg", done: false }, { id: "d", text: "Rugbrød", done: true }]), area: { name: "Hirtshals" } });
+    if (path === "/shop/save") { demo.shop = body.list; return ok({ list: body.list }); }
+    if (path === "/shop/compare") return ok({ area: "Hirtshals", items: ["Mælk", "Kaffe", "Æg"], note: "Priserne er ugens tilbud fra tilbudsaviserne.", plan: { one: { stores: ["Netto"], found: 2, sum: 49.9, by: { Netto: [{ item: "Mælk", title: "Arla letmælk", size: "1 l", price: 9.95, till: "2026-12-14" }, { item: "Kaffe", title: "BKI Java 400 g", price: 39.95, till: "2026-12-14" }] } }, two: { stores: ["Netto", "Rema 1000"], found: 3, sum: 64.9, by: { Netto: [{ item: "Mælk", title: "Arla letmælk", size: "1 l", price: 9.95, till: "2026-12-14" }, { item: "Kaffe", title: "BKI Java 400 g", price: 39.95, till: "2026-12-14" }], "Rema 1000": [{ item: "Æg", title: "Æg 10 stk", price: 15, till: "2026-12-13" }] } }, missing: [] } });
     if (path === "/browse/continue") return ok({ type: "browser", sid: body.sid, status: "done", task: "Demo", answer: "Demo: billigste fly er 1.295 kr. fredag kl. 07:45 (Atlantic Airways).", steps: ["Åbnede atlantic.fo", "Søgte Vágar → København", "Sammenlignede 3 afgange"] });
     if (path === "/devices") return ok({ items: demo.devices.map((d) => ({ ...d, key: d.kind + ":" + d.id + ":" + (d.res || "") })), errors: [], groups: demo.groups || (demo.groups = []), hidden: [{ name: "Badeværelse sensor", why: "sensor – kan ikke tændes/slukkes" }], stats: { goveeOn: true, aqaraOn: true, govee: 2, aqara: 2 } });
     if (path === "/devices/groups") { demo.groups = body.groups; return ok({ groups: body.groups }); }
@@ -2172,6 +2341,7 @@ function handleHash() {
   }
   else if (hsh === "#ideer") { history.replaceState(null, "", location.pathname); setTimeout(openIdeas, 300); }
   else if (hsh === "#chat") { history.replaceState(null, "", location.pathname); setTab("vChat"); }
+  else if (hsh === "#indkob") { history.replaceState(null, "", location.pathname); openShop(); }
   else if (hsh === "#nyheder") { history.replaceState(null, "", location.pathname); setTab("vToday"); }
   else if (hsh.startsWith("#w=")) { const k = hsh.slice(3); history.replaceState(null, "", location.pathname); setTab("vToday"); setTimeout(() => openQuick(k), 350); }
   else if (hsh.startsWith("#besked=")) { const id = hsh.slice(8); history.replaceState(null, "", location.pathname); setTab("vToday"); setTimeout(() => openMessage(id), 400); }

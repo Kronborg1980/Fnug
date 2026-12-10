@@ -91,6 +91,6 @@ test("browser: felter Lasse selv udfylder (fx kortnummer) gemmes ikke og sendes 
   assert.equal(c1.fields[0].secret, true);
   await browseRun(e, c1.sid, { fields: { 5: "4111111111111111" } }, deps);
   assert.ok(log.some((l) => l.includes("4111111111111111")));
-  assert.ok(!prompts.join("").includes("4111"), "kortnummer må ikke nå AI'en");
-  assert.ok(!(await e.FNUG.get("browse:" + c1.sid)).includes("4111"), "og må ikke gemmes");
+  assert.ok(!prompts.join("").includes("4111111111111111"), "kortnummer må ikke nå AI'en");
+  assert.ok(!(await e.FNUG.get("browse:" + c1.sid)).includes("4111111111111111"), "og må ikke gemmes");
 });

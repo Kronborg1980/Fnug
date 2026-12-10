@@ -61,7 +61,7 @@ export async function fetchNews(env, { hours = 18, max = 40 } = {}) {
   return out.slice(0, max);
 }
 
-async function liteJSON(env, prompt, maxTokens = 600) {
+export async function liteJSON(env, prompt, maxTokens = 600) {
   if (!env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY mangler");
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.LITE_MODEL || "gemini-3.1-flash-lite"}:generateContent`, {
     method: "POST",

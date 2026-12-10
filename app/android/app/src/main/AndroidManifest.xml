@@ -111,6 +111,8 @@
         <package android:name="com.google.android.gm" />
         <package android:name="com.growatt.shinephone" />
         <package android:name="com.teslamotors.tesla" />
+        <package android:name="com.google.android.calendar" />
+        <package android:name="com.samsung.android.calendar" />
         <intent><action android:name="android.intent.action.DIAL" /></intent>
         <intent><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" /></intent>
     </queries>

@@ -15,6 +15,7 @@ import {
 } from "./extras.mjs";
 import { fetchNews, newsBrief } from "./news.mjs";
 import { controlLights } from "./lights.mjs";
+import { shopGet, shopSave, shopAdd, shopCompare, shopArea, setShopArea } from "./shop.mjs";
 import { browseStart, browseRun, browseStop, saveLogin, loginList, deleteLogin } from "./browser.mjs";
 import { allDevices, getGroups, saveGroups, setDevice, findGroup, groupSet } from "./groups.mjs";
 import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl, aqaraDebug, aqaraRunScene } from "./aqara.mjs";
@@ -136,6 +137,15 @@ export default {
           await audit(env, { kind: "handling", what: `${body.name || "Enhed"}: ${body.on === true ? "tændt" : body.on === false ? "slukket" : "lysstyrke " + body.bri + "%"}`, why: "Trykket i appen", ok: true });
           return json(r, 200, cors);
         }
+        // 🛒 Indkøbsliste
+        case "/shop":
+          return json({ list: await shopGet(env), area: await shopArea(env) }, 200, cors);
+        case "/shop/save":
+          return json({ list: await shopSave(env, body.list) }, 200, cors);
+        case "/shop/area":
+          return json(await setShopArea(env, body.area), 200, cors);
+        case "/shop/compare":
+          return json(await shopCompare(env), 200, cors);
         // 🌐 Browser: start/fortsæt/stop + gemte logins (adgangskoder krypteres og vises aldrig igen)
         case "/browse/start":
           return json(await browseStart(env, body), 200, cors);
@@ -1142,6 +1152,11 @@ TOOLS.push(
     },
   },
   {
+    name: "shopping_list",
+    description: "Lasses indkøbsliste. action 'add' (items = varer at tilføje), 'show' (vis listen), 'compare' (find hvor det er billigst ud fra ugens tilbud i Netto, Rema, Lidl, Føtex, Bilka, Coop 365 m.fl. og vis et kort), 'clear_done' (fjern købte). Brug når han nævner indkøb, købe ind, 'skriv mælk på listen', 'hvor er det billigst'.",
+    input_schema: { type: "object", properties: { action: { type: "string", enum: ["add", "show", "compare", "clear_done"] }, items: { type: "array", items: { type: "string" } } }, required: ["action"] },
+  },
+  {
     name: "browse",
     description: "Brug en rigtig webbrowser for Lasse: åbn hjemmesider, søg, sammenlign priser (fx fly, færger, hoteller), læs sider, udfyld formularer, log ind med gemte logins og book/bestil. Fnug stopper selv og spørger Lasse før alt der sender, køber, booker eller betaler. Giv en klar opgave på dansk med alle detaljer (datoer, antal personer, budget). url = valgfri startside.",
     input_schema: { type: "object", properties: { task: { type: "string" }, url: { type: "string" } }, required: ["task"] },
@@ -1305,6 +1320,13 @@ async function runTool(name, input, env, ctx) {
       const label = { bygger: "🔨 bygger stadig", live: "✨ live", venter: "🔒 venter på dit OK på GitHub", fejl: "😕 fejlede", lukket: "lukket" };
       const list = await buildStatus(env, 5);
       return { now: fmtLocal(new Date(), tzOf(env)), tasks: list.map((b) => ({ title: b.title, status: label[b.status], created: fmtLocal(new Date(b.created), tzOf(env)), minutes_ago: Math.round((Date.now() - Date.parse(b.created)) / 60000), url: b.url })), note: "En opgave tager typisk 3–15 min. 'bygger' i over 45 min betyder, at noget gik galt." };
+    }
+    case "shopping_list": {
+      if (input.action === "add") { const r = await shopAdd(env, input.items || []); ctx.cards.push({ type: "shop" }); return { added: r.added, total: r.list.length }; }
+      if (input.action === "clear_done") { const l = await shopGet(env); const r = await shopSave(env, l.filter((x) => !x.done)); return { left: r.length }; }
+      if (input.action === "compare") { const r = await shopCompare(env); ctx.cards.push({ type: "shop", compare: true }); const p = r.plan || {}; return { area: r.area, one: p.one && { store: p.one.stores[0], found: p.one.found, sum: p.one.sum }, two: p.two && { stores: p.two.stores, found: p.two.found, sum: p.two.sum }, missing: p.missing, note: r.note || r.error, hint: "Kortet viser detaljerne. Svar med 1-2 korte sætninger: hvor han skal handle, og hvad det koster." }; }
+      ctx.cards.push({ type: "shop" });
+      return { list: (await shopGet(env)).map((x) => (x.done ? "✓ " : "") + x.text) };
     }
     case "browse": {
       const c = await browseStart(env, input);
@@ -1783,6 +1805,11 @@ async function widgetData(env, body = {}) {
     if (today) chips.unshift({ k: "date", t: "🎂 " + today.text.slice(0, 40) });
   } catch {}
   if (rem.length) chips.push({ k: "todo", t: `📝 ${rem.length}` });
+  // Kalender: næste aftale som første knap
+  const nextEv = evs.find((e) => String(e.start).length > 10);
+  if (nextEv) chips.unshift({ k: "cal", t: `📅 ${nextEv.start.slice(0, 10) === day ? "" : "i morgen "}${nextEv.start.slice(11, 16)} ${String(nextEv.title || "").slice(0, 18)}`.replace("  ", " ") });
+  else chips.push({ k: "cal", t: "📅 Kalender" });
+  try { const sl = JSON.parse((await env.FNUG.get("shop:list")) || "[]").filter((x) => !x.done).length; if (sl) chips.push({ k: "shop", t: `🛒 ${sl}` }); } catch {}
   const outfit = outfitFor(w, Number(String(now).slice(11, 13)));
   return { now, weather: w, outfit: outfit.o, line: line.slice(0, 90), line2: chips.map((c) => c.t).join("  ·  "), chips, mood, alerts: overdue.length };
 }
@@ -1943,6 +1970,7 @@ Regler:
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
 - Aqara: "hvor varmt er der i soveværelset?", "er hoveddøren lukket?", "er der vand i kælderen?" → get_aqara. "Tænd kaffemaskinen", "kør godnat-scenen" → aqara_control (Lasse trykker Ja). Er Aqara ikke forbundet, så sig: ⚙️ → 🏠 Aqara i appen.
+- Indkøb: "skriv mælk og æg på indkøbslisten" → shopping_list add. "Hvor er det billigst at handle?" → shopping_list compare.
 - Opgaver på nettet ("find billigste fly til…", "book bord på…", "tjek pris på…", "udfyld…", "log ind på…") → browse med en klar opgave. Sig ikke at du ikke kan bruge hjemmesider.
 - Generelle ønsker om lys/stik ("sluk mine lys", "mine lys", "hvad er tændt?") → show_devices, så Lasse selv trykker og ser at det er de rigtige. Kun når han nævner et bestemt rum/en bestemt lampe, bruges control_lights/aqara_control direkte.
 - Lasse har egne grupper (fx "Stuen", "Godnat") – nævner han et gruppenavn, så brug control_lights med room = gruppenavnet (virker også for Aqara-stik i gruppen).

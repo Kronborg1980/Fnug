@@ -200,7 +200,7 @@ public class WidgetBridge extends Plugin {
             if ("dialer".equals(pkg)) i = new android.content.Intent(android.content.Intent.ACTION_DIAL);
             else if ("calllog".equals(pkg)) i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.provider.CallLog.Calls.CONTENT_URI);
             else {
-                if (!java.util.Arrays.asList("com.google.android.gm", "com.sec.android.app.shealth", "com.growatt.shinephone", "com.teslamotors.tesla", "com.google.android.apps.healthdata").contains(pkg)) { call.reject("Ikke tilladt"); return; }
+                if (!java.util.Arrays.asList("com.google.android.gm", "com.sec.android.app.shealth", "com.growatt.shinephone", "com.teslamotors.tesla", "com.google.android.apps.healthdata", "com.google.android.calendar", "com.samsung.android.calendar").contains(pkg)) { call.reject("Ikke tilladt"); return; }
                 i = getContext().getPackageManager().getLaunchIntentForPackage(pkg);
             }
             if (i == null) { r.put("ok", false); call.resolve(r); return; }
