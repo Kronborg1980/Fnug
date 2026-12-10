@@ -1289,7 +1289,7 @@ async function openAqara() {
   openSheet(`<h3>🏠 Forbind Aqara</h3>${st.connected ? `<p>✓ Forbundet. Du kan forbinde igen herunder, hvis det driller.</p>` : `<p>Aqara sender en kode til din mail (eller sms).</p>`}
     <input id="aqAcc" type="email" placeholder="Din Aqara-mail eller telefonnr." style="width:100%;margin:6px 0" value="${esc(store.get("fnug.aqaraAcc", ""))}">
     <button class="btn peach" id="aqSend" style="width:100%">Send kode</button>
-    <div id="aqStep2" style="display:none;margin-top:10px"><input id="aqCode" inputmode="numeric" placeholder="Koden fra mailen" style="width:100%;margin:6px 0"><button class="btn yes" id="aqOk" style="width:100%">Forbind</button></div>
+    <div id="aqStep2" style="display:none;margin-top:10px"><input id="aqCode" autocapitalize="off" autocomplete="one-time-code" placeholder="Koden fra mailen" style="width:100%;margin:6px 0"><button class="btn yes" id="aqOk" style="width:100%">Forbind</button></div>
     <div class="rowb">${st.connected ? `<button class="btn no" id="aqOff">Fjern forbindelse</button>` : ""}<button class="btn no" id="aqClose">Luk</button></div>`);
   $("#aqClose").onclick = closeSheet;
   if ($("#aqOff")) $("#aqOff").onclick = async () => { await call("/aqara/disconnect", {}); toast("Aqara fjernet"); closeSheet(); };
