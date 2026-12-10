@@ -255,21 +255,21 @@ public class FnugWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.fnug, openApp);   // tryk på Fnug = åbn appen
         v.setOnClickPendingIntent(R.id.bubble, openApp); // tryk på teksten = åbn appen
 
-        int[] ids = {R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6, R.id.c7, R.id.c8};
+        int[] chipIds = {R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6, R.id.c7, R.id.c8};
         int[] rows = {R.id.row0, R.id.row1, R.id.row2};
         for (int r = 0; r < rows.length; r++) v.setViewVisibility(rows[r], View.GONE);
-        for (int i = 0; i < ids.length; i++) {
+        for (int i = 0; i < chipIds.length; i++) {
             if (i < chips.size()) {
                 String[] c = chips.get(i);
-                v.setTextViewText(ids[i], c[1]);
-                v.setViewVisibility(ids[i], View.VISIBLE);
+                v.setTextViewText(chipIds[i], c[1]);
+                v.setViewVisibility(chipIds[i], View.VISIBLE);
                 v.setViewVisibility(rows[i / 3], View.VISIBLE);
                 Intent ci = new Intent(ctx, MainActivity.class)
                     .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     .putExtra("hash", "#w=" + (c[0].isEmpty() ? "app" : c[0]))
                     .setData(android.net.Uri.parse("fnug://w/" + i + "/" + c[0])); // unik pr. knap
-                v.setOnClickPendingIntent(ids[i], PendingIntent.getActivity(ctx, 100 + i, ci, flags));
-            } else v.setViewVisibility(ids[i], View.GONE);
+                v.setOnClickPendingIntent(chipIds[i], PendingIntent.getActivity(ctx, 100 + i, ci, flags));
+            } else v.setViewVisibility(chipIds[i], View.GONE);
         }
         Intent clock = new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.clockbox, PendingIntent.getActivity(ctx, 3, clock, flags));
