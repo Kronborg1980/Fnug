@@ -61,7 +61,7 @@ test("panel: viser lys med tænd/sluk-tilstand og kan styre ét lys", async () =
     { match: /device\/control/, reply: (u, o) => { sent.push(JSON.parse(o.body).payload); return new Response(JSON.stringify({ code: 200 })); } },
   ]);
   const env = makeEnv({ GOVEE_API_KEY: "k" });
-  const p = await lightsPanel(env);
+  const p = (await lightsPanel(env)).items;
   assert.deepEqual([p[0].name, p[0].on, p[0].bri, p[0].dim], ["Stue loftslys", true, 40, true]);
   await setLight(env, { id: "AA", sku: "H6001", on: false });
   assert.equal(sent[0].capability.value, 0);

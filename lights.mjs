@@ -73,12 +73,15 @@ async function stateOf(env, d) {
   } catch { return { on: null, bri: null, online: true }; }
 }
 export async function lightsPanel(env) {
-  const list = await listLights(env);
+  const all = (await govee(env, "/user/devices")).data || [];
+  const list = all.filter((d) => (d.capabilities || []).some((c) => c.instance === "powerSwitch"));
+  const hidden = all.filter((d) => !list.includes(d)).map((d) => ({ name: d.deviceName || d.sku, why: "kan ikke tændes/slukkes via Govee" }));
   const states = await Promise.all(list.slice(0, 30).map((d) => stateOf(env, d)));
-  return list.slice(0, 30).map((d, i) => ({
+  const items = list.slice(0, 30).map((d, i) => ({
     kind: "govee", id: d.device, sku: d.sku, name: d.deviceName || d.sku,
     dim: (d.capabilities || []).some((c) => c.instance === "brightness"), ...states[i],
   }));
+  return { items, hidden, total: all.length };
 }
 export async function setLight(env, { id, sku, on, bri } = {}) {
   if (!id || !sku) throw new Error("Mangler enhed");

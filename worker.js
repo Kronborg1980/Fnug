@@ -14,8 +14,9 @@ import {
   carStatus, carCommand, inboxGet, hasListeners, tideTimes,
 } from "./extras.mjs";
 import { fetchNews, newsBrief } from "./news.mjs";
-import { controlLights, lightsPanel, setLight } from "./lights.mjs";
-import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl, aqaraSwitches, aqaraSet, aqaraConfigured } from "./aqara.mjs";
+import { controlLights } from "./lights.mjs";
+import { allDevices, getGroups, saveGroups, setDevice, findGroup, groupSet } from "./groups.mjs";
+import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl } from "./aqara.mjs";
 import { outfitFor } from "./outfit.mjs";
 import { cleanDevice, getCalls, getSms } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
@@ -124,16 +125,13 @@ export default {
         }
         // Kort med alle lys/stik – Lasse trykker selv (hans tryk er godkendelsen)
         case "/devices": {
-          const [g, a] = await Promise.all([
-            env.GOVEE_API_KEY ? lightsPanel(env).catch((e) => (logError(env, "lights", e), { error: e.message })) : [],
-            aqaraConfigured(env) && (await env.FNUG.get("aqara:token")) ? aqaraSwitches(env).catch((e) => (logError(env, "aqara", e), { error: e.message })) : [],
-          ]);
-          const items = [...(Array.isArray(g) ? g : []), ...(Array.isArray(a) ? a : [])];
-          const errors = [g.error && "Govee: " + g.error, a.error && "Aqara: " + a.error].filter(Boolean);
-          return json({ items, errors }, 200, cors);
+          const r = await allDevices(env, logError);
+          return json({ ...r, groups: await getGroups(env) }, 200, cors);
         }
+        case "/devices/groups":
+          return json({ groups: await saveGroups(env, body.groups) }, 200, cors);
         case "/devices/set": {
-          const r = body.kind === "aqara" ? await aqaraSet(env, body) : await setLight(env, body);
+          const r = await setDevice(env, body, body.on !== undefined ? { on: !!body.on } : { bri: body.bri });
           await audit(env, { kind: "handling", what: `${body.name || "Enhed"}: ${body.on === true ? "tændt" : body.on === false ? "slukket" : "lysstyrke " + body.bri + "%"}`, why: "Trykket i appen", ok: true });
           return json(r, 200, cors);
         }
@@ -1568,7 +1566,8 @@ async function runConfirmed(name, input, env) {
     const what = String(input.title || "det").replace(/^🛠️\s*/, "");
     message = `🛠️ Fnug knokler nu på at lære "${what}" 🐹💪 Det tager typisk 5–15 minutter – jeg giver dig besked, når det er klar til, at du godkender det.`;
   } else if (name === "control_lights") {
-    message = await controlLights(env, input);
+    const g = input.action !== "dim" ? await findGroup(env, input.room) : null;
+    message = g ? await groupSet(env, g, input.action === "on") : await controlLights(env, input);
   } else if (name === "aqara_control") {
     message = await aqaraControl(env, input);
   } else if (name === "charge_car") {
@@ -1911,6 +1910,7 @@ Regler:
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
 - Aqara: "hvor varmt er der i soveværelset?", "er hoveddøren lukket?", "er der vand i kælderen?" → get_aqara. "Tænd kaffemaskinen", "kør godnat-scenen" → aqara_control (Lasse trykker Ja). Er Aqara ikke forbundet, så sig: ⚙️ → 🏠 Aqara i appen.
 - Generelle ønsker om lys/stik ("sluk mine lys", "mine lys", "hvad er tændt?") → show_devices, så Lasse selv trykker og ser at det er de rigtige. Kun når han nævner et bestemt rum/en bestemt lampe, bruges control_lights/aqara_control direkte.
+- Lasse har egne grupper (fx "Stuen", "Godnat") – nævner han et gruppenavn, så brug control_lights med room = gruppenavnet (virker også for Aqara-stik i gruppen).
 - Lys: "tænd lyset i stuen", "sluk alt lys", "dæmp til 50%" → control_lights (action on/off/dim, room, brightness). Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GOVEE_API_KEY.
 - Tidevand: brug get_tides (standard Tórshavn). Sig tider og vandstand kort, og at det er en modelberegning (ikke til sejlads).
 - Solceller/batteri: brug get_house_energy og svar med tal (kW, %, kWh). Står der stale_minutes, så sig "for X min siden". Siger Growatt "én gang i minuttet", er det IKKE et nedbrud – sig bare "prøv igen om et minut". Er der overskud af sol, så foreslå at bruge strømmen nu.`;

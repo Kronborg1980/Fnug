@@ -93,7 +93,9 @@ export async function aqaraStatus(env) {
 const modelInfo = new Map(); // model → { resourceId: {name, unit, access} }
 async function resourcesOf(env, at, model) {
   if (modelInfo.has(model)) return modelInfo.get(model);
-  const list = await call(env, "query.resource.info", { model }, at).catch(() => []);
+  let err = "";
+  const list = await call(env, "query.resource.info", { model }, at).catch((e) => { err = e.message; return []; });
+  if (err) return { __err: err }; // ikke cachet – prøv igen næste gang
   const m = {};
   for (const r of list || []) m[r.resourceId] = { name: r.name || r.description || r.resourceId, unit: r.unit, access: r.access, scale: r.scale };
   modelInfo.set(model, m);
@@ -177,7 +179,7 @@ export async function aqaraControl(env, { action, device, scene } = {}) {
   if (!hit.length) throw new Error(`Fandt ingen Aqara-enhed der hedder "${device}"`);
   const d = hit[0];
   const info = await resourcesOf(env, at, d.model);
-  const sw = Object.keys(info).filter((id) => /^4\.\d+\.85$/.test(id) && String(info[id].access ?? "7") !== "1");
+  const sw = Object.keys(info).filter((id) => /^4\.\d+\.85$/.test(id) && (info[id].access == null || (Number(info[id].access) & 2)));
   if (!sw.length) throw new Error(`${d.name} kan ikke tændes/slukkes`);
   let value = action === "on" ? "1" : "0";
   if (action === "toggle") {
@@ -191,17 +193,22 @@ export async function aqaraControl(env, { action, device, scene } = {}) {
 // ---- Panel: stik og kontakter med tilstand ----
 export async function aqaraSwitches(env) {
   const { at, devices } = await aqaraDevices(env);
-  const out = [];
-  for (const d of devices.slice(0, 40)) {
-    const info = await resourcesOf(env, at, d.model);
-    const sw = Object.keys(info).filter((id) => /^4\.\d+\.85$/.test(id) && String(info[id].access ?? "7") !== "1");
+  const out = [], hidden = [];
+  for (const d of devices.slice(0, 60)) {
+    let info = await resourcesOf(env, at, d.model);
+    const infoErr = info.__err; if (infoErr) info = {};
+    // Tænd/sluk: 4.x.85 (stik, kontakter, pærer). access er en bitmaske – 2 = må skrives
+    let sw = Object.keys(info).filter((id) => /^4\.\d+\.85$/.test(id) && (info[id].access == null || (Number(info[id].access) & 2)));
+    // Ingen beskrivelse fra Aqara, men modellen er tydeligvis lys/kontakt/stik → standard tænd/sluk-ressource
+    if (!sw.length && !Object.keys(info).length && /light|switch|plug|ctrl|relay|bulb|lamp|dimmer/i.test(d.model)) sw = ["4.1.85"];
+    if (!sw.length) hidden.push({ name: d.name, room: d.room, why: infoErr ? "Aqara-fejl: " + infoErr : Object.keys(info).length ? "sensor – kan ikke tændes/slukkes" : "ukendt model (" + d.model + ")" });
     sw.forEach((res, i) => out.push({ kind: "aqara", id: d.id, res, name: d.name + (sw.length > 1 ? ` (${i + 1})` : ""), room: d.room, online: d.online, on: null }));
   }
   if (out.length) {
     const vals = await call(env, "query.resource.value", { resources: [...new Set(out.map((o) => o.id))].map((id) => ({ subjectId: id, resourceIds: out.filter((o) => o.id === id).map((o) => o.res) })) }, at).catch(() => []);
     for (const o of out) { const v = (vals || []).find((x) => x.subjectId === o.id && x.resourceId === o.res); if (v) o.on = String(v.value) === "1"; }
   }
-  return out;
+  return { items: out, hidden, total: devices.length };
 }
 export async function aqaraSet(env, { id, res, on } = {}) {
   if (!id || !/^4\.\d+\.85$/.test(String(res || ""))) throw new Error("Mangler enhed");

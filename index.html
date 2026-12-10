@@ -341,6 +341,10 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .hrl{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;font-weight:700;color:var(--soft)}.htile .legend span{white-space:nowrap}
 .devc{background:var(--card);border-radius:20px;padding:14px;margin:6px 0;align-self:stretch;box-shadow:0 2px 10px rgba(0,0,0,.08)}.devc .dh{font-weight:900;font-size:15px;margin-bottom:6px}
 .drow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.drow:first-child{border-top:0}.drow.off{opacity:.5}.drow.busy{opacity:.6;pointer-events:none}.drow .di{font-size:20px}.dn{flex:1;min-width:0}.dn b{display:block;font-size:14px}.dn small{display:block;font-size:12px;font-weight:700;color:var(--soft)}.dbri{width:100%;margin-top:6px;accent-color:#FFB38A}
+.dgrp{margin-top:6px}.dgrp+.dgrp{margin-top:12px}.dgh{display:flex;align-items:center;gap:8px;padding:6px 0 4px}.dgh b{flex:1;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--soft)}.dgh span{font-size:12px;font-weight:700;color:var(--soft)}
+.dfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:11px;font-weight:700;color:var(--soft)}.lnk{background:none;border:0;color:var(--mint2,#5BBFA8);font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
+.dhid{margin-top:8px;font-size:12px;color:var(--soft)}.dhid summary{cursor:pointer;font-weight:800}.dhr{padding:4px 0;border-top:1px solid var(--line)}
+.gedit{background:var(--bg);border-radius:14px;padding:10px;margin-top:8px}.geh{display:flex;gap:6px}.geh .btn{flex:0 0 auto;padding:8px 10px}.gchk{display:grid;gap:4px;margin-top:8px;max-height:220px;overflow:auto}.gchk label{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}.gchk input{width:auto!important}
 .srcline{margin-top:10px;font-size:11px;font-weight:700;color:var(--soft);overflow-wrap:anywhere}
 .hrow{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.hrow .hi{font-size:20px}.hrow>div{flex:1}.hrow b{display:block;font-size:15px}.hrow small{display:block;color:var(--soft);font-weight:700;font-size:12px}
 .stages{display:flex;height:8px;border-radius:6px;overflow:hidden;margin-top:6px;gap:2px}.stages i{display:block}
@@ -1294,36 +1298,92 @@ async function loadDevices(el, query) {
   const list = el.querySelector(".dl");
   let r;
   try { r = await call("/devices", {}); } catch (e) { list.innerHTML = `<div class="sub">${esc(e.message)}</div>`; return; }
+  const all = r.items || [], groups = r.groups || [];
   const q = String(query || "").toLowerCase().replace(/(en|et|n)$/, "");
-  let items = r.items || [];
-  if (q && !["alt", "alle", "lys", "lyse", "mine lys"].includes(q)) { const f = items.filter((d) => (d.name + " " + (d.room || "")).toLowerCase().includes(q)); if (f.length) items = f; }
-  if (!items.length) { list.innerHTML = `<div class="sub">${(r.errors || []).map(esc).join("<br>") || "Ingen enheder fundet. Forbind Govee eller Aqara først."}</div>`; return; }
-  const row = (d, i) => `<div class="drow${d.online === false ? " off" : ""}" data-i="${i}">
-      <span class="di">${d.kind === "aqara" ? "🔌" : "💡"}</span>
-      <div class="dn"><b>${esc(d.name)}</b><small>${[d.room, d.kind === "aqara" ? "Aqara" : "Govee", d.online === false ? "offline" : d.on == null ? "ukendt" : d.on ? "tændt" : "slukket"].filter(Boolean).map(esc).join(" · ")}</small>
-        ${d.dim && d.on ? `<input type="range" min="1" max="100" value="${d.bri || 100}" class="dbri">` : ""}</div>
-      <button class="sw ${d.on ? "on" : ""}" aria-label="Tænd/sluk"></button></div>`;
-  const anyOn = items.some((d) => d.on);
-  list.innerHTML = items.map(row).join("") + `<div class="rowb" style="margin-top:8px"><button class="btn no" data-all="0">Sluk alle${items.length > 1 ? " (" + items.length + ")" : ""}</button><button class="btn yes" data-all="1">Tænd alle</button></div>`
-    + ((r.errors || []).length ? `<div class="sub" style="font-size:11px;margin-top:6px">${r.errors.map(esc).join(" · ")}</div>` : "");
+  let items = all, onlyGroup = null;
+  if (q && !["alt", "alle", "lys", "lyse", "mine lys"].includes(q)) {
+    onlyGroup = groups.find((g) => g.name.toLowerCase().replace(/(en|et|n)$/, "") === q);
+    const f = onlyGroup ? all.filter((d) => onlyGroup.members.includes(d.key)) : all.filter((d) => (d.name + " " + (d.room || "")).toLowerCase().includes(q));
+    if (f.length) items = f; else onlyGroup = null;
+  }
   const set = async (d, patch, rowEl) => {
     rowEl && rowEl.classList.add("busy");
     try { await call("/devices/set", { kind: d.kind, id: d.id, sku: d.sku, res: d.res, name: d.name, ...patch }); Object.assign(d, patch); }
     catch (e) { toast(e.message); }
     rowEl && rowEl.classList.remove("busy");
   };
+  const row = (d) => `<div class="drow${d.online === false ? " off" : ""}" data-k="${esc(d.key)}">
+      <span class="di">${d.kind === "aqara" ? "🔌" : "💡"}</span>
+      <div class="dn"><b>${esc(d.name)}</b><small>${[d.room, d.kind === "aqara" ? "Aqara" : "Govee", d.online === false ? "offline" : d.on == null ? "ukendt" : d.on ? "tændt" : "slukket"].filter(Boolean).map(esc).join(" · ")}</small>
+        ${d.dim && d.on ? `<input type="range" min="1" max="100" value="${d.bri || 100}" class="dbri">` : ""}</div>
+      <button class="sw ${d.on ? "on" : ""}" aria-label="Tænd/sluk"></button></div>`;
+  const section = (title, list2, gid) => {
+    if (!list2.length) return "";
+    const on = list2.some((d) => d.on);
+    return `<div class="dgrp"><div class="dgh"><b>${esc(title)}</b><span>${list2.filter((d) => d.on).length}/${list2.length} tændt</span>${gid !== undefined ? `<button class="sw ${on ? "on" : ""}" data-g="${gid}" aria-label="Hele gruppen"></button>` : ""}</div>${list2.map(row).join("")}</div>`;
+  };
+  let html = "";
+  if (!items.length) html = `<div class="sub">${(r.errors || []).map(esc).join("<br>") || "Ingen enheder fundet. Forbind Govee eller Aqara først."}</div>`;
+  else if (onlyGroup) html = section(onlyGroup.name, items, 0);
+  else {
+    const used = new Set();
+    groups.forEach((g, i) => { const m = items.filter((d) => g.members.includes(d.key)); m.forEach((d) => used.add(d.key)); html += section(g.name, m, i); });
+    const rest = items.filter((d) => !used.has(d.key));
+    html += groups.length ? section("Andre", rest, groups.length) : rest.map(row).join("");
+  }
+  const sections = onlyGroup ? [items] : [...groups.map((g) => items.filter((d) => g.members.includes(d.key))), items.filter((d) => !groups.some((g) => g.members.includes(d.key)))];
+  const st = r.stats || {};
+  const info = [st.goveeOn ? `Govee: ${(r.items || []).filter((d) => d.kind === "govee").length} af ${st.govee ?? "?"}` : "Govee ikke forbundet", st.aqaraOn ? `Aqara: ${(r.items || []).filter((d) => d.kind === "aqara").length} af ${st.aqara ?? "?"}` : "Aqara ikke forbundet"].join(" · ");
+  const hidden = r.hidden || [];
+  html += items.length ? `<div class="rowb" style="margin-top:8px"><button class="btn no" data-all="0">Sluk alle</button><button class="btn yes" data-all="1">Tænd alle</button></div>` : "";
+  html += `<div class="dfoot"><span>${esc(info)}</span><button class="lnk" data-edit="1">✏️ Grupper</button></div>`;
+  if (hidden.length || (r.errors || []).length) html += `<details class="dhid"><summary>Vises ikke (${hidden.length})</summary>${(r.errors || []).map((e) => `<div class="dhr">⚠️ ${esc(e)}</div>`).join("")}${hidden.map((h) => `<div class="dhr"><b>${esc(h.name)}</b> – ${esc(h.why)}</div>`).join("")}${st.goveeOn ? `<div class="dhr">Govee-lys der kun bruger Bluetooth, og grupper fra Govee-appen, kan Govee ikke dele med andre apps.</div>` : ""}</details>`;
+  list.innerHTML = html;
   list.querySelectorAll(".drow").forEach((rowEl) => {
-    const d = items[Number(rowEl.dataset.i)];
+    const d = all.find((x) => x.key === rowEl.dataset.k);
     rowEl.querySelector(".sw").onclick = async () => { await set(d, { on: !d.on }, rowEl); loadDevices(el, query); };
     const br = rowEl.querySelector(".dbri");
     if (br) br.onchange = () => set(d, { bri: Number(br.value) }, rowEl);
   });
+  list.querySelectorAll("[data-g]").forEach((b) => (b.onclick = async () => {
+    const m = sections[Number(b.dataset.g)] || [];
+    const on = !m.some((d) => d.on); b.disabled = true;
+    await Promise.all(m.filter((d) => d.online !== false).map((d) => set(d, { on })));
+    loadDevices(el, query);
+  }));
   list.querySelectorAll("[data-all]").forEach((b) => (b.onclick = async () => {
     const on = b.dataset.all === "1"; b.disabled = true;
     await Promise.all(items.filter((d) => d.online !== false && d.on !== on).map((d) => set(d, { on })));
     toast(on ? "💡 Tændt" : "🌙 Slukket"); loadDevices(el, query);
   }));
+  list.querySelector("[data-edit]").onclick = () => editGroups(all, groups, () => loadDevices(el, query));
 }
+
+// Lasse laver selv sine grupper: navn + vælg enheder
+function editGroups(all, groups, done) {
+  let gs = JSON.parse(JSON.stringify(groups));
+  const draw = () => {
+    openSheet(`<h3>✏️ Mine grupper</h3><p class="sub">Fx "Stuen" eller "Godnat". Sig bagefter "sluk stuen" til Fnug.</p>
+      ${gs.map((g, i) => `<div class="gedit"><div class="geh"><input value="${esc(g.name)}" data-gn="${i}" placeholder="Navn på gruppe"><button class="btn no" data-gdel="${i}">🗑️</button></div>
+        <div class="gchk">${all.map((d) => `<label><input type="checkbox" data-gi="${i}" value="${esc(d.key)}" ${g.members.includes(d.key) ? "checked" : ""}> ${d.kind === "aqara" ? "🔌" : "💡"} ${esc(d.name)}</label>`).join("") || "<small>Ingen enheder</small>"}</div></div>`).join("")}
+      <button class="btn peach" id="gAdd" style="width:100%;margin-top:8px">➕ Ny gruppe</button>
+      <div class="rowb"><button class="btn no" id="gCancel">Annullér</button><button class="btn yes" id="gSave">Gem</button></div>`);
+    const sync = () => {
+      $("#sheet").querySelectorAll("[data-gn]").forEach((x) => (gs[Number(x.dataset.gn)].name = x.value));
+      gs.forEach((g, i) => (g.members = [...$("#sheet").querySelectorAll(`[data-gi="${i}"]:checked`)].map((c) => c.value)));
+    };
+    $("#gAdd").onclick = () => { sync(); gs.push({ name: "", members: [] }); draw(); };
+    $("#sheet").querySelectorAll("[data-gdel]").forEach((b) => (b.onclick = () => { sync(); gs.splice(Number(b.dataset.gdel), 1); draw(); }));
+    $("#gCancel").onclick = closeSheet;
+    $("#gSave").onclick = async () => {
+      sync();
+      try { await call("/devices/groups", { groups: gs.filter((g) => g.name.trim()) }); toast("✅ Grupper gemt"); closeSheet(); done(); }
+      catch (e) { toast(e.message); }
+    };
+  };
+  draw();
+}
+
 /* ================= Aqara ================= */
 async function openAqara() {
   let st = {}; try { st = await call("/aqara/status", {}); } catch {}
@@ -1780,7 +1840,8 @@ const demo = (() => {
 function demoCall(path, body) {
   return new Promise((ok) => setTimeout(() => {
     if (path === "/today") return ok(demo.today());
-    if (path === "/devices") return ok({ items: demo.devices, errors: [] });
+    if (path === "/devices") return ok({ items: demo.devices.map((d) => ({ ...d, key: d.kind + ":" + d.id + ":" + (d.res || "") })), errors: [], groups: demo.groups || (demo.groups = []), hidden: [{ name: "Badeværelse sensor", why: "sensor – kan ikke tændes/slukkes" }], stats: { goveeOn: true, aqaraOn: true, govee: 2, aqara: 2 } });
+    if (path === "/devices/groups") { demo.groups = body.groups; return ok({ groups: body.groups }); }
     if (path === "/devices/set") { const d = demo.devices.find((x) => x.id === body.id); if (d) Object.assign(d, body.on !== undefined ? { on: body.on } : { bri: body.bri }); return ok({ ok: true }); }
     if (path === "/reminders") return ok({ reminders: demo.reminders });
     if (path === "/reminders/add") { const r = { id: "d" + Date.now(), text: body.text, due: body.due, done: false }; demo.reminders.push(r); return ok(r); }

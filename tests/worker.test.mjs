@@ -326,3 +326,13 @@ test("lys-kort: generelle spørgsmål giver altid kortet, bestemte rum gør ikke
   for (const t of ["Hvad er tændt", "sluk mine lys", "[tor. 10. dec. 12.49] hvad er tændt?", "tænd alle", "Vis mine lys og stik", "sluk lyset"]) assert.ok(wantsDevices(t), t);
   for (const t of ["sluk lyset i stuen", "hvor varmt er der", "tænd kaffemaskinen"]) assert.ok(!wantsDevices(t), t);
 });
+
+test("grupper: gemmes rent og kan findes på navn", async () => {
+  const env = makeEnv();
+  const { saveGroups, findGroup } = await import("../groups.mjs");
+  const g = await saveGroups(env, [{ name: " Stuen ", members: ["govee:A:", "govee:A:", "aqara:D:4.1.85"] }, { name: "", members: [] }]);
+  assert.equal(g.length, 1);
+  assert.deepEqual(g[0].members, ["govee:A:", "aqara:D:4.1.85"]);
+  assert.equal((await findGroup(env, "stuen")).name, "Stuen");
+  assert.equal(await findGroup(env, "køkken"), null);
+});
