@@ -15,6 +15,7 @@ import {
 } from "./extras.mjs";
 import { fetchNews, newsBrief } from "./news.mjs";
 import { controlLights } from "./lights.mjs";
+import { browseStart, browseRun, browseStop, saveLogin, loginList, deleteLogin } from "./browser.mjs";
 import { allDevices, getGroups, saveGroups, setDevice, findGroup, groupSet } from "./groups.mjs";
 import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl, aqaraDebug, aqaraRunScene } from "./aqara.mjs";
 import { outfitFor } from "./outfit.mjs";
@@ -135,6 +136,21 @@ export default {
           await audit(env, { kind: "handling", what: `${body.name || "Enhed"}: ${body.on === true ? "tændt" : body.on === false ? "slukket" : "lysstyrke " + body.bri + "%"}`, why: "Trykket i appen", ok: true });
           return json(r, 200, cors);
         }
+        // 🌐 Browser: start/fortsæt/stop + gemte logins (adgangskoder krypteres og vises aldrig igen)
+        case "/browse/start":
+          return json(await browseStart(env, body), 200, cors);
+        case "/browse/continue": {
+          if (body.approve === true) await audit(env, { kind: "handling", what: "Browser: godkendt trin", why: "Trykket Ja i appen", ok: true });
+          return json(await browseRun(env, String(body.sid || ""), { approve: body.approve, fields: body.fields, answer: body.answer }), 200, cors);
+        }
+        case "/browse/stop":
+          return json(await browseStop(env, String(body.sid || "")), 200, cors);
+        case "/browse/logins":
+          return json({ logins: await loginList(env) }, 200, cors);
+        case "/browse/login/save":
+          return json(await saveLogin(env, body.domain, body.user, body.pass), 200, cors);
+        case "/browse/login/delete":
+          return json(await deleteLogin(env, String(body.domain || "")), 200, cors);
         case "/aqara/scene":
           await aqaraRunScene(env, body.id);
           await audit(env, { kind: "handling", what: `Aqara-scene: ${body.name || body.id}`, why: "Trykket i appen", ok: true });
@@ -1126,6 +1142,11 @@ TOOLS.push(
     },
   },
   {
+    name: "browse",
+    description: "Brug en rigtig webbrowser for Lasse: åbn hjemmesider, søg, sammenlign priser (fx fly, færger, hoteller), læs sider, udfyld formularer, log ind med gemte logins og book/bestil. Fnug stopper selv og spørger Lasse før alt der sender, køber, booker eller betaler. Giv en klar opgave på dansk med alle detaljer (datoer, antal personer, budget). url = valgfri startside.",
+    input_schema: { type: "object", properties: { task: { type: "string" }, url: { type: "string" } }, required: ["task"] },
+  },
+  {
     name: "show_devices",
     description: "Vis et kort i appen med ALLE Lasses lys (Govee) og stik/kontakter (Aqara) med tænd/sluk-knapper, så han selv kan trykke og se at det er de rigtige. Brug ved generelle ønsker som 'sluk mine lys', 'mine lys', 'hvilke lys er tændt', 'styr mine enheder'. query = valgfrit filter (rum/navn).",
     input_schema: { type: "object", properties: { query: { type: "string" } } },
@@ -1284,6 +1305,12 @@ async function runTool(name, input, env, ctx) {
       const label = { bygger: "🔨 bygger stadig", live: "✨ live", venter: "🔒 venter på dit OK på GitHub", fejl: "😕 fejlede", lukket: "lukket" };
       const list = await buildStatus(env, 5);
       return { now: fmtLocal(new Date(), tzOf(env)), tasks: list.map((b) => ({ title: b.title, status: label[b.status], created: fmtLocal(new Date(b.created), tzOf(env)), minutes_ago: Math.round((Date.now() - Date.parse(b.created)) / 60000), url: b.url })), note: "En opgave tager typisk 3–15 min. 'bygger' i over 45 min betyder, at noget gik galt." };
+    }
+    case "browse": {
+      const c = await browseStart(env, input);
+      ctx.cards.push(c);
+      const { shot, ...txt } = c;
+      return { ...txt, note: c.status === "done" ? "Giv Lasse svaret kort." : c.status === "confirm" ? "Kortet i appen viser trinnet – Lasse trykker Ja eller Nej. Skriv én kort sætning." : c.status === "login" ? "Lasse skal gemme sit login for siden på kortet. Skriv én kort sætning." : c.status === "ask" ? "Kortet viser spørgsmålet. Skriv én kort sætning." : "Kortet viser status. Skriv én kort sætning." };
     }
     case "show_devices": {
       ctx.cards.push({ type: "devices", query: String(input.query || "").slice(0, 40) });
@@ -1915,6 +1942,7 @@ Regler:
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
 - Aqara: "hvor varmt er der i soveværelset?", "er hoveddøren lukket?", "er der vand i kælderen?" → get_aqara. "Tænd kaffemaskinen", "kør godnat-scenen" → aqara_control (Lasse trykker Ja). Er Aqara ikke forbundet, så sig: ⚙️ → 🏠 Aqara i appen.
+- Opgaver på nettet ("find billigste fly til…", "book bord på…", "tjek pris på…", "udfyld…", "log ind på…") → browse med en klar opgave. Sig ikke at du ikke kan bruge hjemmesider.
 - Generelle ønsker om lys/stik ("sluk mine lys", "mine lys", "hvad er tændt?") → show_devices, så Lasse selv trykker og ser at det er de rigtige. Kun når han nævner et bestemt rum/en bestemt lampe, bruges control_lights/aqara_control direkte.
 - Lasse har egne grupper (fx "Stuen", "Godnat") – nævner han et gruppenavn, så brug control_lights med room = gruppenavnet (virker også for Aqara-stik i gruppen).
 - Lys: "tænd lyset i stuen", "sluk alt lys", "dæmp til 50%" → control_lights (action on/off/dim, room, brightness). Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GOVEE_API_KEY.

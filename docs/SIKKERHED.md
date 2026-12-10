@@ -53,3 +53,11 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - Cloudflare KV er ikke transaktionel. Dobbelttryk-værnet virker inden for samme worker-instans; to tryk der rammer to forskellige datacentre på samme millisekund kan i teorien begge komme igennem. Appen deaktiverer også knappen efter første tryk.
 - Én fælles app-kode – ingen individuelle brugere. Fnug er bygget til én person.
 - Telefonen gemmer app-koden lokalt. Mistet telefon → skift `APP_TOKEN`.
+
+## 🌐 Browser (browser.mjs)
+- Fnug styrer en Cloudflare-browser (binding `BROWSER`) trin for trin med Gemini.
+- **Alt der sender, køber, booker, betaler, sletter eller accepterer** stopper og vises som kort med skærmbillede – udføres først efter Lasses Ja. Knaptekster som "Køb/Betal/Book/Bekræft" og submit-knapper regnes altid som farlige, også hvis AI'en glemmer det.
+- **Gemte logins** (`login:<domæne>`) er krypteret med `TOKEN_KEY`, vises aldrig igen og sendes **aldrig** til AI'en – Fnug skriver dem direkte i feltet.
+- **Felter Lasse selv udfylder** (kortnummer, koder) går kun til siden – ikke til AI'en og gemmes ikke.
+- Kun offentlige http(s)-adresser (ingen localhost/interne IP'er, file:, javascript:).
+- Gratis-planen giver 10 min browsertid om dagen. Sessioner lukkes når opgaven er færdig; ventende sessioner lever 10 min.

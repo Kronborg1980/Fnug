@@ -1,6 +1,8 @@
 name = "fnug"
 main = "worker.js"
 compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]   # kræves af browseren (@cloudflare/puppeteer)
+browser = { binding = "BROWSER" }   # 🌐 Fnugs browser (Cloudflare Browser Rendering – gratis: 10 min/dag)
 keep_vars = true   # behold variabler sat i Cloudflare ved deploy
 
 # KV oprettes automatisk ved første deploy (intet id nødvendigt)
