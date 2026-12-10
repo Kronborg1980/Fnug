@@ -20,7 +20,7 @@ import { browseStart, browseRun, browseStop, saveLogin, loginList, deleteLogin }
 import { allDevices, getGroups, saveGroups, setDevice, findGroup, groupSet } from "./groups.mjs";
 import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl, aqaraDebug, aqaraRunScene } from "./aqara.mjs";
 import { outfitFor } from "./outfit.mjs";
-import { cleanDevice, getCalls, getSms } from "./phone.mjs";
+import { cleanDevice, getCalls, getSms, smsHookKey, smsIncoming, smsStored } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
 import { addFeedback, detectMiss, logMiss, getIdeas, dropIdea } from "./learning.mjs";
 import { checkAuth, readBody, SECURITY_HEADERS, seal, unseal, isSealed, logError, markHealth, guard, heartbeat, brokenToAlert, audit, diagnose, everyMinutes } from "./core.mjs";
@@ -58,6 +58,12 @@ export default {
       if (url.pathname === "/auth/google/callback") return await googleCallback(url, env);
       if (url.pathname === "/auth/microsoft/callback") return await msCallback(url, env);
       if (url.pathname === "/") return new Response("Fnug er vågen 🐹", { headers: cors });
+      // Indgående SMS fra MacroDroid på telefonen – egen hemmelig nøgle i adressen (ikke app-koden)
+      if (url.pathname === "/sms/in" && req.method === "POST") {
+        let b = {}; try { b = JSON.parse((await req.text()).slice(0, 4000)); } catch {}
+        const r = await smsIncoming(env, { seal, unseal }, url.searchParams.get("k"), b);
+        return new Response(r.ok ? "ok" : "nej", { status: r.status });
+      }
 
       const auth = await checkAuth(req, env);
       if (!auth.ok) return json({ error: auth.error }, auth.status, cors);
@@ -137,6 +143,8 @@ export default {
           await audit(env, { kind: "handling", what: `${body.name || "Enhed"}: ${body.on === true ? "tændt" : body.on === false ? "slukket" : "lysstyrke " + body.bri + "%"}`, why: "Trykket i appen", ok: true });
           return json(r, 200, cors);
         }
+        case "/sms/hook":
+          return json({ url: `${new URL(req.url).origin}/sms/in?k=${await smsHookKey(env, !!body.rotate)}`, count: (await smsStored(env, { unseal })).length }, 200, cors);
         // 🛒 Indkøbsliste
         case "/shop":
           return json({ list: await shopGet(env), area: await shopArea(env) }, 200, cors);
@@ -1349,7 +1357,7 @@ async function runTool(name, input, env, ctx) {
     case "get_calls":
       return getCalls(ctx.device, input, tzOf(env));
     case "get_sms":
-      return getSms(ctx.device, input, tzOf(env));
+      return getSms(ctx.device, input, tzOf(env), await smsStored(env, { unseal }));
     case "get_news": {
       const interests = (await memList(env)).filter((m) => m.cat === "præference").map((m) => m.text).slice(-8).join("; ");
       return newsBrief(env, { count: Math.min(Math.max(Number(input.count) || 5, 1), 8), interests });

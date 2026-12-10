@@ -343,6 +343,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .drow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.drow:first-child{border-top:0}.drow.off{opacity:.5}.drow.busy{opacity:.6;pointer-events:none}.drow .di{font-size:20px}.dn{flex:1;min-width:0}.dn b{display:block;font-size:14px}.dn small{display:block;font-size:12px;font-weight:700;color:var(--soft)}.dbri{width:100%;margin-top:6px;accent-color:#FFB38A}
 .dgrp{margin-top:6px}.dgrp+.dgrp{margin-top:12px}.dgh{display:flex;align-items:center;gap:8px;padding:6px 0 4px}.dgh b{flex:1;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--soft)}.dgh span{font-size:12px;font-weight:700;color:var(--soft)}
 .qopts{display:grid;gap:8px;margin-top:8px}.qopts .btn{width:100%;padding:13px}
+.steps{display:grid;gap:8px;margin:10px 0;font-size:14px;line-height:1.4}.copyrow{display:flex;gap:6px;align-items:center}.copyrow code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:11px;background:var(--bg);padding:8px;border-radius:10px}.copyrow .btn{flex:0 0 auto;padding:8px 12px}
 .seg2{display:flex;background:var(--card);border-radius:99px;padding:4px;margin:0 0 10px;gap:4px}.seg2 button{flex:1;border:0;background:none;color:var(--soft);font:900 14px Nunito,sans-serif;padding:9px;border-radius:99px;cursor:pointer}.seg2 button.on{background:var(--peach,#FFB38A);color:#3B2F4A}
 .shoplist{margin-top:8px}.shopi{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-weight:700}.shopi:first-child{border-top:0}.shopi span{flex:1}.shopi input{width:20px;height:20px;accent-color:#5BBFA8}.shopi.done span{text-decoration:line-through;color:var(--soft)}.shopdone{margin-top:8px;opacity:.8}
 .plan{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);border-radius:14px;padding:11px 12px;margin-top:8px}.plan.best{outline:2px solid #5BBFA8}.plan small{display:block;font-size:12px;color:var(--soft);font-weight:700}.shops{margin-top:8px}.shopo{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line);color:var(--ink)}.shopo small{display:block;font-size:11px;color:var(--soft)}
@@ -1366,6 +1367,31 @@ async function openIdeas() {
 
 
 
+
+/* ================= 💬 SMS via MacroDroid ================= */
+async function openSmsSetup(rotate) {
+  let r; try { r = await call("/sms/hook", { rotate: rotate === true }); } catch (e) { return toast(e.message); }
+  const body = '{"from":"[sms_name] [sms_number]","text":"[sms_message]"}';
+  openSheet(`<h3>💬 SMS til Fnug</h3><p class="sub">Play Protect blokerer apps uden for Play Butik i at læse SMS. Men <b>MacroDroid</b> fra Play Butik må gerne – den sender nye SMS videre til Fnug.</p>
+    ${r.count ? `<div class="hint">✓ Fnug har modtaget ${r.count} SMS de sidste 7 dage</div>` : ""}
+    <div class="steps">
+      <div><b>1.</b> Hent <b>MacroDroid</b> i Play Butik og åbn den.</div>
+      <div><b>2.</b> Tryk <b>Tilføj makro</b> → <b>Udløser</b> ＋ → <b>Telefon/SMS</b> → <b>SMS modtaget</b> → <i>Enhver kontakt</i> → <i>Enhver tekst</i>.</div>
+      <div><b>3.</b> <b>Handlinger</b> ＋ → <b>Forbindelse</b> → <b>HTTP-anmodning</b>. Metode <b>POST</b>, og indsæt adressen:</div>
+      <div class="copyrow"><code id="smsUrl">${esc(r.url)}</code><button class="btn peach" data-copy="smsUrl">Kopiér</button></div>
+      <div><b>4.</b> Under <b>Indhold</b> (Body): vælg <b>application/json</b> og indsæt:</div>
+      <div class="copyrow"><code id="smsBody">${esc(body)}</code><button class="btn peach" data-copy="smsBody">Kopiér</button></div>
+      <div><b>5.</b> Gem makroen og giv MacroDroid lov til SMS. Send dig selv en SMS for at teste – spørg så Fnug <i>"hvad var min sidste SMS?"</i></div>
+    </div>
+    <p class="sub" style="font-size:12px">🔒 Adressen er hemmelig – del den ikke. Koder (MitID, bank) skjules, alt krypteres, og SMS slettes efter 7 dage. Kun nye SMS kommer med.</p>
+    <div class="rowb"><button class="btn no" id="smsRot">Ny adresse</button><button class="btn yes" id="smsC">Luk</button></div>`);
+  $("#smsC").onclick = closeSheet;
+  $("#smsRot").onclick = () => { if (confirm("Lav en ny hemmelig adresse? Den gamle holder op med at virke.")) openSmsSetup(true); };
+  $("#sheet").querySelectorAll("[data-copy]").forEach((b) => (b.onclick = async () => {
+    const t = $("#" + b.dataset.copy).textContent;
+    try { await navigator.clipboard.writeText(t); toast("📋 Kopieret"); } catch { prompt("Kopiér:", t); }
+  }));
+}
 /* ================= 🛒 Indkøbsliste ================= */
 let shop = { list: [], area: null };
 function showPane(id) {
@@ -1981,6 +2007,7 @@ function openSettings() {
     ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button><span class="ok-pill" id="sHealthOk" style="display:none">Forbundet ✓</span></div>` : ""}
     ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald<small>Fnug kan svare på "hvem ringede?" og "har jeg missede opkald?"</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
     <div class="acct"><span class="ic">🏠</span><span class="nm">Aqara<small id="sAqaraTxt">Sensorer, stik og scener</small></span><button class="btn peach" id="sAqara">Forbind</button></div>
+    <div class="acct"><span class="ic">💬</span><span class="nm">SMS til Fnug<small>Via MacroDroid fra Play Butik – nye SMS</small></span><button class="btn peach" id="sSms">Opsæt</button></div>
     <div class="acct"><span class="ic">🔐</span><span class="nm">Gemte logins<small>Til når Fnug bruger hjemmesider for dig</small></span><button class="btn peach" id="sLogins">Se</button></div>
     <div class="shead">🔔 Beskeder fra Fnug</div>
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
@@ -2040,6 +2067,7 @@ function openSettings() {
   $("#sBrainGo").onclick = () => openApp("neuromatrix://quick");
   $("#sAqara").onclick = openAqara;
   $("#sLogins").onclick = openLogins;
+  $("#sSms").onclick = openSmsSetup;
   call("/aqara/status", {}).then((r) => { if (r.connected) { $("#sAqara").textContent = "Forbundet ✓"; $("#sAqaraTxt").textContent = "Spørg fx: hvor varmt er der i stuen?"; } else if (!r.configured) $("#sAqaraTxt").textContent = "Kræver Aqara-nøgler i Cloudflare først"; }).catch(() => {});
   $("#sBrain").querySelectorAll("button").forEach((b) => (b.onclick = async () => {
     prefs.brain = Number(b.dataset.n); store.set("fnug.prefs", prefs);

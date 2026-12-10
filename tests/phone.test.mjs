@@ -49,3 +49,19 @@ test("chat: telefonens data bruges i værktøjet og gemmes ikke i KV", async () 
   assert.match(toolOut, /Mor/);
   for (const k of env.FNUG.m.keys()) assert.doesNotMatch(String(env.FNUG.m.get(k).val), /middag på søndag|\+4512345678/, "telefondata må ikke ligge i KV: " + k);
 });
+
+test("SMS via MacroDroid: kræver nøgle, skjuler koder, gemmes krypteret og kan læses af Fnug", async () => {
+  const { smsHookKey, smsIncoming, smsStored, getSms } = await import("../phone.mjs");
+  const { seal, unseal } = await import("../core.mjs");
+  const env = makeEnv({ TOKEN_KEY: "dGVzdGtleXRlc3RrZXl0ZXN0a2V5dGVzdGtleTEyMzQ=" });
+  const k = await smsHookKey(env);
+  assert.equal((await smsIncoming(env, { seal, unseal }, "forkert", { from: "x", text: "hej" })).status, 403);
+  await smsIncoming(env, { seal, unseal }, k, { from: "Bjørk", text: "Kan du købe mælk?" });
+  await smsIncoming(env, { seal, unseal }, k, { from: "MitID", text: "Din kode er 123456" });
+  const raw = await env.FNUG.get("sms:in");
+  assert.ok(!raw.includes("mælk"), "krypteret");
+  const r = getSms(null, { from: "bjørk" }, "Europe/Copenhagen", await smsStored(env, { unseal }));
+  assert.equal(r.sms[0].tekst, "Kan du købe mælk?");
+  const all = getSms(null, {}, "Europe/Copenhagen", await smsStored(env, { unseal }));
+  assert.ok(!JSON.stringify(all).includes("123456"), "koder skjules");
+});
