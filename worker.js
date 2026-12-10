@@ -1771,19 +1771,20 @@ async function widgetData(env, body = {}) {
   else if (evs[0]) line = `${evs[0].start.slice(0, 10) === day ? "Senere" : "I morgen"} ${evs[0].start.slice(11)}: ${evs[0].title}`;
   else if (prices?.cheapest_2h && hour < 21) line = `Billigst strøm ${prices.cheapest_2h.start.slice(11)}–${prices.cheapest_2h.end} ⚡`;
   else line = hour < 10 ? `God morgen ${name}! Klar til en god dag? ☀️` : hour < 17 ? `Hej ${name}! Alt er under kontrol 🐹` : `God aften ${name} 🧡`;
-  const bits = [];
-  if (energy && energy.house_kw != null) bits.push(`🏠 ${String(Math.round(energy.house_kw * 100) / 100).replace(".", ",")} kW`);
-  if (energy && energy.battery_pct != null) bits.push(`🔋 ${energy.battery_pct}%`);
-  if (prices?.now) bits.push(`⚡ ${Math.round(prices.now.ore)} øre`);
-  if (unread) bits.push(`📬 ${unread} ny${unread === 1 ? "" : "e"}`);
-  if (body.appCode) { const rel = await latestRelease(); if (rel && rel.code > Number(body.appCode)) bits.unshift("🎁 Ny app – tryk for at opdatere"); }
+  // Små "knapper" i boblen – hver har en slags (k), så widgetten kan åbne den rigtige ting
+  const chips = [];
+  if (energy && energy.house_kw != null) chips.push({ k: "house", t: `🏠 ${String(Math.round(energy.house_kw * 100) / 100).replace(".", ",")} kW` });
+  if (energy && energy.battery_pct != null) chips.push({ k: "battery", t: `🔋 ${energy.battery_pct}%` });
+  if (prices?.now) chips.push({ k: "price", t: `⚡ ${Math.round(prices.now.ore)} øre` });
+  if (unread) chips.push({ k: "mail", t: `📬 ${unread} ny${unread === 1 ? "" : "e"}` });
+  if (body.appCode) { const rel = await latestRelease(); if (rel && rel.code > Number(body.appCode)) chips.unshift({ k: "update", t: "🎁 Ny app – tryk" }); }
   try { // Fødselsdag/dato i dag fra hukommelsen → først i boblen
     const today = upcomingDates(await memList(env), day, 0)[0];
-    if (today) bits.unshift("🎂 " + today.text.slice(0, 40));
+    if (today) chips.unshift({ k: "date", t: "🎂 " + today.text.slice(0, 40) });
   } catch {}
-  if (rem.length) bits.push(`📝 ${rem.length}`);
+  if (rem.length) chips.push({ k: "todo", t: `📝 ${rem.length}` });
   const outfit = outfitFor(w, Number(String(now).slice(11, 13)));
-  return { now, weather: w, outfit: outfit.o, line: line.slice(0, 90), line2: bits.join("  ·  "), mood, alerts: overdue.length };
+  return { now, weather: w, outfit: outfit.o, line: line.slice(0, 90), line2: chips.map((c) => c.t).join("  ·  "), chips, mood, alerts: overdue.length };
 }
 
 /* ---------------- Mail-beskeder (som Muse) ---------------- */

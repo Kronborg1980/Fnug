@@ -27,6 +27,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Calendar;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Fnug på hjemmeskærmen: ur, dato, vejr og det vigtigste lige nu. */
@@ -227,34 +228,49 @@ public class FnugWidget extends AppWidgetProvider {
         } catch (Exception ignored) { }
         v.setViewVisibility(R.id.alarm, View.GONE);
 
-        // Boble: hovedlinje + lille info-linje
+        // Boble: hovedlinje + små knapper (hver åbner Fnug med et spørgsmål om hvad du vil)
         String line = notSetUp ? "Åbn Fnug-appen og log ind, så hjælper jeg dig 🐹" : "Jeg henter din dag… 🐹";
-        String line2 = "";
-        if (d != null) { line = d.optString("line", line); line2 = d.optString("line2", ""); }
-        // Skridt fra Health Connect (gemt når appen sidst var åben)
+        java.util.List<String[]> chips = new java.util.ArrayList<>();
+        int missed = PhoneData.missedToday(ctx);
+        if (missed > 0) chips.add(new String[]{"calls", "📞 " + missed + " ubesvaret" + (missed > 1 ? "e" : "")});
+        if (!alarmTxt.isEmpty()) chips.add(new String[]{"alarm", alarmTxt.replace("Vækker ", "")});
         SharedPreferences sp = ctx.getSharedPreferences(PREFS, 0);
         String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
-        if (today.equals(sp.getString("stepsDate", "")) && sp.getLong("steps", -1) >= 0) {
-            String st = "👟 " + String.format(java.util.Locale.GERMANY, "%,d", sp.getLong("steps", 0));
-            line2 = line2.isEmpty() ? st : st + "  ·  " + line2;
+        if (today.equals(sp.getString("stepsDate", "")) && sp.getLong("steps", -1) >= 0)
+            chips.add(new String[]{"health", "👟 " + String.format(java.util.Locale.GERMANY, "%,d", sp.getLong("steps", 0))});
+        if (d != null) {
+            line = d.optString("line", line);
+            JSONArray cs = d.optJSONArray("chips");
+            if (cs != null) {
+                for (int i = 0; i < cs.length(); i++) { JSONObject c = cs.optJSONObject(i); if (c != null) chips.add(new String[]{c.optString("k"), c.optString("t")}); }
+            } else {
+                for (String b : d.optString("line2", "").split("  ·  ")) if (!b.trim().isEmpty()) chips.add(new String[]{"", b.trim()});
+            }
         }
-        if (!alarmTxt.isEmpty()) line2 = line2.isEmpty() ? alarmTxt : alarmTxt + "  ·  " + line2;
-        int missed = PhoneData.missedToday(ctx);
-        if (missed > 0) { String m2 = "📞 " + missed + " ubesvaret" + (missed > 1 ? "e" : ""); line2 = line2.isEmpty() ? m2 : m2 + "  ·  " + line2; }
-        SpannableStringBuilder sb = new SpannableStringBuilder(line);
-        if (!line2.isEmpty()) {
-            int s = sb.length();
-            sb.append("\n").append(line2);
-            sb.setSpan(new RelativeSizeSpan(0.82f), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sb.setSpan(new ForegroundColorSpan(Color.parseColor("#C9C0DA")), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        }
-        v.setTextViewText(R.id.bubble, sb);
+        v.setTextViewText(R.id.bubble, line);
 
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         Intent open = new Intent(ctx, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent openApp = PendingIntent.getActivity(ctx, 1, open, flags);
         v.setOnClickPendingIntent(R.id.fnug, openApp);   // tryk på Fnug = åbn appen
-        v.setOnClickPendingIntent(R.id.bubble, openApp); // tryk på boblen = åbn appen
+        v.setOnClickPendingIntent(R.id.bubble, openApp); // tryk på teksten = åbn appen
+
+        int[] ids = {R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6, R.id.c7, R.id.c8};
+        int[] rows = {R.id.row0, R.id.row1, R.id.row2};
+        for (int r = 0; r < rows.length; r++) v.setViewVisibility(rows[r], View.GONE);
+        for (int i = 0; i < ids.length; i++) {
+            if (i < chips.size()) {
+                String[] c = chips.get(i);
+                v.setTextViewText(ids[i], c[1]);
+                v.setViewVisibility(ids[i], View.VISIBLE);
+                v.setViewVisibility(rows[i / 3], View.VISIBLE);
+                Intent ci = new Intent(ctx, MainActivity.class)
+                    .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .putExtra("hash", "#w=" + (c[0].isEmpty() ? "app" : c[0]))
+                    .setData(android.net.Uri.parse("fnug://w/" + i + "/" + c[0])); // unik pr. knap
+                v.setOnClickPendingIntent(ids[i], PendingIntent.getActivity(ctx, 100 + i, ci, flags));
+            } else v.setViewVisibility(ids[i], View.GONE);
+        }
         Intent clock = new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.clockbox, PendingIntent.getActivity(ctx, 3, clock, flags));
         mgr.updateAppWidget(cn, v);

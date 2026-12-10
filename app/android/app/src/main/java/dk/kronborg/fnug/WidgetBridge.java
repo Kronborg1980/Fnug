@@ -190,6 +190,26 @@ public class WidgetBridge extends Plugin {
     }
 
     /** Telefonens egen talegenkendelse (dansk) – virker også hvor WebView ikke kan. */
+    // Åbn en af Lasses andre apps (Gmail, Samsung Health, Growatt, telefon) – kun en fast liste
+    @PluginMethod
+    public void openPackage(PluginCall call) {
+        String pkg = call.getString("pkg", "");
+        JSObject r = new JSObject();
+        try {
+            android.content.Intent i;
+            if ("dialer".equals(pkg)) i = new android.content.Intent(android.content.Intent.ACTION_DIAL);
+            else if ("calllog".equals(pkg)) i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.provider.CallLog.Calls.CONTENT_URI);
+            else {
+                if (!java.util.Arrays.asList("com.google.android.gm", "com.sec.android.app.shealth", "com.growatt.shinephone", "com.teslamotors.tesla", "com.google.android.apps.healthdata").contains(pkg)) { call.reject("Ikke tilladt"); return; }
+                i = getContext().getPackageManager().getLaunchIntentForPackage(pkg);
+            }
+            if (i == null) { r.put("ok", false); call.resolve(r); return; }
+            getContext().startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            r.put("ok", true);
+        } catch (Exception e) { r.put("ok", false); }
+        call.resolve(r);
+    }
+
     // Åbn NeuroMatrix direkte i en runde (neuromatrix://quick)
     @PluginMethod
     public void openApp(PluginCall call) {

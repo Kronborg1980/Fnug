@@ -121,21 +121,42 @@
         </ViewFlipper>
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/bubble"
+    <!-- Boblen: hovedlinje + små knapper (tryk på en knap = Fnug spørger hvad du vil) -->
+    <LinearLayout
+        android:id="@+id/bubblebox"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:background="@drawable/fnug_bubble"
-        android:ellipsize="end"
-        android:fontFamily="sans-serif-medium"
-        android:lineSpacingExtra="1dp"
-        android:maxLines="3"
+        android:orientation="vertical"
         android:paddingStart="14dp"
         android:paddingTop="7dp"
-        android:paddingEnd="14dp"
-        android:paddingBottom="7dp"
-        android:text="Hej! Jeg er Fnug"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp" />
+        android:paddingEnd="12dp"
+        android:paddingBottom="8dp">
+        <TextView
+            android:id="@+id/bubble"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="2"
+            android:text="Hej! Jeg er Fnug"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp" />
+        <LinearLayout android:id="@+id/row0" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:orientation="horizontal" android:visibility="gone">
+            <TextView android:id="@+id/c0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:background="@drawable/fnug_chip" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:maxLines="1" android:textColor="#EDE6F7" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:visibility="gone" />
+            <TextView android:id="@+id/c1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:background="@drawable/fnug_chip" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:maxLines="1" android:textColor="#EDE6F7" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:visibility="gone" />
+            <TextView android:id="@+id/c2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:background="@drawable/fnug_chip" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:maxLines="1" android:textColor="#EDE6F7" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:visibility="gone" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/row1" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:orientation="horizontal" android:visibility="gone">
+            <TextView android:id="@+id/c3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:background="@drawable/fnug_chip" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:maxLines="1" android:textColor="#EDE6F7" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:visibility="gone" />
+            <TextView android:id="@+id/c4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:background="@drawable/fnug_chip" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:maxLines="1" android:textColor="#EDE6F7" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:visibility="gone" />
+            <TextView android:id="@+id/c5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:background="@drawable/fnug_chip" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:maxLines="1" android:textColor="#EDE6F7" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:visibility="gone" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/row2" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:orientation="horizontal" android:visibility="gone">
+            <TextView android:id="@+id/c6" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:background="@drawable/fnug_chip" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:maxLines="1" android:textColor="#EDE6F7" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:visibility="gone" />
+            <TextView android:id="@+id/c7" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:background="@drawable/fnug_chip" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:maxLines="1" android:textColor="#EDE6F7" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:visibility="gone" />
+            <TextView android:id="@+id/c8" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:background="@drawable/fnug_chip" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:maxLines="1" android:textColor="#EDE6F7" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

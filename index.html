@@ -342,6 +342,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .devc{background:var(--card);border-radius:20px;padding:14px;margin:6px 0;align-self:stretch;box-shadow:0 2px 10px rgba(0,0,0,.08)}.devc .dh{font-weight:900;font-size:15px;margin-bottom:6px}
 .drow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.drow:first-child{border-top:0}.drow.off{opacity:.5}.drow.busy{opacity:.6;pointer-events:none}.drow .di{font-size:20px}.dn{flex:1;min-width:0}.dn b{display:block;font-size:14px}.dn small{display:block;font-size:12px;font-weight:700;color:var(--soft)}.dbri{width:100%;margin-top:6px;accent-color:#FFB38A}
 .dgrp{margin-top:6px}.dgrp+.dgrp{margin-top:12px}.dgh{display:flex;align-items:center;gap:8px;padding:6px 0 4px}.dgh b{flex:1;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--soft)}.dgh span{font-size:12px;font-weight:700;color:var(--soft)}
+.qopts{display:grid;gap:8px;margin-top:8px}.qopts .btn{width:100%;padding:13px}
 .scn{display:flex;flex-wrap:wrap;gap:6px}.scn .btn{flex:0 0 auto;padding:8px 12px;font-size:13px}
 .dfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:11px;font-weight:700;color:var(--soft)}.lnk{background:none;border:0;color:var(--mint2,#5BBFA8);font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
 .dhid{margin-top:8px;font-size:12px;color:var(--soft)}.dhid summary{cursor:pointer;font-weight:800}.dhr{padding:4px 0;border-top:1px solid var(--line)}
@@ -1293,6 +1294,38 @@ async function openIdeas() {
 
 
 
+
+/* ================= Widget-knapper: tryk på et punkt → Fnug spørger hvad du vil ================= */
+const QUICK = {
+  mail: { t: "📬 Mail", o: [["Læs mine ulæste her", "ask", "Hvad er mine ulæste mails? Kort."], ["Åbn Gmail", "pkg", "com.google.android.gm"]] },
+  health: { t: "👟 Aktivitet", o: [["Se min sundhedsoversigt", "card", "act"], ["Åbn Samsung Health", "shealth"], ["Giv mig en øvelse", "ask", "Giv mig en træningsøvelse der passer til hvor aktiv jeg har været i dag, med video."]] },
+  house: { t: "🏠 Strøm i huset", o: [["Se strøm-oversigten", "card", "energy"], ["Hvad bruger strøm lige nu?", "ask", "Hvad bruger vi strøm på lige nu, og er det dyrt?"], ["Åbn Growatt-appen", "pkg", "com.growatt.shinephone"]] },
+  battery: { t: "🔋 Husbatteri", o: [["Se strøm-oversigten", "card", "energy"], ["Hvornår lader batteriet?", "ask", "Hvornår lader husbatteriet næste gang, og hvor længe holder det?"], ["Åbn Growatt-appen", "pkg", "com.growatt.shinephone"]] },
+  price: { t: "⚡ Strømpris", o: [["Se priserne i dag", "card", "energy"], ["Hvornår er strømmen billigst?", "ask", "Hvornår er strømmen billigst i dag og i nat? Hvornår skal jeg vaske og lade bilen?"]] },
+  todo: { t: "📝 Husk-listen", o: [["Åbn husk-listen", "tab", "vHusk"], ["Tilføj noget", "tabadd", "vHusk"]] },
+  calls: { t: "📞 Opkald", o: [["Hvem har ringet?", "ask", "Hvem har jeg missede opkald fra i dag?"], ["Åbn opkaldslisten", "pkg", "calllog"]] },
+  alarm: { t: "⏰ Vækkeur", o: [["Se mine alarmer", "alarms"], ["Sæt en ny alarm", "fill", "Sæt en alarm til kl. "]] },
+  date: { t: "🎂 I dag", o: [["Hvad skal jeg huske i dag?", "ask", "Hvilke fødselsdage og datoer skal jeg huske i dag og de næste dage?"]] },
+  update: { t: "🎁 Ny version", o: [["Hent den nye app", "update"]] },
+};
+function openQuick(kind) {
+  const q = QUICK[kind];
+  if (!q) return setTab("vToday");
+  openSheet(`<h3>${q.t}</h3><p class="sub">Hvad vil du?</p><div class="qopts">${q.o.map((o, i) => `<button class="btn ${i ? "no" : "peach"}" data-qo="${i}">${esc(o[0])}</button>`).join("")}</div>`);
+  $("#sheet").querySelectorAll("[data-qo]").forEach((b) => (b.onclick = async () => {
+    const [, how, arg] = q.o[Number(b.dataset.qo)];
+    closeSheet();
+    if (how === "ask") { setTab("vChat"); send(arg); }
+    else if (how === "fill") { setTab("vChat"); input.value = arg; input.focus(); }
+    else if (how === "tab") setTab(arg);
+    else if (how === "tabadd") { setTab(arg); setTimeout(() => { const i = $("#todoIn"); if (i) i.focus(); }, 200); }
+    else if (how === "card") { setTab("vToday"); setTimeout(() => { const el = [...document.querySelectorAll("#vToday .card h3")].find((h) => arg === "act" ? /Aktivitet/.test(h.textContent) : /Strøm/.test(h.textContent)); if (el) el.closest(".card").scrollIntoView({ behavior: "smooth", block: "start" }); }, 350); }
+    else if (how === "shealth") { try { const r = await HB.openSamsungHealth(); if (r && r.ok === false) toast("Samsung Health er ikke installeret"); } catch { toast("Hent nyeste Fnug-app"); } }
+    else if (how === "pkg") { try { const r = await WB.openPackage({ pkg: arg }); if (r && r.ok === false) toast("Appen er ikke installeret"); } catch { toast("Hent nyeste Fnug-app for at åbne apps herfra"); } }
+    else if (how === "alarms") { try { await WB.showAlarms(); } catch { toast("Åbn ur-appen"); } }
+    else if (how === "update") checkAppUpdate(true);
+  }));
+}
 /* ================= Enheder (lys + stik) – Lasse trykker selv ================= */
 function devicesCard(v) {
   const el = document.createElement("div");
@@ -2140,6 +2173,7 @@ function handleHash() {
   else if (hsh === "#ideer") { history.replaceState(null, "", location.pathname); setTimeout(openIdeas, 300); }
   else if (hsh === "#chat") { history.replaceState(null, "", location.pathname); setTab("vChat"); }
   else if (hsh === "#nyheder") { history.replaceState(null, "", location.pathname); setTab("vToday"); }
+  else if (hsh.startsWith("#w=")) { const k = hsh.slice(3); history.replaceState(null, "", location.pathname); setTab("vToday"); setTimeout(() => openQuick(k), 350); }
   else if (hsh.startsWith("#besked=")) { const id = hsh.slice(8); history.replaceState(null, "", location.pathname); setTab("vToday"); setTimeout(() => openMessage(id), 400); }
   else if (hsh === "#beskeder") { history.replaceState(null, "", location.pathname); setTimeout(openMessages, 300); }
   else if (hsh === "#diag") { history.replaceState(null, "", location.pathname); setTimeout(openDiag, 300); }

@@ -108,6 +108,10 @@
         <package android:name="com.google.android.apps.healthdata" />
         <package android:name="dk.kronborg.neuromatrix" />
         <package android:name="com.sec.android.app.shealth" />
+        <package android:name="com.google.android.gm" />
+        <package android:name="com.growatt.shinephone" />
+        <package android:name="com.teslamotors.tesla" />
+        <intent><action android:name="android.intent.action.DIAL" /></intent>
         <intent><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" /></intent>
     </queries>
 </manifest>
