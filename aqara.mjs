@@ -182,54 +182,94 @@ export async function aqaraControl(env, { action, device, scene } = {}) {
     return `🏠 Scenen "${hit[0].name}" er kørt`;
   }
   if (!["on", "off", "toggle"].includes(action)) throw new Error("Ukendt handling");
-  const { at, devices } = await aqaraDevices(env);
-  const hit = matchByName(devices, device);
-  if (!hit.length) throw new Error(`Fandt ingen Aqara-enhed der hedder "${device}"`);
+  const { items } = await aqaraSwitches(env);
+  const hit = matchByName(items, device);
+  if (!hit.length) throw new Error(`Fandt ingen Aqara-enhed der hedder "${device}" og kan tændes/slukkes`);
   const d = hit[0];
-  const info = await resourcesOf(env, at, d.model);
-  const sw = Object.keys(info).filter((id) => /^4\.\d+\.85$/.test(id) && (info[id].access == null || (Number(info[id].access) & 4)));
-  if (!sw.length) throw new Error(`${d.name} kan ikke tændes/slukkes`);
-  let value = action === "on" ? "1" : "0";
-  if (action === "toggle") {
-    const cur = await call(env, "query.resource.value", { resources: [{ subjectId: d.id, resourceIds: [sw[0]] }] }, at);
-    value = String(cur?.[0]?.value) === "1" ? "0" : "1";
-  }
-  await call(env, "write.resource.device", [{ subjectId: d.id, resources: [{ resourceId: sw[0], value }] }], at);
-  return `🏠 ${d.name}${d.room ? " (" + d.room + ")" : ""} er ${value === "1" ? "tændt" : "slukket"}`;
+  const on = action === "toggle" ? !d.on : action === "on";
+  await aqaraSet(env, { id: d.id, res: d.res, on });
+  return `🏠 ${d.name}${d.room ? " (" + d.room + ")" : ""} er ${on ? "tændt" : "slukket"}`;
 }
 
 // ---- Panel: stik og kontakter med tilstand ----
 const LIGHTISH = /light|switch|plug|ctrl|relay|bulb|lamp|dimmer|^aqara\.matter\.|^app\.group\.(color|temperature|light|switch)/i;
+// Nyere enheder (T2-pærer, Matter, nye kontakter) har ingen "resources" – de styres via traits:
+// spec.query.specdevice.config (Matter) / spec.query.qlinkmodel.config (andre) → endpoint + functionCode med traitCode OnOff
+const specCache = new Map(); // model → [{ep, fc}]
+function onOffPoints(endpoints) {
+  const pts = [];
+  for (const e of endpoints || []) for (const f of e.functions || []) for (const t of f.traits || [])
+    if (t.traitCode === "OnOff" && (!t.parameter || t.parameter.writable !== false)) pts.push({ ep: e.endpointId, fc: f.functionCode });
+  return pts;
+}
+async function specPoints(env, at, devs) {
+  const out = new Map(); // did → points
+  const matter = devs.filter((d) => /^aqara\.matter\./.test(d.model));
+  for (let i = 0; i < matter.length; i += 10) {
+    const r = await call(env, "spec.query.specdevice.config", { dids: matter.slice(i, i + 10).map((d) => d.id) }, at).catch(() => null);
+    for (const x of (r && r.data) || []) out.set(x.deviceId, onOffPoints(x.endpoints));
+  }
+  const other = devs.filter((d) => !/^aqara\.matter\./.test(d.model));
+  const models = [...new Set(other.map((d) => d.model))].filter((m) => !specCache.has(m));
+  for (let i = 0; i < models.length; i += 5) {
+    const r = await call(env, "spec.query.qlinkmodel.config", { models: models.slice(i, i + 5) }, at).catch(() => null);
+    const data = (r && r.data) || {};
+    for (const m of models.slice(i, i + 5)) specCache.set(m, onOffPoints((data[m] || {}).endpoints));
+  }
+  for (const d of other) out.set(d.id, specCache.get(d.model) || []);
+  return out;
+}
+
 export async function aqaraSwitches(env) {
   const { at, devices } = await aqaraDevices(env);
-  const out = [], hidden = [];
+  const out = [], hidden = [], needSpec = [];
   for (const d of devices.slice(0, 60)) {
     let info = await resourcesOf(env, at, d.model);
-    const infoErr = info.__err; if (infoErr) info = {};
-    // Tænd/sluk: 4.x.85 (stik, kontakter, pærer). access er en bitmaske: 1 læs, 2 rapportér, 4 skriv
-    let sw = Object.keys(info).filter((id) => /^4\.\d+\.85$/.test(id) && (info[id].access == null || (Number(info[id].access) & 4)));
-    // Ingen beskrivelse fra Aqara, men modellen er tydeligvis lys/kontakt/stik → standard tænd/sluk-ressource
-    // T2-pærer, Matter-lys og Aqara-grupper beskrives ikke af Aqaras API, men bruger 4.1.85 til tænd/sluk
-    if (!sw.length && !Object.keys(info).length && (LIGHTISH.test(d.model) || (/light|lys|lampe|lamp/i.test(d.name) && !/sensor|camera|sen_/i.test(d.model + d.name)))) sw = ["4.1.85"];
-    if (!sw.length) hidden.push({ name: d.name, room: d.room, why: infoErr ? "Aqara-fejl: " + infoErr : Object.keys(info).length ? "sensor – kan ikke tændes/slukkes" : "ukendt model (" + d.model + ")" });
-    sw.forEach((res, i) => out.push({ kind: "aqara", id: d.id, res, name: d.name + (sw.length > 1 ? ` (${i + 1})` : ""), room: d.room, online: d.online, on: null }));
+    if (info.__err) info = {};
+    // Gamle enheder: 4.x.85 (access-bitmaske: 1 læs, 2 rapportér, 4 skriv)
+    const sw = Object.keys(info).filter((id) => /^4\.\d+\.85$/.test(id) && (info[id].access == null || (Number(info[id].access) & 4)));
+    if (sw.length) sw.forEach((res, i) => out.push({ kind: "aqara", id: d.id, res, name: d.name + (sw.length > 1 ? ` (${i + 1})` : ""), room: d.room, online: d.online, on: null }));
+    else needSpec.push(d);
   }
-  // Læs status pr. enhed (én fejlende enhed må ikke ødelægge resten)
+  // Nyere enheder via traits
+  const pts = needSpec.length ? await specPoints(env, at, needSpec) : new Map();
+  for (const d of needSpec) {
+    const p = pts.get(d.id) || [];
+    if (!p.length) { hidden.push({ name: d.name, room: d.room, why: /camera|sensor|sen_|motion|weather|magnet/i.test(d.model) ? "sensor/kamera – kan ikke tændes/slukkes" : "Aqara giver ikke adgang til tænd/sluk (" + d.model + ")" }); continue; }
+    p.forEach((x, i) => out.push({ kind: "aqara", id: d.id, res: `spec:${x.ep}:${x.fc}`, name: d.name + (p.length > 1 ? ` (${i + 1})` : ""), room: d.room, online: d.online, on: null }));
+  }
+  // Status
   let valErr = "", okCount = 0;
-  const ids = [...new Set(out.map((o) => o.id))];
-  for (let i = 0; i < ids.length; i += 6) {
-    await Promise.all(ids.slice(i, i + 6).map(async (id) => {
-      const mine = out.filter((o) => o.id === id);
-      const vals = await call(env, "query.resource.value", { resources: [{ subjectId: id, resourceIds: mine.map((o) => o.res) }] }, at).catch((e) => { valErr = e.message; return []; });
-      for (const o of mine) { const v = (vals || []).find((x) => x.resourceId === o.res); if (v) { o.on = String(v.value) === "1"; okCount++; } }
-    }));
+  const legacy = out.filter((o) => !o.res.startsWith("spec:"));
+  for (const id of [...new Set(legacy.map((o) => o.id))]) {
+    const mine = legacy.filter((o) => o.id === id);
+    const vals = await call(env, "query.resource.value", { resources: [{ subjectId: id, resourceIds: mine.map((o) => o.res) }] }, at).catch((e) => { valErr = e.message; return []; });
+    for (const o of mine) { const v = (vals || []).find((x) => x.resourceId === o.res); if (v) { o.on = String(v.value) === "1"; okCount++; } }
   }
-  return { items: out, hidden, total: devices.length, error: valErr && !okCount ? "kunne ikke læse status: " + valErr : undefined };
+  const spec = out.filter((o) => o.res.startsWith("spec:"));
+  for (let i = 0; i < spec.length; i += 50) {
+    const chunk = spec.slice(i, i + 50);
+    const r = await call(env, "spec.query.trait", { traits: chunk.map((o) => { const [, ep, fc] = o.res.split(":"); return { deviceId: o.id, endpointId: Number(ep), functionCode: fc, traitCode: "OnOff" }; }) }, at).catch((e) => { valErr = e.message; return null; });
+    for (const x of (r && r.data) || (Array.isArray(r) ? r : [])) {
+      const o = chunk.find((c) => c.id === x.deviceId && c.res === `spec:${x.endpointId}:${x.functionCode}`);
+      if (o && x.value != null) { o.on = x.value === true || x.value === 1 || x.value === "1" || x.value === "true"; okCount++; }
+    }
+  }
+  return { items: out, hidden, total: devices.length, error: valErr && !okCount && out.length ? "kunne ikke læse status: " + valErr : undefined };
 }
+
 export async function aqaraSet(env, { id, res, on } = {}) {
-  if (!id || !/^4\.\d+\.85$/.test(String(res || ""))) throw new Error("Mangler enhed");
+  const r = String(res || "");
+  if (!id || !(/^4\.\d+\.85$/.test(r) || /^spec:\d+:\w+$/.test(r))) throw new Error("Mangler enhed");
   const at = await token(env);
-  await call(env, "write.resource.device", [{ subjectId: id, resources: [{ resourceId: res, value: on ? "1" : "0" }] }], at);
+  if (r.startsWith("spec:")) {
+    const [, ep, fc] = r.split(":");
+    const out = await call(env, "spec.write.trait", { traits: [{ deviceId: id, endpointId: Number(ep), functionCode: fc, traitCode: "OnOff", value: !!on }] }, at);
+    const item = ((out && out.data) || (Array.isArray(out) ? out : []))[0];
+    if (item && item.code && item.code !== 0) throw new Error("Aqara: " + (item.message || "kunne ikke styre enheden"));
+  } else {
+    await call(env, "write.resource.device", [{ subjectId: id, resources: [{ resourceId: r, value: on ? "1" : "0" }] }], at);
+  }
   return { ok: true };
 }
 
@@ -243,6 +283,12 @@ export async function aqaraDebug(env) {
     try { r.resources = ((await call(env, "query.resource.info", { model: d.model }, at)) || []).map((x) => `${x.resourceId} ${x.name || ""} access=${x.access}`).slice(0, 25); } catch (e) { r.infoError = e.message; }
     try { r.values = ((await call(env, "query.resource.value", { resources: [{ subjectId: d.id }] }, at)) || []).map((x) => `${x.resourceId}=${x.value}`).slice(0, 25); } catch (e) { r.valueError = e.message; }
     try { r.power = ((await call(env, "query.resource.value", { resources: [{ subjectId: d.id, resourceIds: ["4.1.85", "1.7.85", "14.1.85"] }] }, at)) || []).map((x) => `${x.resourceId}=${x.value}`); } catch (e) { r.powerError = e.message; }
+    try {
+      const cfg = /^aqara\.matter\./.test(d.model)
+        ? ((await call(env, "spec.query.specdevice.config", { dids: [d.id] }, at)) || {}).data?.[0]
+        : ((await call(env, "spec.query.qlinkmodel.config", { models: [d.model] }, at)) || {}).data?.[d.model];
+      r.traits = (cfg?.endpoints || []).flatMap((e) => (e.functions || []).map((f) => `ep${e.endpointId} ${f.functionCode}: ${(f.traits || []).map((t) => t.traitCode + (t.parameter && t.parameter.writable ? "(w)" : "")).join(",")}`)).slice(0, 15);
+    } catch (e) { r.traitError = e.message; }
     r.id = String(d.id).slice(0, 6) + "…";
     out.push(r);
   }

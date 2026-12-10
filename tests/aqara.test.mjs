@@ -71,3 +71,30 @@ test("aqara: styring kræver godkendelse (står i WRITE_TOOLS)", async () => {
   const src = (await import("node:fs")).readFileSync(new URL("../worker.js", import.meta.url), "utf8");
   assert.match(src, /WRITE_TOOLS = new Set\(\[[^\]]*"aqara_control"/);
 });
+
+test("aqara: nyere lys (T2/Matter) styres via traits (spec.write.trait)", async () => {
+  const env = aqEnv(); const calls = [];
+  const fm = mockFetch([{ match: /aqara\.com/, reply: (u, o) => {
+    const { intent, data } = JSON.parse(o.body); calls.push({ intent, data });
+    const R = {
+      "config.auth.getToken": { accessToken: "AT", refreshToken: "RT", expiresIn: "315360000" },
+      "query.device.info": { data: [{ did: "lumi.b1", deviceName: "Living room light", model: "lumi.light.agl003", positionId: "p", state: 1 }, { did: "matt.d1", deviceName: "Driveway 1", model: "aqara.matter.4447_6149", positionId: "p", state: 1 }] },
+      "query.position.info": { data: [] },
+      "query.resource.info": [],
+      "spec.query.qlinkmodel.config": { data: { "lumi.light.agl003": { endpoints: [{ endpointId: 1, functions: [{ functionCode: "Light", traits: [{ traitCode: "OnOff", parameter: { writable: true } }, { traitCode: "Level" }] }] }] } } },
+      "spec.query.specdevice.config": { data: [{ deviceId: "matt.d1", endpoints: [{ endpointId: 1, functions: [{ functionCode: "OnOff", traits: [{ traitCode: "OnOff", parameter: { writable: true } }] }] }] }] },
+      "spec.query.trait": { data: [{ deviceId: "lumi.b1", endpointId: 1, functionCode: "Light", traitCode: "OnOff", value: true }, { deviceId: "matt.d1", endpointId: 1, functionCode: "OnOff", traitCode: "OnOff", value: false }] },
+      "spec.write.trait": { data: [{ code: 0 }] },
+    };
+    return new Response(JSON.stringify({ code: 0, result: R[intent] ?? {} }));
+  } }]);
+  try {
+    await aqaraConnect(env, "a@b.dk", "1");
+    const { aqaraSwitches, aqaraSet } = await import("../aqara.mjs");
+    const r = await aqaraSwitches(env);
+    assert.deepEqual(r.items.map((d) => [d.name, d.on, d.res]), [["Living room light", true, "spec:1:Light"], ["Driveway 1", false, "spec:1:OnOff"]]);
+    await aqaraSet(env, { id: "matt.d1", res: "spec:1:OnOff", on: true });
+    const w = calls.find((c) => c.intent === "spec.write.trait");
+    assert.deepEqual(w.data.traits[0], { deviceId: "matt.d1", endpointId: 1, functionCode: "OnOff", traitCode: "OnOff", value: true });
+  } finally { fm.restore?.(); }
+});
