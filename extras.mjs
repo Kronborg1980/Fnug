@@ -454,28 +454,51 @@ export async function runCron(env, { listEvents, tools = [] }) {
   const hm = now.slice(11, 16);
   if (hm >= (env.MORNING_TIME || "07:00") && hm < "11:00" && !(await env.FNUG.get("brief:" + day))) {
     await env.FNUG.put("brief:" + day, "1", { expirationTtl: 172800 });
-    const parts = [];
+    // Én samlet morgenbesked: hver linje er også et punkt, appen kan vise pænt
+    const items = [];
+    const add = (line, sum) => items.push(sum ? { line, sum } : { line });
+    try {
+      const loc = JSON.parse((await env.FNUG.get("loc:last")) || "null") || (env.HOME_LAT ? { lat: env.HOME_LAT, lon: env.HOME_LON } : null);
+      if (loc) {
+        const w = await morningWeather(loc);
+        if (w) add(`${w.icon} ${w.min}–${w.max}° ${w.text}${w.rain >= 40 ? ` · ${w.rain}% risiko for regn ☂️` : ""}`, w.rain >= 60 ? "Tag paraply med" : w.max <= 2 ? "Klæd dig varmt på" : null);
+      }
+    } catch (e) { await logError(env, "weather", "Morgenvejr: " + (e && e.message)); }
     try {
       const ev = (await listEvents(day + "T00:00", day + "T23:59")).filter((e) => !e.error);
-      parts.push(ev.length ? `${ev.length} aftale${ev.length > 1 ? "r" : ""} i dag – første: ${(ev[0].start || "").slice(11) || "hele dagen"} ${ev[0].title}` : "Ingen aftaler i dag");
+      add(ev.length ? `📅 ${(ev[0].start || "").slice(11) || "Hele dagen"} ${ev[0].title}` : "📅 Ingen aftaler i dag", ev.length > 1 ? `+ ${ev.length - 1} mere i dag` : null);
     } catch {}
     const open = await openReminders(env);
-    const todayTodo = open.filter((r) => r.due && r.due.slice(0, 10) <= day).length;
-    if (todayTodo) parts.push(`${todayTodo} ting at huske`);
+    const todayTodo = open.filter((r) => r.due && r.due.slice(0, 10) <= day);
+    if (todayTodo.length) add(`📝 ${todayTodo.length} ting at huske`, todayTodo.slice(0, 3).map((r) => r.text).join(", "));
+    try {
+      const night = await evLastNight(env);
+      if (night) add(night.still ? `🚗 Bilen lader stadig – ${String(night.kwh).replace(".", ",")} kWh indtil nu` : `🚗 Bilen ladede ${String(night.kwh).replace(".", ",")} kWh i nat for ca. ${night.kr} kr`, night.ore ? `${night.ore} øre/kWh i snit` : null);
+    } catch {}
+    try {
+      const e = env.GROWATT_API_TOKEN ? await houseEnergy(env) : null;
+      if (e && e.battery_pct != null) add(`🔋 Husbatteri ${e.battery_pct}%`, e.battery_kwh_left != null ? `${String(e.battery_kwh_left).replace(".", ",")} kWh klar` : null);
+    } catch {}
     try {
       const p = await priceSummary(env, { duration_hours: 2, within_hours: 16 });
-      if (p.cheapest) parts.push(`Billigst strøm: ${p.cheapest.start.slice(11)}–${p.cheapest.end}`);
+      if (p.cheapest) add(`⚡ Billigst strøm ${p.cheapest.start.slice(11)}–${p.cheapest.end}`, p.now ? `Lige nu ${Math.round(p.now.ore)} øre` : null);
+    } catch {}
+    try {
+      const cams = JSON.parse((await env.FNUG.get("cam:events")) || "[]").filter((c) => Date.now() - c.at < 10 * 3600e3);
+      if (cams.length) add(`📷 ${cams.length} kamera-hændelse${cams.length > 1 ? "r" : ""} i nat`, [...new Set(cams.map((c) => c.title || c.app))].slice(0, 3).join(", "));
     } catch {}
     try {
       // Fødselsdage og andre datoer fra hukommelsen (i dag og de næste 3 dage)
       const soon = upcomingDates(await memList(env), day, 3);
-      for (const m of soon.slice(0, 2)) parts.unshift(`${m.inDays === 0 ? "🎂 I dag" : m.inDays === 1 ? "🎂 I morgen" : `🎂 Om ${m.inDays} dage`}: ${m.text}`);
+      for (const m of soon.slice(0, 2).reverse()) items.unshift({ line: `${m.inDays === 0 ? "🎂 I dag" : m.inDays === 1 ? "🎂 I morgen" : `🎂 Om ${m.inDays} dage`}: ${m.text}` });
     } catch (e) { console.warn("[fnug:memory] datoer fejlede", e && e.message); }
     try {
-      const night = JSON.parse((await env.FNUG.get("en:nightlog")) || "[]");
-      if (night.length) { parts.push("I nat: " + [...new Set(night)].join(", ").toLowerCase()); await env.FNUG.delete("en:nightlog"); }
+      const night = JSON.parse((await env.FNUG.get("en:nightlog")) || "[]").filter((t) => !/bil/i.test(t));
+      if (night.length) add("🌙 I nat: " + [...new Set(night)].join(", ").toLowerCase());
+      await env.FNUG.delete("en:nightlog");
     } catch {}
-    msgs.push({ title: "God morgen ☀️", body: parts.join(" · ") || "Fnug er klar til en ny dag", tag: "brief", url: "./" });
+    const parts = items.map((i) => i.line);
+    msgs.push({ title: "God morgen ☀️", body: parts.join("\n") || "Fnug er klar til en ny dag", tag: "brief", url: "./", items });
     // Morgennyheder som egen besked (de 3 vigtigste, kort)
     try {
       if ((await env.FNUG.get("set:newsAlerts")) !== "off") {
@@ -487,6 +510,10 @@ export async function runCron(env, { listEvents, tools = [] }) {
   }
 
   msgs.push(...((await guard(env, "brain", () => brainCron(env, { day, hm }))) || []));
+  if (everyMinutes(10)) {
+    await guard(env, "growatt", () => dayRecordCron(env, { day, hm }));
+    msgs.push(...((await guard(env, "push", () => weeklyReportCron(env, { day, hm, weekday: new Date(day + "T12:00:00Z").getUTCDay() }))) || []));
+  }
   if (everyMinutes(15)) {
     msgs.push(...((await guard(env, "weather", () => rainCron(env, { hm }))) || []));
     msgs.push(...((await guard(env, "prices", () => cheapPowerCron(env, { day, hm }))) || []));
@@ -782,6 +809,7 @@ export async function carCron(env, prev) {
   const tz = tzOf(env);
   const state = { mode: j.mode, charging: !!j.charging || j.mode === "grid", planStart: j.planStart || null };
   const msgs = [];
+  try { await evTick(env, { charging: state.charging, carKw: j.carKw }); } catch (e) { await logError(env, "car", "Ladelog: " + (e && e.message)); }
   const clock = (ms) => fmtLocal(ms, tz).slice(11);
   if (prev && prev.mode !== undefined) {
     if (state.mode === "cheap" && prev.mode !== "cheap" && j.planStart) msgs.push({ title: "🚗 Opladning planlagt", body: j.note || `Bilen lader ${clock(j.planStart)}–${clock(j.planEnd)}`, tag: "ev" });
@@ -859,4 +887,121 @@ export async function cheapPowerCron(env, { day, hm }) {
   if (w.avg > avg * 0.85) { await env.FNUG.put(key, "1", { expirationTtl: 2 * 86400 }); return []; }
   await env.FNUG.put(key, "1", { expirationTtl: 2 * 86400 });
   return [{ title: "⚡ Billig strøm nu", body: `${localHm(w.start)}–${localHm(w.end)} er dagens billigste (ca. ${Math.round(ore(w.avg))} øre). Godt tidspunkt til opvasker, vaskemaskine eller tørretumbler.`, tag: "cheap-now", url: "./#w=price" }];
+}
+
+
+// ================= 🚗 Ladelog =================
+// energyCron kører hvert 10. min. Mens bilen lader, lægges kWh og pris sammen i "ev:session" (ca. 6 skriv/time).
+// Når den stopper, gemmes sessionen i "ev:log" (de seneste 30).
+export async function evCurrentOre(env) {
+  try {
+    const hours = await fetchHourlyPrices(env);
+    const now = Date.now();
+    const h = hours.find((x) => x.t <= now && now < x.t + 3600e3) || null;
+    return h ? ore(h.spot) : null;
+  } catch { return null; }
+}
+export async function evTick(env, { charging, carKw }, deps = {}) {
+  const sess = JSON.parse((await env.FNUG.get("ev:session")) || "null");
+  const now = deps.now || Date.now();
+  if (charging) {
+    const kw = Number(carKw) > 0 ? Number(carKw) : Number(env.EV_KW || 11);
+    const step = sess ? Math.min(20, (now - sess.last) / 60000) : 0; // minutter siden sidst (højst 20)
+    const kwh = (kw * step) / 60;
+    const oreNow = await (deps.ore || evCurrentOre)(env);
+    const next = sess
+      ? { ...sess, last: now, kwh: sess.kwh + kwh, kr: sess.kr + (oreNow != null ? (kwh * oreNow) / 100 : 0), est: sess.est || Number(carKw) <= 0 || carKw == null }
+      : { start: now, last: now, kwh: 0, kr: 0, est: !(Number(carKw) > 0) };
+    await env.FNUG.put("ev:session", JSON.stringify(next), { expirationTtl: 2 * 86400 });
+    return { open: true };
+  }
+  if (!sess) return { open: false };
+  await env.FNUG.delete("ev:session");
+  if (sess.kwh < 0.3) return { open: false }; // kun et blip
+  const log = JSON.parse((await env.FNUG.get("ev:log")) || "[]");
+  const entry = { start: sess.start, end: sess.last, kwh: Math.round(sess.kwh * 10) / 10, kr: Math.round(sess.kr * 100) / 100, est: !!sess.est };
+  await env.FNUG.put("ev:log", JSON.stringify([entry, ...log].slice(0, 30)));
+  return { saved: entry };
+}
+export async function evLogSummary(env, { days = 7 } = {}) {
+  const tz = tzOf(env);
+  const log = JSON.parse((await env.FNUG.get("ev:log")) || "[]").filter((e) => Date.now() - e.end < days * 86400e3);
+  const sess = JSON.parse((await env.FNUG.get("ev:session")) || "null");
+  const fmt = (e) => ({ start: fmtLocal(e.start, tz), end: fmtLocal(e.end, tz), kwh: e.kwh, kr: e.kr, ore_per_kwh: e.kwh ? Math.round((e.kr / e.kwh) * 100) : null, estimated: e.est || undefined });
+  return {
+    note: log.length || sess ? "kWh er beregnet ud fra ladeeffekten hvert 10. minut (ca.-tal)" : "Ingen opladninger registreret endnu (loggen er ny)",
+    charging_now: sess ? { since: fmtLocal(sess.start, tz), kwh_so_far: Math.round(sess.kwh * 10) / 10, kr_so_far: Math.round(sess.kr * 100) / 100 } : null,
+    sessions: log.map(fmt),
+    total: { kwh: Math.round(log.reduce((a, e) => a + e.kwh, 0) * 10) / 10, kr: Math.round(log.reduce((a, e) => a + e.kr, 0) * 100) / 100 },
+  };
+}
+// Lagde bilen sig til at lade i nat? (til morgenbeskeden)
+export async function evLastNight(env) {
+  const log = JSON.parse((await env.FNUG.get("ev:log")) || "[]");
+  const since = Date.now() - 14 * 3600e3;
+  const night = log.filter((e) => e.end >= since);
+  const sess = JSON.parse((await env.FNUG.get("ev:session")) || "null");
+  if (!night.length && !sess) return null;
+  const kwh = night.reduce((a, e) => a + e.kwh, 0) + (sess ? sess.kwh : 0);
+  const kr = night.reduce((a, e) => a + e.kr, 0) + (sess ? sess.kr : 0);
+  return { kwh: Math.round(kwh * 10) / 10, kr: Math.round(kr), ore: kwh ? Math.round((kr / kwh) * 100) : null, still: !!sess };
+}
+
+// ================= 📊 Dagslog + ugerapport =================
+// Én gang om aftenen (23:00–23:30): gem dagens sol, bil og kamera-tal i "week:log" (1 skriv/dag)
+export async function dayRecordCron(env, { day, hm }, deps = {}) {
+  if (hm < "23:00" || hm > "23:30") return [];
+  const log = JSON.parse((await env.FNUG.get("week:log")) || "[]");
+  if (log.find((d) => d.day === day)) return [];
+  let solar = null;
+  try { solar = (await (deps.houseEnergy || houseEnergy)(env)).solar_today_kwh ?? null; } catch {}
+  const evs = JSON.parse((await env.FNUG.get("ev:log")) || "[]").filter((e) => Date.now() - e.end < 86400e3);
+  let cam = 0;
+  try { cam = JSON.parse((await env.FNUG.get("cam:events")) || "[]").filter((e) => Date.now() - e.at < 86400e3).length; } catch {}
+  const rec = { day, solar, evKwh: Math.round(evs.reduce((a, e) => a + e.kwh, 0) * 10) / 10, evKr: Math.round(evs.reduce((a, e) => a + e.kr, 0)), cam };
+  await env.FNUG.put("week:log", JSON.stringify([rec, ...log.filter((d) => d.day !== day)].slice(0, 14)));
+  return [];
+}
+
+// Søndag kl. 19: ugens tal i én besked
+export async function weeklyReportCron(env, { day, hm, weekday }) {
+  if (weekday !== 0 || hm < "19:00" || hm > "19:30") return [];
+  if ((await env.FNUG.get("set:weekly")) === "off") return [];
+  const key = "weekly:" + day;
+  if (await env.FNUG.get(key)) return [];
+  await env.FNUG.put(key, "1", { expirationTtl: 8 * 86400 });
+  return [await weeklyReport(env, day)];
+}
+export async function weeklyReport(env, day) {
+  const days = [];
+  for (let i = 0; i < 7; i++) days.push(new Date(Date.parse(day + "T12:00:00Z") - i * 86400e3).toISOString().slice(0, 10));
+  const wk = JSON.parse((await env.FNUG.get("week:log")) || "[]").filter((d) => days.includes(d.day));
+  const health = (await Promise.all(days.map((d) => env.FNUG.get("health:" + d)))).map((x) => { try { return JSON.parse(x || "null"); } catch { return null; } }).filter(Boolean);
+  const sum = (a, f) => a.reduce((s, x) => s + (Number(f(x)) || 0), 0);
+  const items = [];
+  const solar = wk.filter((d) => d.solar != null);
+  if (solar.length) items.push({ line: `☀️ Solceller: ${Math.round(sum(solar, (d) => d.solar))} kWh`, sum: `Bedste dag: ${solar.sort((a, b) => b.solar - a.solar)[0].solar} kWh` });
+  const evKwh = sum(wk, (d) => d.evKwh);
+  if (evKwh) { const kr = sum(wk, (d) => d.evKr); items.push({ line: `🚗 Bilen: ${Math.round(evKwh)} kWh for ca. ${Math.round(kr)} kr`, sum: `Gennemsnit ${Math.round((kr / evKwh) * 100)} øre/kWh` }); }
+  const steps = health.filter((h) => h.steps != null);
+  if (steps.length) { const tot = sum(steps, (h) => h.steps); const best = steps.sort((a, b) => b.steps - a.steps)[0]; items.push({ line: `👟 Skridt: ${tot.toLocaleString("da-DK")} (${Math.round(tot / steps.length).toLocaleString("da-DK")} om dagen)`, sum: `Bedste dag: ${best.steps.toLocaleString("da-DK")}` }); }
+  const sleep = health.filter((h) => h.sleepMin);
+  if (sleep.length) { const avg = sum(sleep, (h) => h.sleepMin) / sleep.length; items.push({ line: `😴 Søvn: ${Math.floor(avg / 60)} t ${Math.round(avg % 60)} min i snit`, sum: `${sleep.length} nætter målt` }); }
+  const cam = sum(wk, (d) => d.cam);
+  if (cam) items.push({ line: `📷 Kameraer: ${cam} hændelser`, sum: "Spørg Fnug: 'hvad skete der i weekenden?'" });
+  return {
+    title: "📊 Din uge med Fnug",
+    body: items.length ? items.map((i) => i.line).join("\n") : "Ikke nok data endnu – næste søndag har jeg mere 🐹",
+    tag: "weekly", url: "./", items,
+  };
+}
+
+const WX = [[[0], "☀️", "klart"], [[1, 2], "🌤️", "let skyet"], [[3], "☁️", "overskyet"], [[45, 48], "🌫️", "tåget"], [[51, 53, 55, 56, 57], "🌦️", "støvregn"], [[61, 63, 65, 66, 67, 80, 81, 82], "🌧️", "regn"], [[71, 73, 75, 77, 85, 86], "🌨️", "sne"], [[95, 96, 99], "⛈️", "torden"]];
+export async function morningWeather(loc, fetchImpl = fetch) {
+  const r = await fetchImpl(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto`, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) return null;
+  const d = (await r.json()).daily || {};
+  const code = d.weather_code?.[0] ?? 3;
+  const w = WX.find(([c]) => c.includes(code)) || WX[2];
+  return { icon: w[1], text: w[2], min: Math.round(d.temperature_2m_min?.[0] ?? 0), max: Math.round(d.temperature_2m_max?.[0] ?? 0), rain: d.precipitation_probability_max?.[0] ?? 0 };
 }

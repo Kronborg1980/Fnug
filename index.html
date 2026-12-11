@@ -1214,6 +1214,7 @@ function renderItem(v) {
   if (v.type === "devices") return devicesCard(v);
   if (v.type === "browser") return browserCard(v);
   if (v.type === "shop") return shopCard(v);
+  if (v.type === "reply") return replyCard(v);
   if (v.type === "app") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>${esc(v.icon || "🧠")}</span><div class="t"><b>${esc(v.title)}</b><br><small>${esc(v.sub || "")}</small></div><button>Start</button>`; d.querySelector("button").onclick = () => openApp(v.uri); return d; }
   if (v.type === "speak") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>🔊</span><div class="t">${esc(v.text)}</div><button>Igen</button>`; d.querySelector("button").onclick = () => speak(v.text, true); return d; }
   if (v.type === "action") {
@@ -1230,6 +1231,28 @@ function renderItem(v) {
   d.className = "msg " + (v.type === "user" ? "user" : v.type === "err" ? "bot err" : "bot");
   d.innerHTML = v.type === "user" ? esc(v.text).replace(/\n/g, "<br>") : md(v.text);
   if (v.type === "bot" && v.q) return withFeedback(d, v); // kun rigtige svar (ikke velkomst)
+  return d;
+}
+/* ✍️ Svar-kort: Fnug skriver, Lasse sender selv */
+const REPLY_APPS = { messenger: ["Messenger", "com.facebook.orca"], sms: ["Beskeder", ""], whatsapp: ["WhatsApp", "com.whatsapp"] };
+function replyCard(v) {
+  const [label, pkg] = REPLY_APPS[v.app] || REPLY_APPS.messenger;
+  const d = document.createElement("div");
+  d.className = "action";
+  d.innerHTML = `<h4>✍️ Svar${v.to ? " til " + esc(v.to) : ""}</h4><textarea class="replytxt" rows="3" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);color:inherit;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px;font:inherit;resize:vertical">${esc(v.text)}</textarea>
+    <div class="btns"><button class="btn yes">Åbn ${label}</button><button class="btn no">📋 Kopiér</button></div>
+    <div class="why" style="margin-top:6px">Vælg ${v.to ? esc(v.to) : "chatten"} og tryk send – teksten er klar.</div>`;
+  const txt = () => d.querySelector(".replytxt").value;
+  d.querySelector(".no").onclick = async () => { try { await navigator.clipboard.writeText(txt()); toast("Kopieret"); } catch { toast("Kunne ikke kopiere"); } };
+  d.querySelector(".yes").onclick = async () => {
+    try { await navigator.clipboard.writeText(txt()); } catch {}
+    if (WB && WB.shareText) {
+      try { const r = await WB.shareText({ text: txt(), pkg }); if (r && r.ok === false) toast(label + " er ikke installeret – teksten er kopieret"); return; } catch {}
+    }
+    if (v.app === "sms") { location.href = "sms:?body=" + encodeURIComponent(txt()); return; }
+    if (v.app === "whatsapp") { location.href = "https://wa.me/?text=" + encodeURIComponent(txt()); return; }
+    toast("Teksten er kopieret – åbn Messenger og sæt den ind");
+  };
   return d;
 }
 /* 👍/👎 – Fnug lærer af det */
@@ -2146,6 +2169,7 @@ function openSettings() {
     <div class="acct"><span class="ic">🔋</span><span class="nm">Besked om batteri og bil<small>Når husbatteriet lader/er fuldt, og når bilen lader</small></span><button class="sw ${prefs.energyAlerts !== false ? "on" : ""}" id="sEnergy"></button></div>
     <div class="acct"><span class="ic">☔</span><span class="nm">Regn-varsel<small>Besked lige før det begynder at regne, hvor du er</small></span><button class="sw ${prefs.rain !== false ? "on" : ""}" id="sRain"></button></div>
     <div class="acct"><span class="ic">⚡</span><span class="nm">Billig strøm<small>Én besked når dagens billigste timer starter – start opvaskeren</small></span><button class="sw ${prefs.cheap !== false ? "on" : ""}" id="sCheap"></button></div>
+    <div class="acct"><span class="ic">📊</span><span class="nm">Ugerapport<small>Søndag kl. 19: strøm, sol, bil, skridt, søvn og kameraer</small></span><button class="sw ${prefs.weekly !== false ? "on" : ""}" id="sWeekly"></button></div>
     <div class="acct"><span class="ic">🧠</span><span class="nm">Hjernegymnastik<small>Påmindelse der åbner NeuroMatrix med 3 hurtige opgaver</small><span class="seg" id="sBrain">${[0, 1, 2, 3].map((n) => `<button data-n="${n}" class="${(prefs.brain ?? 3) === n ? "on" : ""}">${n ? n + "×" : "Fra"}</button>`).join("")}</span></span><button class="btn peach" id="sBrainGo">Start</button></div>
     <div class="acct"><span class="ic">🔔</span><span class="nm">Beskeder<small>Morgenbrief, nyheder og andre beskeder fra Fnug</small></span><button class="btn peach" id="sMsgs">Se</button></div>
     <div class="shead">📱 Widget og vejr</div>
@@ -2247,7 +2271,7 @@ function openSettings() {
     $("#sBrain").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
     try { await call("/settings", { brain: prefs.brain }); toast(prefs.brain ? `🧠 ${prefs.brain} gange om dagen` : "🧠 Påmindelser slået fra"); } catch (err) { toast(err.message); }
   }));
-  for (const [id, k] of [["#sRain", "rain"], ["#sCheap", "cheap"]]) $(id).onclick = async (e) => {
+  for (const [id, k] of [["#sRain", "rain"], ["#sCheap", "cheap"], ["#sWeekly", "weekly"]]) $(id).onclick = async (e) => {
     prefs[k] = prefs[k] === false; store.set("fnug.prefs", prefs);
     e.target.classList.toggle("on", prefs[k]);
     try { await call("/settings", { [k]: prefs[k] }); } catch (err) { toast(err.message); }

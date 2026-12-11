@@ -78,3 +78,8 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - Ingen NotificationListener i Fnug (Play Protect blokerer det). MacroDroid sender Eufy/Aqara-beskeder som en eksplicit intent til CamWatch$Receiver.
 - Intenten skal have en hemmelig nøgle (genereres på telefonen); uden den ignoreres den.
 - Kun titel og tekst logges i Fnug (KV cam:events, 3 dage, max 80/døgn). Billeder forlader aldrig telefonen.
+
+## Rutiner, ladelog og svar-hjælp
+- run_routine er en WRITE_TOOL: Lasse ser alle trin på ét kort og trykker Ja.
+- Ladelog: kun kWh/kr/tider i KV (ev:session, ev:log). Ingen data om bilen ud over det.
+- reply_message sender ALDRIG selv. Appen åbner Messenger/WhatsApp/Beskeder med teksten, og Lasse sender. shareText har allowlist på pakker.

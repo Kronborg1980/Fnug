@@ -11,7 +11,7 @@
 import {
   getReminders, addReminder, updateReminder, deleteReminder, openReminders,
   priceSummary, houseEnergy, pushKey, pushSubscribe, pushSend, runCron, githubOverview, youtubeSearch,
-  carStatus, carCommand, inboxGet, hasListeners, tideTimes,
+  carStatus, carCommand, inboxGet, hasListeners, tideTimes, evLogSummary,
 } from "./extras.mjs";
 import { fetchNews, newsBrief } from "./news.mjs";
 import { controlLights } from "./lights.mjs";
@@ -22,6 +22,7 @@ import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, a
 import { outfitFor } from "./outfit.mjs";
 import { selfTest } from "./selftest.mjs";
 import { camAdd, camSummary } from "./cam.mjs";
+import { findRoutine, describeRoutine, runRoutine } from "./routines.mjs";
 import { ecoConfigured, ecoStatus, ecoControl } from "./ecovacs.mjs";
 import { cleanDevice, getCalls, getSms, smsHookKey, smsIncoming, smsStored } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
@@ -110,6 +111,7 @@ export default {
           if (body.newsAlerts !== undefined) await env.FNUG.put("set:newsAlerts", body.newsAlerts ? "on" : "off");
           if (body.rain !== undefined) await env.FNUG.put("set:rain", body.rain ? "on" : "off");
           if (body.cheap !== undefined) await env.FNUG.put("set:cheap", body.cheap ? "on" : "off");
+          if (body.weekly !== undefined) await env.FNUG.put("set:weekly", body.weekly ? "on" : "off");
           if (body.brain !== undefined) await env.FNUG.put("set:brain", String(Math.max(0, Math.min(3, Number(body.brain) || 0))));
           return json({
             brain: Number((await env.FNUG.get("set:brain")) ?? 3),
@@ -1207,6 +1209,28 @@ TOOLS.push(
     input_schema: { type: "object", properties: { query: { type: "string" }, scenes: { type: "boolean" } } },
   },
   {
+    name: "run_routine",
+    description: "Kør en rutine med flere ting på én gang. 'godnat' (sluk lys, bilen lader billigt, morgendagens første aftale) eller 'hjemmefra' (sluk lys, start robotstøvsuger). Kræver Lasses Ja.",
+    input_schema: { type: "object", properties: {
+      reason: { type: "string", description: "Kort begrundelse på dansk (én sætning). Vises på godkendelseskortet." },
+      name: { type: "string", enum: ["godnat", "hjemmefra"] },
+    }, required: ["name"] },
+  },
+  {
+    name: "get_charge_log",
+    description: "Bilens ladelog: hvornår den har ladet, hvor mange kWh og hvad det kostede (de seneste dage). Brug til 'har bilen ladet i nat?', 'hvad kostede opladningen?'.",
+    input_schema: { type: "object", properties: { days: { type: "number" } } },
+  },
+  {
+    name: "reply_message",
+    description: "Skriv et svar til en besked (Messenger, SMS eller WhatsApp). Fnug kan IKKE sende selv – appen viser teksten med en knap, der åbner appen med teksten klar, og Lasse vælger chatten og trykker send.",
+    input_schema: { type: "object", properties: {
+      to: { type: "string", description: "Hvem svaret er til" },
+      text: { type: "string", description: "Selve svaret, skrevet som Lasse ville skrive det" },
+      app: { type: "string", enum: ["messenger", "sms", "whatsapp"] },
+    }, required: ["text"] },
+  },
+  {
     name: "get_camera_events",
     description: "Bevægelse/hændelser fra Lasses Eufy- og Aqara-kameraer (fra telefonens kamera-vagt). Brug til 'har der været nogen ved døren?', 'hvad skete der i nat?'. hours = hvor langt tilbage (standard 12).",
     input_schema: { type: "object", properties: { hours: { type: "number" } } },
@@ -1352,7 +1376,7 @@ TOOLS.push(
   }
 );
 
-const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car", "control_lights", "aqara_control", "vacuum_control", "build_feature"]);
+const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car", "control_lights", "aqara_control", "vacuum_control", "run_routine", "build_feature"]);
 
 async function runTool(name, input, env, ctx) {
   const tz = tzOf(env);
@@ -1391,6 +1415,14 @@ async function runTool(name, input, env, ctx) {
     case "show_devices": {
       ctx.cards.push({ type: "devices", query: String(input.query || "").slice(0, 40) });
       return { ok: true, note: "Appen viser nu et kort med enhederne og deres tænd/sluk-knapper. Svar med én kort sætning (fx 'Her er dine lys – tryk for at tænde/slukke')." };
+    }
+    case "get_charge_log":
+      return evLogSummary(env, { days: Math.min(30, Number(input.days) || 7) });
+    case "reply_message": {
+      const app = ["messenger", "sms", "whatsapp"].includes(input.app) ? input.app : "messenger";
+      const text = String(input.text || "").slice(0, 1000);
+      ctx.cards.push({ type: "reply", app, to: String(input.to || "").slice(0, 60), text });
+      return { ok: true, note: "Kortet med svaret vises i appen. Sig kort at Lasse trykker på knappen og vælger chatten – skriv IKKE svaret igen." };
     }
     case "get_camera_events":
       return camSummary(env, { hours: Math.min(72, Number(input.hours) || 12) }, (t) => fmtLocal(new Date(t), tzOf(env)));
@@ -1571,6 +1603,10 @@ function describeAction(name, a) {
       const txt = { cheap: `Lad når strømmen er billigst – færdig senest kl. ${carUntilLabel(a.until)}`, now: "Lad nu fra nettet (husbatteriet holder pause)", solar: "Lad med overskud fra solen", stop: "Stop opladningen" }[a.mode];
       return { icon: "🚗", title: who, lines: [txt, "Via din Growatt-app"], body: "" };
     }
+    case "run_routine": {
+      const k = findRoutine(a.name);
+      return k ? describeRoutine(k, a._env || {}) : { icon: "❓", title: "Ukendt rutine", lines: [String(a.name || "")], body: "" };
+    }
     case "vacuum_control":
       return { icon: "🧹", title: "Robotstøvsuger", lines: [{ start: "Start rengøring", pause: "Pause", resume: "Fortsæt rengøring", stop: "Stop", home: "Kør hjem til laderen" }[a.action] || a.action, a.robot || "Ecovacs Deebot"], body: "" };
     case "aqara_control": {
@@ -1592,11 +1628,11 @@ function describeAction(name, a) {
 
 async function queuePending(name, input, env, ctx) {
   const id = crypto.randomUUID().slice(0, 12);
-  if (!["charge_car", "control_lights", "aqara_control", "vacuum_control"].includes(name)) {
+  if (!["charge_car", "control_lights", "aqara_control", "vacuum_control", "run_routine"].includes(name)) {
     try { const acc = await oneAccount(env, input.account); input = { ...input, account: acc.id, _label: `${accName(acc)}${acc.email ? " · " + acc.email : ""}` }; } catch {}
   }
   await env.FNUG.put("pending:" + id, JSON.stringify({ name, input }), { expirationTtl: 86400 });
-  const card = describeAction(name, input);
+  const card = describeAction(name, { ...input, _env: env });
   if (input.reason) card.why = String(input.reason).slice(0, 200);
   ctx.pending.push({ id, name, ...card });
   return { status: "afventer_godkendelse", id, note: "Vises som et kort i appen. Udføres først når brugeren trykker Ja." };
@@ -1687,6 +1723,13 @@ async function runConfirmed(name, input, env) {
     message = g ? await groupSet(env, g, input.action === "on") : await controlLights(env, input);
   } else if (name === "aqara_control") {
     message = await aqaraControl(env, input);
+  } else if (name === "run_routine") {
+    const k = findRoutine(input.name);
+    if (!k) throw new Error("Ukendt rutine");
+    message = await runRoutine(env, k, {
+      carStatus, carCommand, carUntilMs, tz,
+      listEvents: () => { const t = fmtLocal(new Date(Date.now() + 86400e3), tz).slice(0, 10); return listAllEvents(env, t + "T00:00", t + "T23:59"); },
+    });
   } else if (name === "vacuum_control") {
     const r = await ecoControl(env, input);
     message = `🧹 ${r.robot} ${r.did}`;
@@ -2035,6 +2078,9 @@ Regler:
 - Alarmer: "væk mig", "sæt en alarm", "timer" → set_alarm med det samme (ingen godkendelse). "Kl. 9" om morgenen = 09:00; er klokken allerede forbi, er det i morgen – det klarer ur-appen selv.
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
+- Rutiner: "godnat", "jeg går i seng", "jeg tager hjemmefra" → run_routine (Lasse trykker Ja).
+- Bilens ladning bagud: "har bilen ladet i nat?", "hvad kostede det?" → get_charge_log (get_car_status er kun lige nu).
+- Svar på beskeder: "svar Maria at …" → reply_message. Find gerne beskeden med get_sms først (Messenger-beskeder ligger også der), hvis han ikke siger hvad der skal svares på.
 - Kameraer (Eufy/Aqara): "har der været nogen ved døren?", "hvad skete der i nat?" → get_camera_events. Ingen hændelser = intet registreret (eller kamera-vagten er ikke slået til under ⚙️).
 - Robotstøvsuger (Ecovacs): "gør den rent?", "start støvsugeren", "send den hjem" → get_vacuum / vacuum_control (Lasse trykker Ja). Er den ikke sat op: ECOVACS_AK skal lægges i Cloudflare.
 - Aqara: "hvor varmt er der i soveværelset?", "er hoveddøren lukket?", "er der vand i kælderen?" → get_aqara. "Tænd kaffemaskinen", "kør godnat-scenen" → aqara_control (Lasse trykker Ja). Er Aqara ikke forbundet, så sig: ⚙️ → 🏠 Aqara i appen.

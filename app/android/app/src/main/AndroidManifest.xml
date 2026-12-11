@@ -124,6 +124,8 @@
         <package android:name="com.google.android.gm" />
         <package android:name="com.growatt.shinephone" />
         <package android:name="com.oceanwing.battery.cam" />
+        <package android:name="com.facebook.orca" />
+        <package android:name="com.whatsapp" />
         <package android:name="com.lumiunited.aqarahome.play" />
         <package android:name="com.teslamotors.tesla" />
         <package android:name="com.google.android.calendar" />

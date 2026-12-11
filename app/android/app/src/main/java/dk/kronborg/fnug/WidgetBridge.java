@@ -269,4 +269,23 @@ public class WidgetBridge extends Plugin {
         CamWatch.show(getContext(), "Eufy", "Test-kamera", "Bevægelse registreret (test)", null);
         call.resolve();
     }
+
+    // ✍️ Åbn Messenger/WhatsApp/Beskeder med teksten klar – Lasse vælger chatten og trykker send selv
+    @PluginMethod
+    public void shareText(PluginCall call) {
+        String text = call.getString("text", "");
+        String pkg = call.getString("pkg", "");
+        if (!pkg.isEmpty() && !java.util.Arrays.asList("com.facebook.orca", "com.whatsapp").contains(pkg)) { call.reject("Ikke tilladt"); return; }
+        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        JSObject r = new JSObject();
+        if (!pkg.isEmpty()) {
+            i.setPackage(pkg);
+            if (i.resolveActivity(getContext().getPackageManager()) == null) { r.put("ok", false); call.resolve(r); return; }
+            getContext().startActivity(i);
+        } else {
+            getContext().startActivity(Intent.createChooser(i, "Send med").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+        r.put("ok", true);
+        call.resolve(r);
+    }
 }
