@@ -1,44 +1,49 @@
 package dk.kronborg.fnug;
 
 import android.Manifest;
-import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.content.ComponentName;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Build;
-import android.os.Bundle;
-import android.provider.Settings;
-import android.service.notification.NotificationListenerService;
-import android.service.notification.StatusBarNotification;
 import androidx.core.app.NotificationCompat;
 import java.util.Calendar;
 import org.json.JSONObject;
 
 /**
- * 📷 Kamera-vagt: læser KUN notifikationer fra Eufy- og Aqara-appen (alt andet ignoreres med det samme)
- * og laver en Fnug-besked med det samme – evt. kun om natten. Hændelsen logges også i Fnug,
- * så man kan spørge "hvad skete der i nat?". Billeder sendes aldrig videre.
+ * 📷 Kamera-vagt. Play Protect blokerer apps uden for Play Butik, der læser notifikationer,
+ * så MacroDroid (fra Play Butik) læser Eufy/Aqara-beskeden og sender den hertil som en intent
+ * med en hemmelig nøgle. Fnug viser beskeden med det samme (evt. kun om natten) og logger teksten.
  */
-public class CamWatch extends NotificationListenerService {
+public class CamWatch {
     static final String PREFS = "fnug.cam";
     static final String CHANNEL = "fnug-cam";
 
-    static String camApp(String pkg) {
-        if (pkg == null) return null;
-        String p = pkg.toLowerCase();
-        if (p.startsWith("com.oceanwing") || p.contains("eufy")) return "Eufy";
-        if (p.startsWith("com.lumiunited") || p.contains("aqara")) return "Aqara";
-        return null;
+    static String key(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, 0);
+        String k = p.getString("key", "");
+        if (k.isEmpty()) {
+            java.security.SecureRandom r = new java.security.SecureRandom();
+            StringBuilder sb = new StringBuilder();
+            String a = "abcdefghjkmnpqrstuvwxyz23456789";
+            for (int i = 0; i < 10; i++) sb.append(a.charAt(r.nextInt(a.length())));
+            k = sb.toString();
+            p.edit().putString("key", k).apply();
+        }
+        return k;
     }
 
-    static boolean enabled(Context ctx) {
-        String s = Settings.Secure.getString(ctx.getContentResolver(), "enabled_notification_listeners");
-        return s != null && s.contains(new ComponentName(ctx, CamWatch.class).flattenToString());
+    static String camApp(String s) {
+        if (s == null) return "Kamera";
+        String p = s.toLowerCase();
+        if (p.contains("oceanwing") || p.contains("eufy")) return "Eufy";
+        if (p.contains("lumiunited") || p.contains("aqara")) return "Aqara";
+        return "Kamera";
     }
 
     // "off" | "always" | "night" (22–07)
@@ -50,47 +55,44 @@ public class CamWatch extends NotificationListenerService {
 
     static boolean looksLikeMotion(String t) {
         String s = t.toLowerCase();
-        return s.matches(".*(bevæg|motion|person|menneske|human|someone|registr|detect|ringe|ring|pakke|package|dyr|animal|pet|bil|vehicle|lyd|sound|baby|græd|cry|besøg|visitor|doorbell|dørklokke|alarm).*");
+        return s.matches("(?s).*(bevæg|motion|person|menneske|human|someone|registr|detect|ringe|ring|pakke|package|dyr|animal|pet|bil|vehicle|lyd|sound|baby|græd|cry|besøg|visitor|doorbell|dørklokke|alarm).*");
     }
 
-    @Override
-    public void onNotificationPosted(StatusBarNotification sbn) {
-        String app = camApp(sbn.getPackageName());
-        if (app == null) return; // alt andet end kamera-apps rører vi ikke
-        Notification n = sbn.getNotification();
-        if (n == null || (n.flags & Notification.FLAG_ONGOING_EVENT) != 0) return;
-        Bundle ex = n.extras;
-        String title = ex == null ? "" : String.valueOf(ex.getCharSequence(Notification.EXTRA_TITLE, ""));
-        String text = ex == null ? "" : String.valueOf(ex.getCharSequence(Notification.EXTRA_TEXT, ""));
-        if (!looksLikeMotion(title + " " + text)) return;
+    public static class Receiver extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context c, Intent in) {
+            Context ctx = c.getApplicationContext();
+            String k = in.getStringExtra("k");
+            if (k == null || !k.equals(key(ctx))) return; // forkert/manglende nøgle → ignorér
+            String app = camApp(in.getStringExtra("app"));
+            String title = String.valueOf(in.getStringExtra("title") == null ? "" : in.getStringExtra("title")).trim();
+            String text = String.valueOf(in.getStringExtra("text") == null ? "" : in.getStringExtra("text")).trim();
+            if (title.startsWith("[") && title.endsWith("]")) title = ""; // MacroDroid-tekst der ikke blev udfyldt
+            if (!looksLikeMotion(title + " " + text)) return;
+            handle(ctx, app, title, text);
+        }
+    }
 
-        Context ctx = getApplicationContext();
+    static void handle(Context ctx, String app, String title, String text) {
         SharedPreferences p = ctx.getSharedPreferences(PREFS, 0);
         String mode = p.getString("mode", "always");
-        // Højst én Fnug-besked pr. kamera hvert 2. minut
-        String key = "last:" + app + ":" + title;
         long now = System.currentTimeMillis();
-        boolean cool = now - p.getLong(key, 0) > 120_000;
-        if (cool) p.edit().putLong(key, now).apply();
-
-        if (cool && shouldAlert(mode, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) {
-            Bitmap pic = null;
-            try { Object o = ex.get(Notification.EXTRA_PICTURE); if (o instanceof Bitmap) pic = (Bitmap) o; } catch (Exception ignored) {}
-            show(ctx, app, title, text, pic);
-        }
-        // Log i Fnug (kun tekst – aldrig billeder)
-        if (cool) {
-            final String t = title, x = text;
-            new Thread(() -> {
-                try {
-                    SharedPreferences w = ctx.getSharedPreferences(FnugWidget.PREFS, 0);
-                    String url = w.getString("url", ""), token = w.getString("token", "");
-                    if (url.isEmpty() || url.equals("demo")) return;
-                    JSONObject b = new JSONObject().put("app", app).put("title", t).put("text", x).put("at", now);
-                    FnugWidget.http("POST", url.replaceAll("/+$", "") + "/cam/event", "Bearer " + token, b.toString());
-                } catch (Exception ignored) {}
-            }).start();
-        }
+        p.edit().putLong("lastAny", now).apply();
+        // Højst én Fnug-besked pr. kamera hvert 2. minut
+        String ck = "last:" + app + ":" + title;
+        if (now - p.getLong(ck, 0) < 120_000) return;
+        p.edit().putLong(ck, now).apply();
+        if (shouldAlert(mode, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) show(ctx, app, title, text, null);
+        final String t = title, x = text;
+        new Thread(() -> {
+            try {
+                SharedPreferences w = ctx.getSharedPreferences(FnugWidget.PREFS, 0);
+                String url = w.getString("url", ""), token = w.getString("token", "");
+                if (url.isEmpty() || url.equals("demo")) return;
+                JSONObject b = new JSONObject().put("app", app).put("title", t).put("text", x).put("at", now);
+                FnugWidget.http("POST", url.replaceAll("/+$", "") + "/cam/event", "Bearer " + token, b.toString());
+            } catch (Exception ignored) {}
+        }).start();
     }
 
     static void show(Context ctx, String app, String title, String text, Bitmap pic) {

@@ -75,5 +75,6 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - Start/stop/send hjem kræver Lasses Ja (vacuum_control er en WRITE_TOOL).
 
 ## Kamera-vagt (Android)
-- NotificationListener i Fnug-appen. Koden ignorerer alt, der ikke kommer fra Eufy- eller Aqara-appen.
+- Ingen NotificationListener i Fnug (Play Protect blokerer det). MacroDroid sender Eufy/Aqara-beskeder som en eksplicit intent til CamWatch$Receiver.
+- Intenten skal have en hemmelig nøgle (genereres på telefonen); uden den ignoreres den.
 - Kun titel og tekst logges i Fnug (KV cam:events, 3 dage, max 80/døgn). Billeder forlader aldrig telefonen.

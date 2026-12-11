@@ -250,8 +250,11 @@ public class WidgetBridge extends Plugin {
     @PluginMethod
     public void camStatus(PluginCall call) {
         JSObject r = new JSObject();
-        r.put("enabled", CamWatch.enabled(getContext()));
-        r.put("mode", getContext().getSharedPreferences(CamWatch.PREFS, 0).getString("mode", "always"));
+        android.content.SharedPreferences p = getContext().getSharedPreferences(CamWatch.PREFS, 0);
+        r.put("key", CamWatch.key(getContext()));
+        r.put("lastAny", p.getLong("lastAny", 0));
+        r.put("enabled", p.getLong("lastAny", 0) > 0);
+        r.put("mode", p.getString("mode", "always"));
         call.resolve(r);
     }
     @PluginMethod
@@ -262,9 +265,8 @@ public class WidgetBridge extends Plugin {
         call.resolve();
     }
     @PluginMethod
-    public void camOpenAccess(PluginCall call) {
-        Intent i = new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        getContext().startActivity(i);
+    public void camTest(PluginCall call) {
+        CamWatch.show(getContext(), "Eufy", "Test-kamera", "Bevægelse registreret (test)", null);
         call.resolve();
     }
 }
