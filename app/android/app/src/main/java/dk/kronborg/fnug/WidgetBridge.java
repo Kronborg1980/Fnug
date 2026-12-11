@@ -200,7 +200,7 @@ public class WidgetBridge extends Plugin {
             if ("dialer".equals(pkg)) i = new android.content.Intent(android.content.Intent.ACTION_DIAL);
             else if ("calllog".equals(pkg)) i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.provider.CallLog.Calls.CONTENT_URI);
             else {
-                if (!java.util.Arrays.asList("com.google.android.gm", "com.sec.android.app.shealth", "com.growatt.shinephone", "com.teslamotors.tesla", "com.google.android.apps.healthdata", "com.google.android.calendar", "com.samsung.android.calendar").contains(pkg)) { call.reject("Ikke tilladt"); return; }
+                if (!java.util.Arrays.asList("com.google.android.gm", "com.sec.android.app.shealth", "com.growatt.shinephone", "com.teslamotors.tesla", "com.google.android.apps.healthdata", "com.google.android.calendar", "com.samsung.android.calendar", "com.oceanwing.battery.cam", "com.lumiunited.aqarahome.play").contains(pkg)) { call.reject("Ikke tilladt"); return; }
                 i = getContext().getPackageManager().getLaunchIntentForPackage(pkg);
             }
             if (i == null) { r.put("ok", false); call.resolve(r); return; }
@@ -244,5 +244,27 @@ public class WidgetBridge extends Plugin {
         }
         res.put("text", text);
         call.resolve(res);
+    }
+
+    // 📷 Kamera-vagt
+    @PluginMethod
+    public void camStatus(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("enabled", CamWatch.enabled(getContext()));
+        r.put("mode", getContext().getSharedPreferences(CamWatch.PREFS, 0).getString("mode", "always"));
+        call.resolve(r);
+    }
+    @PluginMethod
+    public void camMode(PluginCall call) {
+        String m = call.getString("mode", "always");
+        if (!"off".equals(m) && !"night".equals(m)) m = "always";
+        getContext().getSharedPreferences(CamWatch.PREFS, 0).edit().putString("mode", m).apply();
+        call.resolve();
+    }
+    @PluginMethod
+    public void camOpenAccess(PluginCall call) {
+        Intent i = new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
     }
 }

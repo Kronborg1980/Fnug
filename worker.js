@@ -21,6 +21,7 @@ import { allDevices, getGroups, saveGroups, setDevice, findGroup, groupSet } fro
 import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl, aqaraDebug, aqaraRunScene } from "./aqara.mjs";
 import { outfitFor } from "./outfit.mjs";
 import { selfTest } from "./selftest.mjs";
+import { camAdd, camSummary } from "./cam.mjs";
 import { ecoConfigured, ecoStatus, ecoControl } from "./ecovacs.mjs";
 import { cleanDevice, getCalls, getSms, smsHookKey, smsIncoming, smsStored } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
@@ -154,6 +155,10 @@ export default {
           await audit(env, { kind: "handling", what: `${body.name || "Enhed"}: ${body.on === true ? "tændt" : body.on === false ? "slukket" : "lysstyrke " + body.bri + "%"}`, why: "Trykket i appen", ok: true });
           return json(r, 200, cors);
         }
+        case "/cam/event":
+          return json(await camAdd(env, body), 200, cors);
+        case "/cam/events":
+          return json(await camSummary(env, { hours: Math.min(72, Number(body.hours) || 24) }, (t) => fmtLocal(new Date(t), tzOf(env))), 200, cors);
         case "/ecovacs/status":
           if (!ecoConfigured(env)) return json({ configured: false }, 200, cors);
           { const r = await ecoStatus(env).catch((e) => ({ error: e.message, robots: [] })); return json({ configured: true, error: r.error, robots: r.robots.map(({ raw, ...x }) => x) }, 200, cors); }
@@ -1202,6 +1207,11 @@ TOOLS.push(
     input_schema: { type: "object", properties: { query: { type: "string" }, scenes: { type: "boolean" } } },
   },
   {
+    name: "get_camera_events",
+    description: "Bevægelse/hændelser fra Lasses Eufy- og Aqara-kameraer (fra telefonens kamera-vagt). Brug til 'har der været nogen ved døren?', 'hvad skete der i nat?'. hours = hvor langt tilbage (standard 12).",
+    input_schema: { type: "object", properties: { hours: { type: "number" } } },
+  },
+  {
     name: "get_vacuum",
     description: "Lasses Ecovacs Deebot robotstøvsuger: gør den rent, lader den, batteri. robot = valgfrit navn.",
     input_schema: { type: "object", properties: { robot: { type: "string" } } },
@@ -1382,6 +1392,8 @@ async function runTool(name, input, env, ctx) {
       ctx.cards.push({ type: "devices", query: String(input.query || "").slice(0, 40) });
       return { ok: true, note: "Appen viser nu et kort med enhederne og deres tænd/sluk-knapper. Svar med én kort sætning (fx 'Her er dine lys – tryk for at tænde/slukke')." };
     }
+    case "get_camera_events":
+      return camSummary(env, { hours: Math.min(72, Number(input.hours) || 12) }, (t) => fmtLocal(new Date(t), tzOf(env)));
     case "get_vacuum": {
       const r = await ecoStatus(env, input.robot);
       return { robots: r.robots.map(({ raw, ...x }) => x) };
@@ -2022,6 +2034,7 @@ Regler:
 - Alarmer: "væk mig", "sæt en alarm", "timer" → set_alarm med det samme (ingen godkendelse). "Kl. 9" om morgenen = 09:00; er klokken allerede forbi, er det i morgen – det klarer ur-appen selv.
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
+- Kameraer (Eufy/Aqara): "har der været nogen ved døren?", "hvad skete der i nat?" → get_camera_events. Ingen hændelser = intet registreret (eller kamera-vagten er ikke slået til under ⚙️).
 - Robotstøvsuger (Ecovacs): "gør den rent?", "start støvsugeren", "send den hjem" → get_vacuum / vacuum_control (Lasse trykker Ja). Er den ikke sat op: ECOVACS_AK skal lægges i Cloudflare.
 - Aqara: "hvor varmt er der i soveværelset?", "er hoveddøren lukket?", "er der vand i kælderen?" → get_aqara. "Tænd kaffemaskinen", "kør godnat-scenen" → aqara_control (Lasse trykker Ja). Er Aqara ikke forbundet, så sig: ⚙️ → 🏠 Aqara i appen.
 - Indkøb: "skriv mælk og æg på indkøbslisten" → shopping_list add. "Hvor er det billigst at handle?" → shopping_list compare.

@@ -52,6 +52,11 @@
         </activity-alias>
 
         <receiver android:name=".FnugReply" android:exported="false" />
+        <!-- 📷 Kamera-vagt: læser kun Eufy/Aqara-notifikationer (filtreres i koden) -->
+        <service android:name=".CamWatch" android:label="Fnug kamera-vagt" android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
         <receiver android:name=".StoreFence$Receiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -119,6 +124,8 @@
         <package android:name="com.sec.android.app.shealth" />
         <package android:name="com.google.android.gm" />
         <package android:name="com.growatt.shinephone" />
+        <package android:name="com.oceanwing.battery.cam" />
+        <package android:name="com.lumiunited.aqarahome.play" />
         <package android:name="com.teslamotors.tesla" />
         <package android:name="com.google.android.calendar" />
         <package android:name="com.samsung.android.calendar" />

@@ -73,3 +73,7 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 ## Ecovacs (robotstøvsuger)
 - Bruger Ecovacs' officielle Open Platform med en Access Key (Secret ECOVACS_AK) – aldrig Lasses kodeord.
 - Start/stop/send hjem kræver Lasses Ja (vacuum_control er en WRITE_TOOL).
+
+## Kamera-vagt (Android)
+- NotificationListener i Fnug-appen. Koden ignorerer alt, der ikke kommer fra Eufy- eller Aqara-appen.
+- Kun titel og tekst logges i Fnug (KV cam:events, 3 dage, max 80/døgn). Billeder forlader aldrig telefonen.

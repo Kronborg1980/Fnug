@@ -1589,7 +1589,19 @@ const QUICK = {
   date: { t: "🎂 I dag", o: [["Hvad skal jeg huske i dag?", "ask", "Hvilke fødselsdage og datoer skal jeg huske i dag og de næste dage?"]] },
   update: { t: "🎁 Ny version", o: [["Hent den nye app", "update"]] },
 };
+async function openCam() {
+  openSheet(`<h3>📷 Kameraer</h3><div id="camRes"><div class="empty">⏳ Henter…</div></div>
+    <div class="rowb"><button class="btn no" data-cpkg="com.oceanwing.battery.cam">Åbn Eufy</button><button class="btn no" data-cpkg="com.lumiunited.aqarahome.play">Åbn Aqara</button></div>
+    <div class="rowb"><button class="btn yes" id="camC">Luk</button></div>`);
+  $("#camC").onclick = closeSheet;
+  $("#sheet").querySelectorAll("[data-cpkg]").forEach((b) => (b.onclick = async () => { try { const r = await WB.openPackage({ pkg: b.dataset.cpkg }); if (r && r.ok === false) toast("Appen er ikke installeret"); } catch { toast("Hent nyeste Fnug-app"); } }));
+  try {
+    const r = await call("/cam/events", { hours: 24 });
+    $("#camRes").innerHTML = r.events.length ? r.events.map((e) => `<div class="acct"><span class="ic">${e.app === "Aqara" ? "🏠" : "📷"}</span><span class="nm">${esc(e.camera)}<small>${esc(e.what || "")}</small></span><small>${esc(String(e.when).slice(11, 16))}</small></div>`).join("") : `<div class="empty">Ingen bevægelse de sidste 24 timer 🐹</div>`;
+  } catch (e) { $("#camRes").innerHTML = `<div class="sub">${esc(e.message)}</div>`; }
+}
 function openQuick(kind) {
+  if (kind === "cam") return openCam();
   const q = QUICK[kind];
   if (!q) return setTab("vToday");
   openSheet(`<h3>${q.t}</h3><p class="sub">Hvad vil du?</p><div class="qopts">${q.o.map((o, i) => `<button class="btn ${i ? "no" : "peach"}" data-qo="${i}">${esc(o[0])}</button>`).join("")}</div>`);
@@ -2103,6 +2115,7 @@ function openSettings() {
     ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button><span class="ok-pill" id="sHealthOk" style="display:none">Forbundet ✓</span></div>` : ""}
     ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald<small>Fnug kan svare på "hvem ringede?" og "har jeg missede opkald?"</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
     <div class="acct"><span class="ic">🏠</span><span class="nm">Aqara<small id="sAqaraTxt">Sensorer, stik og scener</small></span><button class="btn peach" id="sAqara">Forbind</button><button class="ok-pill" id="sAqaraOk" style="display:none;border:0">Forbundet ✓</button></div>
+    ${WB ? `<div class="acct"><span class="ic">📷</span><span class="nm">Kamera-vagt<small id="sCamTxt">Besked fra Fnug når Eufy- eller Aqara-kameraet ser bevægelse</small><span class="seg" id="sCamMode" style="display:none">${[["off", "Fra"], ["always", "Altid"], ["night", "Kun nat"]].map(([k, l]) => `<button data-m="${k}">${l}</button>`).join("")}</span></span><button class="btn peach" id="sCam">Slå til</button><span class="ok-pill" id="sCamOk" style="display:none">Forbundet ✓</span></div>` : ""}
     <div class="acct"><span class="ic">🧹</span><span class="nm">Robotstøvsuger<small id="sEcoTxt">Ecovacs Deebot – start, pause, send hjem</small></span><button class="btn peach" id="sEco">Opsæt</button><span class="ok-pill" id="sEcoOk" style="display:none">Forbundet ✓</span></div>
     <div class="acct"><span class="ic">💬</span><span class="nm">SMS til Fnug<small id="sSmsTxt">Via MacroDroid fra Play Butik – nye SMS</small></span><button class="btn peach" id="sSms">Opsæt</button><button class="ok-pill" id="sSmsOk" style="display:none;border:0">Forbundet ✓</button></div>
     <div class="acct"><span class="ic">🔐</span><span class="nm">Gemte logins<small>Til når Fnug bruger hjemmesider for dig</small></span><button class="btn peach" id="sLogins">Se</button></div>
@@ -2170,6 +2183,27 @@ function openSettings() {
   $("#sLogins").onclick = openLogins;
   $("#sSms").onclick = openSmsSetup;
   $("#sSmsOk").onclick = openSmsSetup;
+  if ($("#sCam")) {
+    const camRefresh = async () => {
+      try {
+        const r = await WB.camStatus();
+        if (!r.enabled) return;
+        $("#sCam").style.display = "none"; $("#sCamOk").style.display = ""; $("#sCamMode").style.display = "";
+        $("#sCamTxt").textContent = r.mode === "night" ? "Besked kun kl. 22–07 · alt logges" : r.mode === "off" ? "Ingen beskeder · bevægelse logges stadig" : "Besked ved bevægelse · Fnug husker hvad der skete";
+        $("#sCamMode").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === r.mode));
+      } catch { $("#sCamTxt").textContent = "Kræver nyeste Fnug-app"; }
+    };
+    $("#sCamMode").querySelectorAll("button").forEach((b) => (b.onclick = async () => { await WB.camMode({ mode: b.dataset.m }); camRefresh(); }));
+    $("#sCam").onclick = () => {
+      openSheet(`<h3>📷 Kamera-vagt</h3><p class="sub">Fnug læser <b>kun</b> beskeder fra Eufy- og Aqara-appen – alt andet ignoreres. Billeder bliver på telefonen.</p>
+        <ol class="sub" style="line-height:1.6;padding-left:18px"><li>Tryk <b>Åbn</b> og slå <b>Fnug kamera-vagt</b> til</li><li>Er den grå? Gå til <b>Indstillinger → Apps → Fnug → ⋮ (øverst til højre) → Tillad begrænsede indstillinger</b>, og prøv igen</li><li>Sørg for at Eufy- og Aqara-appen selv sender beskeder om bevægelse</li></ol>
+        <div class="rowb"><button class="btn no" id="camLater">Senere</button><button class="btn yes" id="camGo">Åbn</button></div>`);
+      $("#camLater").onclick = closeSheet;
+      $("#camGo").onclick = async () => { closeSheet(); try { await WB.camOpenAccess(); } catch { toast("Hent nyeste Fnug-app"); } };
+    };
+    $("#sCamOk").onclick = openCam;
+    camRefresh();
+  }
   $("#sEco").onclick = () => { openSheet(`<h3>🧹 Ecovacs Deebot</h3><p class="sub">Ecovacs har en officiel nøgle, så Fnug aldrig skal kende dit kodeord.</p>
     <ol class="sub" style="line-height:1.6;padding-left:18px"><li>Gå til <b>open.ecovacs.com</b> på computeren og log ind med din Ecovacs-konto</li><li>Åbn <b>Service overview</b> og lav en <b>AK</b> (Access Key)</li><li>Læg den i Cloudflare → Worker → Settings → Variables som <b>Secret</b> med navnet <b>ECOVACS_AK</b></li></ol>
     <p class="sub">Send ikke nøglen i chatten. Når den er lagt ind, står der "Forbundet ✓" her.</p><div class="rowb"><button class="btn yes" id="ecoC">OK</button></div>`); $("#ecoC").onclick = closeSheet; };
@@ -2278,6 +2312,7 @@ function demoCall(path, body) {
   return new Promise((ok) => setTimeout(() => {
     if (path === "/today") return ok(demo.today());
     if (path === "/shop") return ok({ list: demo.shop || (demo.shop = [{ id: "a", text: "Mælk", done: false }, { id: "b", text: "Kaffe", done: false }, { id: "c", text: "Æg", done: false }, { id: "d", text: "Rugbrød", done: true }]), area: { name: "Hirtshals" } });
+    if (path === "/cam/events") return ok({ events: [{ when: "2026-12-11 07:12", camera: "Indkørsel", what: "Person registreret", app: "Eufy" }, { when: "2026-12-11 02:40", camera: "Have", what: "Bevægelse registreret", app: "Aqara" }] });
     if (path === "/selftest") return ok({ ok: 5, fail: 1, results: [{ icon: "🤖", name: "AI (Gemini)", ok: true, msg: "Svarer" }, { icon: "💬", name: "SMS fra MacroDroid", ok: true, msg: "3 beskeder · seneste 12 min siden" }, { icon: "🏠", name: "Aqara", ok: true, msg: "26 kan styres (4 tændt)" }, { icon: "💡", name: "Govee", ok: true, msg: "7 lys · 2 tændt" }, { icon: "🛒", name: "Tilbud (eTilbudsavis)", ok: true, msg: "24 tilbud på mælk" }, { icon: "🌐", name: "Browser", ok: false, msg: "Browser-binding mangler" }] });
     if (path === "/shop/save") { demo.shop = body.list; return ok({ list: body.list }); }
     if (path === "/shop/compare") return ok({ area: "Hirtshals", items: ["Mælk", "Kaffe", "Æg"], note: "Priserne er ugens tilbud fra tilbudsaviserne.", plan: { one: { stores: ["Netto"], found: 2, sum: 49.9, by: { Netto: [{ item: "Mælk", title: "Arla letmælk", size: "1 l", price: 9.95, till: "2026-12-14" }, { item: "Kaffe", title: "BKI Java 400 g", price: 39.95, till: "2026-12-14" }] } }, two: { stores: ["Netto", "Rema 1000"], found: 3, sum: 64.9, by: { Netto: [{ item: "Mælk", title: "Arla letmælk", size: "1 l", price: 9.95, till: "2026-12-14" }, { item: "Kaffe", title: "BKI Java 400 g", price: 39.95, till: "2026-12-14" }], "Rema 1000": [{ item: "Æg", title: "Æg 10 stk", price: 15, till: "2026-12-13" }] } }, missing: [] } });
