@@ -2103,6 +2103,7 @@ function openSettings() {
     ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button><span class="ok-pill" id="sHealthOk" style="display:none">Forbundet ✓</span></div>` : ""}
     ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald<small>Fnug kan svare på "hvem ringede?" og "har jeg missede opkald?"</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
     <div class="acct"><span class="ic">🏠</span><span class="nm">Aqara<small id="sAqaraTxt">Sensorer, stik og scener</small></span><button class="btn peach" id="sAqara">Forbind</button><button class="ok-pill" id="sAqaraOk" style="display:none;border:0">Forbundet ✓</button></div>
+    <div class="acct"><span class="ic">🧹</span><span class="nm">Robotstøvsuger<small id="sEcoTxt">Ecovacs Deebot – start, pause, send hjem</small></span><button class="btn peach" id="sEco">Opsæt</button><span class="ok-pill" id="sEcoOk" style="display:none">Forbundet ✓</span></div>
     <div class="acct"><span class="ic">💬</span><span class="nm">SMS til Fnug<small id="sSmsTxt">Via MacroDroid fra Play Butik – nye SMS</small></span><button class="btn peach" id="sSms">Opsæt</button><button class="ok-pill" id="sSmsOk" style="display:none;border:0">Forbundet ✓</button></div>
     <div class="acct"><span class="ic">🔐</span><span class="nm">Gemte logins<small>Til når Fnug bruger hjemmesider for dig</small></span><button class="btn peach" id="sLogins">Se</button></div>
     <div class="shead">🔔 Beskeder fra Fnug</div>
@@ -2169,6 +2170,15 @@ function openSettings() {
   $("#sLogins").onclick = openLogins;
   $("#sSms").onclick = openSmsSetup;
   $("#sSmsOk").onclick = openSmsSetup;
+  $("#sEco").onclick = () => { openSheet(`<h3>🧹 Ecovacs Deebot</h3><p class="sub">Ecovacs har en officiel nøgle, så Fnug aldrig skal kende dit kodeord.</p>
+    <ol class="sub" style="line-height:1.6;padding-left:18px"><li>Gå til <b>open.ecovacs.com</b> på computeren og log ind med din Ecovacs-konto</li><li>Åbn <b>Service overview</b> og lav en <b>AK</b> (Access Key)</li><li>Læg den i Cloudflare → Worker → Settings → Variables som <b>Secret</b> med navnet <b>ECOVACS_AK</b></li></ol>
+    <p class="sub">Send ikke nøglen i chatten. Når den er lagt ind, står der "Forbundet ✓" her.</p><div class="rowb"><button class="btn yes" id="ecoC">OK</button></div>`); $("#ecoC").onclick = closeSheet; };
+  call("/ecovacs/status", {}).then((r) => {
+    if (!r.configured) return;
+    if (r.error) { $("#sEcoTxt").textContent = r.error; return; }
+    swap("#sEco", "#sEcoOk");
+    $("#sEcoTxt").textContent = r.robots.map((x) => `${x.name}: ${x.state}${x.battery != null ? " · " + x.battery + "%" : ""}`).join(" · ") || "Ingen robotter fundet";
+  }).catch(() => {});
   $("#sAqaraOk").onclick = openAqara;
   const swap = (btn, ok) => { $(btn).style.display = "none"; $(ok).style.display = ""; };
   call("/sms/status", {}).then((r) => {

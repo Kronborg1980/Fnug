@@ -69,3 +69,7 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 
 ## Selvtest (/selftest)
 - Læser kun. Skriver intet til KV og tænder/slukker intet. Browser-testen åbner kun example.com.
+
+## Ecovacs (robotstøvsuger)
+- Bruger Ecovacs' officielle Open Platform med en Access Key (Secret ECOVACS_AK) – aldrig Lasses kodeord.
+- Start/stop/send hjem kræver Lasses Ja (vacuum_control er en WRITE_TOOL).

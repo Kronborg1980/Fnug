@@ -3,6 +3,7 @@ import { aqaraStatus, aqaraSwitches } from "./aqara.mjs";
 import { lightsPanel } from "./lights.mjs";
 import { shopArea, searchOffers } from "./shop.mjs";
 import { smsStored } from "./phone.mjs";
+import { ecoConfigured, ecoList } from "./ecovacs.mjs";
 
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("svarede ikke inden " + ms / 1000 + " sek")), ms))]);
 const ago = (t) => {
@@ -36,6 +37,11 @@ export async function selfTest(env, deps = {}) {
       if (!env.GOVEE_API_KEY) return { ok: null, msg: "Ikke sat op" };
       const r = await (deps.lightsPanel || lightsPanel)(env);
       return { ok: true, msg: `${r.items.length} lys · ${r.items.filter((x) => x.on).length} tændt` };
+    }],
+    ["🧹", "Robotstøvsuger (Ecovacs)", async () => {
+      if (!ecoConfigured(env)) return { ok: null, msg: "Ikke sat op (ECOVACS_AK)" };
+      const list = await (deps.ecoList || ecoList)(env, deps.fetch);
+      return list.length ? { ok: true, msg: list.map((r) => r.name).join(", ") } : { ok: false, msg: "Ingen robotter på kontoen" };
     }],
     ["🛒", "Tilbud (eTilbudsavis)", async () => {
       const area = await shopArea(env);

@@ -21,6 +21,7 @@ import { allDevices, getGroups, saveGroups, setDevice, findGroup, groupSet } fro
 import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl, aqaraDebug, aqaraRunScene } from "./aqara.mjs";
 import { outfitFor } from "./outfit.mjs";
 import { selfTest } from "./selftest.mjs";
+import { ecoConfigured, ecoStatus, ecoControl } from "./ecovacs.mjs";
 import { cleanDevice, getCalls, getSms, smsHookKey, smsIncoming, smsStored } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
 import { addFeedback, detectMiss, logMiss, getIdeas, dropIdea } from "./learning.mjs";
@@ -153,6 +154,9 @@ export default {
           await audit(env, { kind: "handling", what: `${body.name || "Enhed"}: ${body.on === true ? "tændt" : body.on === false ? "slukket" : "lysstyrke " + body.bri + "%"}`, why: "Trykket i appen", ok: true });
           return json(r, 200, cors);
         }
+        case "/ecovacs/status":
+          if (!ecoConfigured(env)) return json({ configured: false }, 200, cors);
+          { const r = await ecoStatus(env).catch((e) => ({ error: e.message, robots: [] })); return json({ configured: true, error: r.error, robots: r.robots.map(({ raw, ...x }) => x) }, 200, cors); }
         case "/sms/status": {
           const list = await smsStored(env, { unseal });
           return json({ setup: !!(await env.FNUG.get("smshook:key")), count: list.length, last: list[0] ? list[0].at : null }, 200, cors);
@@ -1198,6 +1202,20 @@ TOOLS.push(
     input_schema: { type: "object", properties: { query: { type: "string" }, scenes: { type: "boolean" } } },
   },
   {
+    name: "get_vacuum",
+    description: "Lasses Ecovacs Deebot robotstøvsuger: gør den rent, lader den, batteri. robot = valgfrit navn.",
+    input_schema: { type: "object", properties: { robot: { type: "string" } } },
+  },
+  {
+    name: "vacuum_control",
+    description: "Styr Ecovacs Deebot: start, pause, resume (fortsæt), stop eller home (kør hjem til laderen). Kræver Lasses Ja i appen.",
+    input_schema: { type: "object", properties: {
+      reason: { type: "string", description: "Kort begrundelse på dansk (én sætning). Vises på godkendelseskortet." },
+      action: { type: "string", enum: ["start", "pause", "resume", "stop", "home"] },
+      robot: { type: "string", description: "Robottens navn, hvis der er flere" },
+    }, required: ["action"] },
+  },
+  {
     name: "aqara_control",
     description: "Styr Aqara: tænd/sluk et stik eller en kontakt (action on/off/toggle + device), eller kør en Aqara-scene (action scene + scene). Kræver Lasses Ja i appen.",
     input_schema: { type: "object", properties: {
@@ -1324,7 +1342,7 @@ TOOLS.push(
   }
 );
 
-const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car", "control_lights", "aqara_control", "build_feature"]);
+const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car", "control_lights", "aqara_control", "vacuum_control", "build_feature"]);
 
 async function runTool(name, input, env, ctx) {
   const tz = tzOf(env);
@@ -1363,6 +1381,10 @@ async function runTool(name, input, env, ctx) {
     case "show_devices": {
       ctx.cards.push({ type: "devices", query: String(input.query || "").slice(0, 40) });
       return { ok: true, note: "Appen viser nu et kort med enhederne og deres tænd/sluk-knapper. Svar med én kort sætning (fx 'Her er dine lys – tryk for at tænde/slukke')." };
+    }
+    case "get_vacuum": {
+      const r = await ecoStatus(env, input.robot);
+      return { robots: r.robots.map(({ raw, ...x }) => x) };
     }
     case "get_aqara": {
       if (input.scenes) { const { scenes } = await aqaraScenes(env); return { scenes: scenes.map((x) => x.name) }; }
@@ -1537,6 +1559,8 @@ function describeAction(name, a) {
       const txt = { cheap: `Lad når strømmen er billigst – færdig senest kl. ${carUntilLabel(a.until)}`, now: "Lad nu fra nettet (husbatteriet holder pause)", solar: "Lad med overskud fra solen", stop: "Stop opladningen" }[a.mode];
       return { icon: "🚗", title: who, lines: [txt, "Via din Growatt-app"], body: "" };
     }
+    case "vacuum_control":
+      return { icon: "🧹", title: "Robotstøvsuger", lines: [{ start: "Start rengøring", pause: "Pause", resume: "Fortsæt rengøring", stop: "Stop", home: "Kør hjem til laderen" }[a.action] || a.action, a.robot || "Ecovacs Deebot"], body: "" };
     case "aqara_control": {
       const txt = a.action === "scene" ? `Kør scenen "${a.scene || a.device}"` : `${{ on: "Tænd", off: "Sluk", toggle: "Skift" }[a.action] || "Styr"} ${a.device || ""}`;
       return { icon: "🏠", title: "Aqara", lines: [txt.trim(), "Via Aqara"], body: "" };
@@ -1556,7 +1580,7 @@ function describeAction(name, a) {
 
 async function queuePending(name, input, env, ctx) {
   const id = crypto.randomUUID().slice(0, 12);
-  if (!["charge_car", "control_lights", "aqara_control"].includes(name)) {
+  if (!["charge_car", "control_lights", "aqara_control", "vacuum_control"].includes(name)) {
     try { const acc = await oneAccount(env, input.account); input = { ...input, account: acc.id, _label: `${accName(acc)}${acc.email ? " · " + acc.email : ""}` }; } catch {}
   }
   await env.FNUG.put("pending:" + id, JSON.stringify({ name, input }), { expirationTtl: 86400 });
@@ -1589,7 +1613,7 @@ async function executePending({ name, input }, env) {
     await audit(env, { kind: "handling", what: `${card.title}: ${(card.lines || []).slice(0, 2).join(" · ")}`, why: input.reason || "", ok: true });
     return { ok: true, message };
   } catch (e) {
-    await logError(env, name.includes("event") ? "calendar" : name === "charge_car" ? "car" : name === "control_lights" ? "lights" : name === "aqara_control" ? "aqara" : "gmail", e);
+    await logError(env, name.includes("event") ? "calendar" : name === "charge_car" ? "car" : name === "control_lights" ? "lights" : name === "aqara_control" ? "aqara" : name === "vacuum_control" ? "ecovacs" : "gmail", e);
     await audit(env, { kind: "handling", what: `${card.title} (fejlede)`, why: input.reason || "", ok: false, err: String(e.message).slice(0, 160) });
     return { ok: false, message: e.message };
   }
@@ -1651,6 +1675,9 @@ async function runConfirmed(name, input, env) {
     message = g ? await groupSet(env, g, input.action === "on") : await controlLights(env, input);
   } else if (name === "aqara_control") {
     message = await aqaraControl(env, input);
+  } else if (name === "vacuum_control") {
+    const r = await ecoControl(env, input);
+    message = `🧹 ${r.robot} ${r.did}`;
   } else if (name === "charge_car") {
     const untilMs = input.mode === "cheap" ? carUntilMs(input.until, tz) : null;
     message = "🚗 " + (await carCommand(env, input, untilMs));
@@ -1995,6 +2022,7 @@ Regler:
 - Alarmer: "væk mig", "sæt en alarm", "timer" → set_alarm med det samme (ingen godkendelse). "Kl. 9" om morgenen = 09:00; er klokken allerede forbi, er det i morgen – det klarer ur-appen selv.
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
+- Robotstøvsuger (Ecovacs): "gør den rent?", "start støvsugeren", "send den hjem" → get_vacuum / vacuum_control (Lasse trykker Ja). Er den ikke sat op: ECOVACS_AK skal lægges i Cloudflare.
 - Aqara: "hvor varmt er der i soveværelset?", "er hoveddøren lukket?", "er der vand i kælderen?" → get_aqara. "Tænd kaffemaskinen", "kør godnat-scenen" → aqara_control (Lasse trykker Ja). Er Aqara ikke forbundet, så sig: ⚙️ → 🏠 Aqara i appen.
 - Indkøb: "skriv mælk og æg på indkøbslisten" → shopping_list add. "Hvor er det billigst at handle?" → shopping_list compare.
 - Opgaver på nettet ("find billigste fly til…", "book bord på…", "tjek pris på…", "udfyld…", "log ind på…") → browse med en klar opgave. Sig ikke at du ikke kan bruge hjemmesider.
