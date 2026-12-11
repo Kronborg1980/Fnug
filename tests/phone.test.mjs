@@ -65,3 +65,14 @@ test("SMS via MacroDroid: kræver nøgle, skjuler koder, gemmes krypteret og kan
   const all = getSms(null, {}, "Europe/Copenhagen", await smsStored(env, { unseal }));
   assert.ok(!JSON.stringify(all).includes("123456"), "koder skjules");
 });
+
+test("SMS via MacroDroid: beskeder med anførselstegn og linjeskift går igennem", async () => {
+  const { smsHookKey, smsStored } = await import("../phone.mjs");
+  const { unseal } = await import("../core.mjs");
+  const env = makeEnv({ TOKEN_KEY: "dGVzdGtleXRlc3RrZXl0ZXN0a2V5dGVzdGtleTEyMzQ=" });
+  const k = await smsHookKey(env);
+  const r = await worker.fetch(new Request(`https://x/sms/in?k=${k}`, { method: "POST", body: '{"from":"Bjørk","text":"Hun sagde "hej"\nog farvel"}' }), env);
+  assert.equal(r.status, 200);
+  const list = await smsStored(env, { unseal });
+  assert.match(list[0].text, /sagde "hej"/);
+});

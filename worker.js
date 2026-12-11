@@ -60,7 +60,12 @@ export default {
       if (url.pathname === "/") return new Response("Fnug er vågen 🐹", { headers: cors });
       // Indgående SMS fra MacroDroid på telefonen – egen hemmelig nøgle i adressen (ikke app-koden)
       if (url.pathname === "/sms/in" && req.method === "POST") {
-        let b = {}; try { b = JSON.parse((await req.text()).slice(0, 4000)); } catch {}
+        const rawBody = (await req.text()).slice(0, 4000);
+        let b = {}; try { b = JSON.parse(rawBody); } catch {
+          // Beskeder med " eller linjeskift ødelægger JSON fra MacroDroid – hent felterne alligevel
+          const m = /"from"\s*:\s*"([\s\S]*?)"\s*,\s*"text"\s*:\s*"([\s\S]*)"\s*\}\s*$/.exec(rawBody);
+          if (m) b = { from: m[1], text: m[2] };
+        }
         const r = await smsIncoming(env, { seal, unseal }, url.searchParams.get("k"), b);
         return new Response(r.ok ? "ok" : "nej", { status: r.status });
       }
