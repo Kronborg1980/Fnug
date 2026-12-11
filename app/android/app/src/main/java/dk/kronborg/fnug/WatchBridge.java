@@ -1,0 +1,41 @@
+package dk.kronborg.fnug;
+
+import android.content.Context;
+import com.google.android.gms.tasks.Tasks;
+import com.google.android.gms.wearable.CapabilityClient;
+import com.google.android.gms.wearable.CapabilityInfo;
+import com.google.android.gms.wearable.Node;
+import com.google.android.gms.wearable.PutDataMapRequest;
+import com.google.android.gms.wearable.Wearable;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONObject;
+
+/** ⌚ Snakker med Fnug-appen på uret (hvis den er installeret). Alt kører i baggrunden og fejler stille. */
+public final class WatchBridge {
+    private WatchBridge() { }
+
+    /** Fnug hopper frem på uret med beskeden */
+    public static void hop(Context ctx, String title, String body, String mood) {
+        final Context app = ctx.getApplicationContext();
+        new Thread(() -> {
+            try {
+                CapabilityInfo info = Tasks.await(Wearable.getCapabilityClient(app).getCapability("fnug_watch", CapabilityClient.FILTER_REACHABLE), 5, TimeUnit.SECONDS);
+                byte[] data = new JSONObject().put("title", title).put("body", body == null ? "" : body).put("mood", mood == null ? "happy" : mood).toString().getBytes(StandardCharsets.UTF_8);
+                for (Node n : info.getNodes()) Tasks.await(Wearable.getMessageClient(app).sendMessage(n.getId(), "/fnug/hop", data), 5, TimeUnit.SECONDS);
+            } catch (Exception ignored) { }
+        }).start();
+    }
+
+    /** Widget-data til urskivens felter (kun når det har ændret sig) */
+    public static void widget(Context ctx, String json) {
+        final Context app = ctx.getApplicationContext();
+        new Thread(() -> {
+            try {
+                PutDataMapRequest r = PutDataMapRequest.create("/fnug/widget");
+                r.getDataMap().putString("json", json);
+                Tasks.await(Wearable.getDataClient(app).putDataItem(r.asPutDataRequest().setUrgent()), 8, TimeUnit.SECONDS);
+            } catch (Exception ignored) { }
+        }).start();
+    }
+}

@@ -83,3 +83,9 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - run_routine er en WRITE_TOOL: Lasse ser alle trin på ét kort og trykker Ja.
 - Ladelog: kun kWh/kr/tider i KV (ev:session, ev:log). Ingen data om bilen ud over det.
 - reply_message sender ALDRIG selv. Appen åbner Messenger/WhatsApp/Beskeder med teksten, og Lasse sender. shareText har allowlist på pakker.
+
+## Ur-app og urskive (Galaxy Watch)
+- FnugUr.apk har samme app-id og nøgle som telefon-appen, så de kan tale sammen via Googles Data Layer (kun mellem Lasses egne enheder).
+- Telefonen sender kun beskedens titel/tekst og widget-tallene. Uret henter intet selv fra nettet og har ingen nøgler.
+- Urskiven (FnugUrskive.apk) er kun ressourcer – ingen kode.
+- App-opdateringen på telefonen vælger altid Fnug.apk (aldrig ur-filerne).

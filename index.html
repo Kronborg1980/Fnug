@@ -2555,7 +2555,7 @@ async function checkAppUpdate() {
     const r = await fetch("https://api.github.com/repos/Kronborg1980/Fnug/releases/latest", { cache: "no-store" });
     const rel = await r.json();
     const latest = Number(String(rel.tag_name || "").split(".").pop());
-    const apk = (rel.assets || []).find((a) => a.name.endsWith(".apk"));
+    const apk = (rel.assets || []).find((a) => a.name === "Fnug.apk") || (rel.assets || []).find((a) => a.name.endsWith(".apk") && !/Ur/.test(a.name));
     appUpdate = apk && latest > appCode ? { latest, url: apk.browser_download_url } : null;
     renderToday();
   } catch (e) { console.warn("[fnug] opdateringstjek", e && e.message); }

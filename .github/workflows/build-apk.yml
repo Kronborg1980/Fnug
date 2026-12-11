@@ -21,19 +21,34 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Tjek urskiven (Watch Face Format-skema)
+        run: |
+          pip install --quiet xmlschema
+          git clone --quiet --depth 1 https://github.com/google/watchface.git /tmp/wf
+          cd /tmp/wf/third_party/wff/specification/documents/1
+          python3 -c "import xmlschema,sys; s=xmlschema.XMLSchema11('watchface.xsd'); e=list(s.iter_errors(sys.argv[1])); [print(x) for x in e[:5]]; sys.exit(1 if e else 0)" "$GITHUB_WORKSPACE/app/android/watchface/src/main/res/raw/watchface.xml"
       - run: npm install
       - run: npx cap sync android
       - name: Byg APK
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Fnug.apk
+      - run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Fnug.apk
+          cp android/wear/build/outputs/apk/debug/wear-debug.apk FnugUr.apk
+          cp android/watchface/build/outputs/apk/debug/watchface-debug.apk FnugUrskive.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Fnug-apk
-          path: app/Fnug.apk
+          path: |
+            app/Fnug.apk
+            app/FnugUr.apk
+            app/FnugUrskive.apk
       - name: Udgiv som release (nem download på telefonen)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Fnug v1.0.${{ github.run_number }}
-          body: "Hent **Fnug.apk** på telefonen og installér. Tryk længe på hjemmeskærmen → Widgets → Fnug."
-          files: app/Fnug.apk
+          body: "Hent **Fnug.apk** på telefonen og installér. Tryk længe på hjemmeskærmen → Widgets → Fnug. Til uret: FnugUr.apk (appen) og FnugUrskive.apk (urskiven)."
+          files: |
+            app/Fnug.apk
+            app/FnugUr.apk
+            app/FnugUrskive.apk

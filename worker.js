@@ -1843,7 +1843,7 @@ export async function latestRelease() {
     if (!r.ok) return null;
     const j = await r.json();
     const code = Number(String(j.tag_name || "").split(".").pop());
-    const apk = (j.assets || []).find((a) => a.name.endsWith(".apk"));
+    const apk = (j.assets || []).find((a) => a.name === "Fnug.apk") || (j.assets || []).find((a) => a.name.endsWith(".apk") && !/Ur/.test(a.name));
     return code && apk ? { code, tag: j.tag_name, url: apk.browser_download_url } : null;
   } catch { return null; }
 }

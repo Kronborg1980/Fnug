@@ -106,6 +106,7 @@ public class CamWatch {
             ctx.getSystemService(NotificationManager.class).createNotificationChannel(ch);
         }
         String head = "📷 " + (title.isEmpty() ? app : title);
+        WatchBridge.hop(ctx, head, text, "alert");
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_fnug)
             .setLargeIcon(BitmapFactory.decodeResource(ctx.getResources(), R.drawable.fnug_normal))

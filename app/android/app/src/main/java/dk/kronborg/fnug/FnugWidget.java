@@ -93,7 +93,10 @@ public class FnugWidget extends AppWidgetProvider {
                     body.put("appCode", android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode);
                 } catch (Exception ignored) { }
                 String s = http("POST", url.replaceAll("/+$", "") + "/widget", "Bearer " + token, body.toString());
-                if (s != null) { p.edit().putString("last", s).apply(); d = parse(s); }
+                if (s != null) {
+                    if (!s.equals(p.getString("last", null))) WatchBridge.widget(ctx, s); // urskiven får de samme tal
+                    p.edit().putString("last", s).apply(); d = parse(s);
+                }
             } catch (Exception ignored) { }
         }
         render(ctx, mgr, cn, d, wx, !setUp);

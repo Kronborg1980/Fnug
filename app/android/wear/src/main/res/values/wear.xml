@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fnug</string>
+    <!-- Telefonen finder uret med denne -->
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>fnug_watch</item>
+    </string-array>
+</resources>

@@ -653,7 +653,7 @@ export async function appUpdateCron(env) {
     const rel = r.ok ? await r.json() : null;
     const code = Number(String(rel?.tag_name || "").split(".").pop());
     const mine = Number(await env.FNUG.get("app:code")) || 0;
-    const apk = (rel?.assets || []).find((a) => a.name.endsWith(".apk"));
+    const apk = (rel?.assets || []).find((a) => a.name === "Fnug.apk") || (rel?.assets || []).find((a) => a.name.endsWith(".apk") && !/Ur/.test(a.name));
     if (apk && mine && code > mine && !(await env.FNUG.get("app:told:" + code))) {
       await env.FNUG.put("app:told:" + code, "1", { expirationTtl: 60 * 86400 });
       msgs.push({ title: "🎁 Ny Fnug-app klar", body: `Version ${rel.tag_name} – tryk for at hente og installere oven på den gamle`, tag: "app-update", url: apk.browser_download_url });
