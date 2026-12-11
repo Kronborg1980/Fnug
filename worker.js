@@ -153,6 +153,10 @@ export default {
           await audit(env, { kind: "handling", what: `${body.name || "Enhed"}: ${body.on === true ? "tændt" : body.on === false ? "slukket" : "lysstyrke " + body.bri + "%"}`, why: "Trykket i appen", ok: true });
           return json(r, 200, cors);
         }
+        case "/sms/status": {
+          const list = await smsStored(env, { unseal });
+          return json({ setup: !!(await env.FNUG.get("smshook:key")), count: list.length, last: list[0] ? list[0].at : null }, 200, cors);
+        }
         case "/sms/hook":
           return json({ url: `${new URL(req.url).origin}/sms/in?k=${await smsHookKey(env, !!body.rotate)}`, count: (await smsStored(env, { unseal })).length }, 200, cors);
         // 🛒 Indkøbsliste

@@ -2097,13 +2097,13 @@ function openSettings() {
       <button class="ibtn" data-off="${esc(a.id)}" aria-label="Fjern">🗑️</button></div>`).join("");
   openSheet(`<h3>⚙️ Indstillinger</h3>
     <div class="shead">📮 Konti</div>
-    ${accRows || `<div class="sub">Ingen konti forbundet endnu.</div>`}
+    <div id="sAccRows">${accRows || `<div class="sub">⏳ Henter konti…</div>`}</div>
     <div class="rowb" style="margin-top:10px"><button class="btn peach" data-on="google">＋ Gmail-konto</button></div>
     <div class="shead">🔗 Forbindelser</div>
     ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button><span class="ok-pill" id="sHealthOk" style="display:none">Forbundet ✓</span></div>` : ""}
     ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald<small>Fnug kan svare på "hvem ringede?" og "har jeg missede opkald?"</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
-    <div class="acct"><span class="ic">🏠</span><span class="nm">Aqara<small id="sAqaraTxt">Sensorer, stik og scener</small></span><button class="btn peach" id="sAqara">Forbind</button></div>
-    <div class="acct"><span class="ic">💬</span><span class="nm">SMS til Fnug<small>Via MacroDroid fra Play Butik – nye SMS</small></span><button class="btn peach" id="sSms">Opsæt</button></div>
+    <div class="acct"><span class="ic">🏠</span><span class="nm">Aqara<small id="sAqaraTxt">Sensorer, stik og scener</small></span><button class="btn peach" id="sAqara">Forbind</button><button class="ok-pill" id="sAqaraOk" style="display:none;border:0">Forbundet ✓</button></div>
+    <div class="acct"><span class="ic">💬</span><span class="nm">SMS til Fnug<small id="sSmsTxt">Via MacroDroid fra Play Butik – nye SMS</small></span><button class="btn peach" id="sSms">Opsæt</button><button class="ok-pill" id="sSmsOk" style="display:none;border:0">Forbundet ✓</button></div>
     <div class="acct"><span class="ic">🔐</span><span class="nm">Gemte logins<small>Til når Fnug bruger hjemmesider for dig</small></span><button class="btn peach" id="sLogins">Se</button></div>
     <div class="shead">🔔 Beskeder fra Fnug</div>
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
@@ -2168,7 +2168,22 @@ function openSettings() {
   $("#sAqara").onclick = openAqara;
   $("#sLogins").onclick = openLogins;
   $("#sSms").onclick = openSmsSetup;
-  call("/aqara/status", {}).then((r) => { if (r.connected) { $("#sAqara").textContent = "Forbundet ✓"; $("#sAqaraTxt").textContent = "Spørg fx: hvor varmt er der i stuen?"; } else if (!r.configured) $("#sAqaraTxt").textContent = "Kræver Aqara-nøgler i Cloudflare først"; }).catch(() => {});
+  $("#sSmsOk").onclick = openSmsSetup;
+  $("#sAqaraOk").onclick = openAqara;
+  const swap = (btn, ok) => { $(btn).style.display = "none"; $(ok).style.display = ""; };
+  call("/sms/status", {}).then((r) => {
+    if (r.count) { swap("#sSms", "#sSmsOk"); $("#sSmsTxt").textContent = `${r.count} SMS modtaget · seneste ${msgTime(r.last)}`; }
+    else if (r.setup) $("#sSmsTxt").textContent = "Sat op – venter på første SMS";
+  }).catch(() => {});
+  // Hent konti frisk, så listen ikke er tom, hvis forsiden ikke nåede at hente dem
+  call("/status", {}).then((st) => {
+    if (!st || !st.accounts) return;
+    const changed = JSON.stringify(st.accounts) !== JSON.stringify(accounts.accounts || []);
+    accounts = st;
+    if (changed && $("#sAccRows")) openSettings(); // tegn igen med de rigtige konti
+    else if (!st.accounts.length && $("#sAccRows")) $("#sAccRows").innerHTML = `<div class="sub">Ingen konti forbundet endnu.</div>`;
+  }).catch(() => { const box = $("#sAccRows"); if (box && !(accounts.accounts || []).length) box.innerHTML = `<div class="sub">Kunne ikke hente konti lige nu</div>`; });
+  call("/aqara/status", {}).then((r) => { if (r.connected) { $("#sAqara").style.display = "none"; $("#sAqaraOk").style.display = ""; $("#sAqaraTxt").textContent = "Spørg fx: hvor varmt er der i stuen?"; } else if (!r.configured) $("#sAqaraTxt").textContent = "Kræver Aqara-nøgler i Cloudflare først"; }).catch(() => {});
   $("#sBrain").querySelectorAll("button").forEach((b) => (b.onclick = async () => {
     prefs.brain = Number(b.dataset.n); store.set("fnug.prefs", prefs);
     $("#sBrain").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
