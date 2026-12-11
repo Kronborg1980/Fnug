@@ -9,4 +9,6 @@
     <string name="sc_talk_long">Tal til Fnug 🎙️</string>
     <string name="sc_husk">Husk noget</string>
     <string name="sc_husk_long">Diktér til husk-listen</string>
+    <string name="sc_snak">Samtale</string>
+    <string name="sc_snak_long">Samtale med Fnug</string>
 </resources>

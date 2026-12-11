@@ -61,3 +61,11 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - **Felter Lasse selv udfylder** (kortnummer, koder) går kun til siden – ikke til AI'en og gemmes ikke.
 - Kun offentlige http(s)-adresser (ingen localhost/interne IP'er, file:, javascript:).
 - Gratis-planen giver 10 min browsertid om dagen. Sessioner lukkes når opgaven er færdig; ventende sessioner lever 10 min.
+
+## Butikspåmindelser (geofence)
+- Slås kun til af Lasse selv i Indkøb. Kræver "Tillad altid" placering.
+- Placeringen bliver på telefonen: Android sender kun "ved butik X" til appen; intet sendes til workeren.
+- Kun aktiv når indkøbslisten har varer. Højst én besked hver 2. time.
+
+## Selvtest (/selftest)
+- Læser kun. Skriver intet til KV og tænder/slukker intet. Browser-testen åbner kun example.com.

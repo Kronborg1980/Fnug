@@ -100,3 +100,18 @@ export async function shopCompare(env, deps = {}) {
   } catch { items.forEach((it) => { const w = it.toLowerCase().split(" ")[0]; picks[it] = raw[it].filter((o) => o.title.toLowerCase().includes(w)); }); }
   return { area: area.name, items, plan: makePlan(items, picks), note: "Priserne er ugens tilbud fra tilbudsaviserne – varer uden tilbud kan du købe hvor du handler." };
 }
+
+// Butikker i nærheden (til "du er ved Netto – husk …" på telefonen)
+export async function nearbyStores(env, fetchImpl = fetch) {
+  const area = await shopArea(env);
+  if (!area) return [];
+  const r = await fetchImpl(`https://api.etilbudsavis.dk/v2/stores?r_lat=${area.lat}&r_lng=${area.lon}&r_radius=15000&limit=60&order_by=distance`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) return [];
+  const list = await r.json();
+  return (Array.isArray(list) ? list : []).map((x) => ({
+    id: String(x.id).slice(0, 40),
+    name: (x.branding && x.branding.name) || (x.dealer && x.dealer.name) || "Butik",
+    lat: Number(x.latitude), lon: Number(x.longitude),
+    street: String(x.street || "").slice(0, 60),
+  })).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon)).slice(0, 60);
+}

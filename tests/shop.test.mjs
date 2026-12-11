@@ -40,3 +40,13 @@ test("indkøb: sammenligning bruger ugens tilbud og AI'ens valg af rigtige varer
   assert.ok(all.some((x) => x.title === "Letmælk"), "chokolademælk er ikke mælk");
   assert.ok(!all.some((x) => x.title === "Chokolademælk"));
 });
+
+test("butikker i nærheden: kun dem med koordinater", async () => {
+  const { nearbyStores } = await import("../shop.mjs");
+  const FNUG = { get: async (k) => (k === "shop:area" ? JSON.stringify({ lat: 57.59, lon: 9.96, name: "Hirtshals" }) : null) };
+  const stores = await nearbyStores({ FNUG }, async (url) => {
+    assert.match(url, /stores\?r_lat=57.59/);
+    return { ok: true, json: async () => [{ id: 1, branding: { name: "Netto" }, latitude: 57.5, longitude: 9.9 }, { id: 2, dealer: { name: "Rema" }, latitude: null }] };
+  });
+  assert.deepEqual(stores.map((s) => s.name), ["Netto"]);
+});

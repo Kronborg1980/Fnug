@@ -15,11 +15,12 @@ import {
 } from "./extras.mjs";
 import { fetchNews, newsBrief } from "./news.mjs";
 import { controlLights } from "./lights.mjs";
-import { shopGet, shopSave, shopAdd, shopCompare, shopArea, setShopArea } from "./shop.mjs";
+import { shopGet, shopSave, shopAdd, shopCompare, shopArea, setShopArea, nearbyStores } from "./shop.mjs";
 import { browseStart, browseRun, browseStop, saveLogin, loginList, deleteLogin } from "./browser.mjs";
 import { allDevices, getGroups, saveGroups, setDevice, findGroup, groupSet } from "./groups.mjs";
 import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl, aqaraDebug, aqaraRunScene } from "./aqara.mjs";
 import { outfitFor } from "./outfit.mjs";
+import { selfTest } from "./selftest.mjs";
 import { cleanDevice, getCalls, getSms, smsHookKey, smsIncoming, smsStored } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
 import { addFeedback, detectMiss, logMiss, getIdeas, dropIdea } from "./learning.mjs";
@@ -105,9 +106,13 @@ export default {
           if (body.mailAlerts !== undefined) await env.FNUG.put("set:mailAlerts", body.mailAlerts ? "on" : "off");
           if (body.energyAlerts !== undefined) await env.FNUG.put("set:energyAlerts", body.energyAlerts ? "on" : "off");
           if (body.newsAlerts !== undefined) await env.FNUG.put("set:newsAlerts", body.newsAlerts ? "on" : "off");
+          if (body.rain !== undefined) await env.FNUG.put("set:rain", body.rain ? "on" : "off");
+          if (body.cheap !== undefined) await env.FNUG.put("set:cheap", body.cheap ? "on" : "off");
           if (body.brain !== undefined) await env.FNUG.put("set:brain", String(Math.max(0, Math.min(3, Number(body.brain) || 0))));
           return json({
             brain: Number((await env.FNUG.get("set:brain")) ?? 3),
+            rain: (await env.FNUG.get("set:rain")) !== "off",
+            cheap: (await env.FNUG.get("set:cheap")) !== "off",
             newsAlerts: (await env.FNUG.get("set:newsAlerts")) !== "off",
             mailAlerts: (await env.FNUG.get("set:mailAlerts")) !== "off",
             energyAlerts: (await env.FNUG.get("set:energyAlerts")) !== "off",
@@ -157,6 +162,10 @@ export default {
           return json({ list: await shopSave(env, body.list) }, 200, cors);
         case "/shop/area":
           return json(await setShopArea(env, body.area), 200, cors);
+        case "/selftest":
+          return json(await selfTest(env, { seal, unseal }), 200, cors);
+        case "/shop/stores":
+          return json({ stores: await nearbyStores(env) }, 200, cors);
         case "/shop/compare":
           return json(await shopCompare(env), 200, cors);
         // 🌐 Browser: start/fortsæt/stop + gemte logins (adgangskoder krypteres og vises aldrig igen)

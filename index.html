@@ -348,6 +348,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .shoplist{margin-top:8px}.shopi{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-weight:700}.shopi:first-child{border-top:0}.shopi span{flex:1}.shopi input{width:20px;height:20px;accent-color:#5BBFA8}.shopi.done span{text-decoration:line-through;color:var(--soft)}.shopdone{margin-top:8px;opacity:.8}
 .plan{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);border-radius:14px;padding:11px 12px;margin-top:8px}.plan.best{outline:2px solid #5BBFA8}.plan small{display:block;font-size:12px;color:var(--soft);font-weight:700}.shops{margin-top:8px}.shopo{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line);color:var(--ink)}.shopo small{display:block;font-size:11px;color:var(--soft)}
 .shortcuts{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}.shortcuts button{border:0;background:var(--card);color:var(--ink);border-radius:16px;padding:10px 2px;font:800 11px Nunito,sans-serif;cursor:pointer;display:grid;gap:2px;justify-items:center}.shortcuts button span{font-size:22px}
+#talkbar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:40;border:0;border-radius:20px;padding:14px;background:linear-gradient(135deg,#5BBFA8,#3E9C88);color:#fff;font:900 16px Nunito,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3);display:grid;gap:2px;animation:pulse 1.6s ease-in-out infinite}#talkbar small{font-weight:700;font-size:12px;opacity:.9}@keyframes pulse{50%{transform:scale(1.02)}}
 .chatbar{position:sticky;top:0;z-index:3;display:flex;gap:8px;justify-content:center;padding:4px 0 8px;background:linear-gradient(var(--bg) 70%,transparent)}.chatbar button{border:0;background:var(--card);color:var(--ink);font:800 13px Nunito,sans-serif;padding:7px 14px;border-radius:99px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .fbwrap:not(.last) .fb{display:none}
 .shead{margin:16px 0 4px;font-size:12px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:var(--soft)}
@@ -1048,16 +1049,20 @@ $("#micChat").onclick = (e) => listen((text) => send(text), e.currentTarget);
 let audioEl = null, speakSeq = 0;
 function stopSpeak() { speakSeq++; if (audioEl) { audioEl.pause(); audioEl = null; } if (window.speechSynthesis) speechSynthesis.cancel(); }
 function speakBrowser(clean) {
-  if (!window.speechSynthesis) return;
-  const u = new SpeechSynthesisUtterance(clean);
-  u.lang = "da-DK"; u.rate = 1.05; u.pitch = 1.35;
-  const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.startsWith("da"));
-  if (v) u.voice = v;
-  u.onstart = () => mood("talking"); u.onend = () => mood(baseMood());
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  if (!window.speechSynthesis) return Promise.resolve();
+  return new Promise((done) => {
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = "da-DK"; u.rate = 1.05; u.pitch = 1.35;
+    // Bedste danske stemme: helst Googles "netværks"-stemmer, de lyder mest naturligt
+    const vs = speechSynthesis.getVoices().filter((x) => x.lang && x.lang.toLowerCase().startsWith("da"));
+    const v = vs.find((x) => /network|natural|neural|online/i.test(x.name)) || vs.find((x) => /google/i.test(x.name)) || vs[0];
+    if (v) u.voice = v;
+    u.onstart = () => mood("talking"); u.onend = u.onerror = () => { mood(baseMood()); done(); };
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  });
 }
 async function speak(text, force) {
-  if (!prefs.speak && !force) return;
+  if (!prefs.speak && !force && !talkMode) return;
   stopSpeak();
   const seq = speakSeq;
   const clean = text.replace(/\*\*/g, "").replace(/[•#]/g, "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").trim();
@@ -1075,13 +1080,51 @@ async function speak(text, force) {
     if (seq !== speakSeq) return;
     audioEl = new Audio(URL.createObjectURL(blob));
     audioEl.onplay = () => mood("talking");
-    audioEl.onended = () => { mood(baseMood()); audioEl = null; };
+    const ended = new Promise((done) => { audioEl.onended = audioEl.onerror = () => { mood(baseMood()); audioEl = null; done(); }; });
     await audioEl.play();
+    await ended;
   } catch (e) {
     if (seq !== speakSeq) return;
     mood(baseMood());
-    speakBrowser(clean); // reserve: telefonens egen stemme
+    await speakBrowser(clean); // reserve: telefonens egen stemme
   }
+}
+
+/* ================= 🗣️ Samtale: snak frem og tilbage uden at trykke ================= */
+let talkMode = false;
+const listenOnce = () => new Promise((resolve) => {
+  if (WB && WB.recognize) { mood("listening"); say("Jeg lytter… 👂"); WB.recognize({ prompt: "Snak med Fnug 🐹 (sig \"stop\" for at slutte)" }).then((r) => resolve(((r && r.text) || "").trim())).catch(() => resolve("")); return; }
+  if (!SR) return resolve("");
+  const r = new SR(); r.lang = "da-DK"; r.interimResults = false; let t = "";
+  r.onresult = (e) => { t = [...e.results].map((x) => x[0].transcript).join(" "); };
+  r.onend = () => resolve(t.trim()); r.onerror = () => resolve(""); mood("listening"); say("Jeg lytter… 👂"); r.start();
+});
+async function talkLoop() {
+  if (talkMode) return stopTalk();
+  talkMode = true; setTab("vChat"); document.body.classList.add("talking"); renderTalkBar();
+  let misses = 0;
+  while (talkMode) {
+    const t = await listenOnce();
+    if (!talkMode) break;
+    if (!t) { if (++misses >= 2) break; continue; }
+    misses = 0;
+    if (/^(stop|stop nu|slut|tak|tak for nu|farvel|det var alt|det var det|hej hej)[.! ]*$/i.test(t)) { await speak("Selv tak! 🐹", true); break; }
+    const n = view.length;
+    await send(t);
+    const reply = view.slice(n).reverse().find((v) => v.type === "bot");
+    // send() siger allerede svaret højt – vent til Fnug er færdig med at tale
+    while (talkMode && (audioEl || (window.speechSynthesis && speechSynthesis.speaking))) await new Promise((r) => setTimeout(r, 200));
+    if (!reply) break;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  stopTalk();
+}
+function stopTalk() { talkMode = false; document.body.classList.remove("talking"); stopSpeak(); mood(baseMood()); say("Snak med mig når du vil 🐹"); renderTalkBar(); }
+function renderTalkBar() {
+  let b = document.getElementById("talkbar");
+  if (!talkMode) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("button"); b.id = "talkbar"; document.body.appendChild(b); b.onclick = stopTalk; }
+  b.innerHTML = `🗣️ Samtale – snak bare løs<small>Sig "stop" eller tryk her for at slutte</small>`;
 }
 
 /* ================= CHAT ================= */
@@ -1137,9 +1180,10 @@ function renderChat() {
   const bar = document.createElement("div");
   bar.className = "chatbar";
   const nOld = store.get("fnug.chats", []).length;
-  bar.innerHTML = `<button id="cNew">＋ Ny samtale</button><button id="cOld">🕘 Tidligere${nOld ? " (" + nOld + ")" : ""}</button>`;
+  bar.innerHTML = `<button id="cTalk">🗣️ Snak</button><button id="cNew">＋ Ny</button><button id="cOld">🕘 Tidligere${nOld ? " (" + nOld + ")" : ""}</button>`;
   chat.appendChild(bar);
   bar.querySelector("#cNew").onclick = () => newChat();
+  bar.querySelector("#cTalk").onclick = talkLoop;
   bar.querySelector("#cOld").onclick = openChats;
   if (!view.length) addView({ type: "bot", text: `Hej ${NAME}! Spørg mig om mail, kalender, husk-listen eller strøm. Du kan også trykke 🎙️ og tale til mig.` });
   let lastDay = "";
@@ -1403,10 +1447,40 @@ function showPane(id) {
 document.querySelectorAll("#huskSeg button").forEach((b) => (b.onclick = () => showPane(b.dataset.pane)));
 function openShop() { setTab("vHusk"); showPane("shopPane"); }
 async function loadShop() {
-  try { shop = await call("/shop", {}); } catch (e) { $("#shopPane").innerHTML = `<div class="card"><div class="sub">${esc(e.message)}</div></div>`; return; }
+  try { shop = { ...(await call("/shop", {})), loaded: true }; } catch (e) { $("#shopPane").innerHTML = `<div class="card"><div class="sub">${esc(e.message)}</div></div>`; return; }
   renderShop();
 }
-async function saveShop() { try { shop.list = (await call("/shop/save", { list: shop.list })).list; } catch (e) { toast(e.message); } }
+async function saveShop() { try { shop.list = (await call("/shop/save", { list: shop.list })).list; fenceSync(); } catch (e) { toast(e.message); } }
+/* 📍 "Du er ved butikken – husk …" (kun i Android-appen) */
+const fenceOn = () => { try { return localStorage.getItem("fnug.fence") === "on"; } catch { return false; } };
+async function fenceSync(force) {
+  if (!SF || (!fenceOn() && !force)) return null;
+  let stores = [];
+  try {
+    const c = JSON.parse(localStorage.getItem("fnug.fenceStores") || "null");
+    if (c && Date.now() - c.at < 7 * 864e5 && c.stores.length) stores = c.stores;
+  } catch {}
+  if (!stores.length && fenceOn()) {
+    try { stores = (await call("/shop/stores", {})).stores || []; localStorage.setItem("fnug.fenceStores", JSON.stringify({ at: Date.now(), stores })); } catch {}
+  }
+  if (!shop.loaded) { try { shop = { ...(await call("/shop", {})), loaded: true }; } catch { return null; } }
+  const items = (shop.list || []).filter((x) => !x.done).map((x) => x.text).slice(0, 20);
+  try { return await SF.sync({ on: fenceOn(), stores, items }); } catch { return null; }
+}
+async function toggleFence() {
+  if (!SF) return toast("Det virker kun i Fnug-appen på telefonen");
+  if (fenceOn()) { localStorage.setItem("fnug.fence", "off"); await fenceSync(true); renderShop(); return toast("Butikspåmindelser slået fra"); }
+  localStorage.setItem("fnug.fence", "on"); localStorage.removeItem("fnug.fenceStores");
+  const r = await fenceSync(true);
+  renderShop();
+  if (r && !r.background) {
+    openSheet(`<h3>📍 Én ting mere</h3><p class="sub">For at Fnug kan mærke, når du er ved en butik, skal placering stå til <b>"Tillad altid"</b>.<br><br>Tryk på knappen → <b>Tilladelser</b> → <b>Placering</b> → <b>Tillad altid</b>.<br><br>Din placering bliver på telefonen – den sendes ikke til Fnug.</p>
+      <div class="rowb"><button class="btn no" id="fcC">Senere</button><button class="btn yes" id="fcGo">Åbn indstillinger</button></div>`);
+    $("#fcC").onclick = closeSheet;
+    $("#fcGo").onclick = () => { closeSheet(); SF.openSettings(); };
+  } else if (r) toast(`📍 Slået til – ${r.active} butikker i nærheden`);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && fenceOn()) fenceSync(); });
 function renderShop(result) {
   const p = $("#shopPane");
   const open = shop.list.filter((x) => !x.done), done = shop.list.filter((x) => x.done);
@@ -1416,6 +1490,7 @@ function renderShop(result) {
       ${done.length ? `<div class="shopdone">${done.map((x) => `<label class="shopi done"><input type="checkbox" checked data-sid="${esc(x.id)}"><span>${esc(x.text)}</span></label>`).join("")}<button class="lnk" id="shopClr">Fjern ${done.length} købte</button></div>` : ""}</div>
       ${open.length ? `<button class="btn peach" id="shopCmp" style="width:100%;margin-top:12px">💰 Find hvor det er billigst</button>` : ""}
       <div class="sub" style="font-size:12px;margin-top:8px">Tilbud omkring <b>${esc((shop.area && shop.area.name) || "?")}</b> · <button class="lnk" id="shopArea">Skift område</button></div>
+      ${SF ? `<button class="lnk" id="shopFence" style="margin-top:6px;font-size:13px">${fenceOn() ? "📍 Påmind mig ved butikken: <b>Til</b>" : "📍 Påmind mig når jeg er ved en butik"}</button>` : ""}
     </div><div id="shopRes">${result ? shopResultHtml(result) : ""}</div>`;
   const add = async () => {
     const v = $("#shopIn").value.trim(); if (!v) return;
@@ -1431,6 +1506,7 @@ function renderShop(result) {
     try { renderShop(await call("/shop/compare", {})); } catch (err) { toast(err.message); e.target.disabled = false; }
   };
   $("#shopArea").onclick = pickShopArea;
+  if ($("#shopFence")) $("#shopFence").onclick = toggleFence;
 }
 function shopResultHtml(r) {
   if (r.error) return `<div class="card"><div class="sub">${esc(r.error)}</div></div>`;
@@ -1445,6 +1521,19 @@ function shopResultHtml(r) {
   if ((p.missing || []).length) h += `<div class="sub" style="margin-top:8px;font-size:13px">Ikke på tilbud: ${p.missing.map(esc).join(", ")}</div>`;
   h += `<div class="sub" style="font-size:11px;margin-top:8px">${esc(r.note || "")}</div></div>`;
   return h;
+}
+async function openSelfTest() {
+  openSheet(`<h3>🩺 Test alt</h3><p class="sub">Fnug tjekker hver del – det tager op til 20 sek</p><div id="stRes"><div class="empty">⏳ Tester…</div></div><div class="rowb"><button class="btn no" id="stAgain">Igen</button><button class="btn yes" id="stC">Luk</button></div>`);
+  $("#stC").onclick = closeSheet;
+  const run = async () => {
+    $("#stRes").innerHTML = `<div class="empty">⏳ Tester…</div>`;
+    try {
+      const r = await call("/selftest", {});
+      $("#stRes").innerHTML = `<div class="sub" style="margin:6px 0 10px">✅ ${r.ok} virker${r.fail ? ` · ❌ ${r.fail} fejler` : ""}</div>` + r.results.map((x) => `<div class="acct"><span class="ic">${x.icon}</span><span class="nm">${esc(x.name)}<small>${esc(x.msg || "")}</small></span><span style="font-size:20px">${x.ok === true ? "✅" : x.ok === false ? "❌" : "➖"}</span></div>`).join("");
+    } catch (e) { $("#stRes").innerHTML = `<div class="sub">${esc(e.message)}</div>`; }
+  };
+  $("#stAgain").onclick = run;
+  run();
 }
 async function pickShopArea() {
   openSheet(`<h3>📍 Hvor handler du?</h3><p class="sub">Tilbudsaviserne dækker Danmark</p>
@@ -1468,7 +1557,7 @@ function shopCard(v) {
   el.innerHTML = `<div class="dh">🛒 Indkøbsliste</div><div class="sub">Henter…</div>`;
   (async () => {
     try {
-      const s2 = await call("/shop", {}); shop = s2;
+      const s2 = await call("/shop", {}); shop = { ...s2, loaded: true };
       const open = s2.list.filter((x) => !x.done);
       let h = `<div class="dh">🛒 Indkøbsliste (${open.length})</div><div class="sub" style="font-size:13px">${open.map((x) => esc(x.text)).join(", ") || "Tom"}</div>`;
       if (v.compare && open.length) { h += `<div class="sub" style="margin-top:6px">🔎 Tjekker tilbud…</div>`; el.innerHTML = h; const r = v.result || (v.result = await call("/shop/compare", {})); save(); h = h.replace(/<div class="sub" style="margin-top:6px">🔎 Tjekker tilbud…<\/div>/, "") + shopResultHtml(r); }
@@ -2014,6 +2103,8 @@ function openSettings() {
     <div class="acct"><span class="ic">📬</span><span class="nm">Besked om vigtige mails<small>Fnug opsummerer nye mails (ikke kl. 22–7)</small></span><button class="sw ${prefs.mailAlerts !== false ? "on" : ""}" id="sMail"></button></div>
     <div class="acct"><span class="ic">📰</span><span class="nm">Nyheder<small>Morgennyheder kl. 7 og breaking news (højst 4 om dagen, ikke om natten)</small></span><button class="sw ${prefs.newsAlerts !== false ? "on" : ""}" id="sNews"></button></div>
     <div class="acct"><span class="ic">🔋</span><span class="nm">Besked om batteri og bil<small>Når husbatteriet lader/er fuldt, og når bilen lader</small></span><button class="sw ${prefs.energyAlerts !== false ? "on" : ""}" id="sEnergy"></button></div>
+    <div class="acct"><span class="ic">☔</span><span class="nm">Regn-varsel<small>Besked lige før det begynder at regne, hvor du er</small></span><button class="sw ${prefs.rain !== false ? "on" : ""}" id="sRain"></button></div>
+    <div class="acct"><span class="ic">⚡</span><span class="nm">Billig strøm<small>Én besked når dagens billigste timer starter – start opvaskeren</small></span><button class="sw ${prefs.cheap !== false ? "on" : ""}" id="sCheap"></button></div>
     <div class="acct"><span class="ic">🧠</span><span class="nm">Hjernegymnastik<small>Påmindelse der åbner NeuroMatrix med 3 hurtige opgaver</small><span class="seg" id="sBrain">${[0, 1, 2, 3].map((n) => `<button data-n="${n}" class="${(prefs.brain ?? 3) === n ? "on" : ""}">${n ? n + "×" : "Fra"}</button>`).join("")}</span></span><button class="btn peach" id="sBrainGo">Start</button></div>
     <div class="acct"><span class="ic">🔔</span><span class="nm">Beskeder<small>Morgenbrief, nyheder og andre beskeder fra Fnug</small></span><button class="btn peach" id="sMsgs">Se</button></div>
     <div class="shead">📱 Widget og vejr</div>
@@ -2027,6 +2118,7 @@ function openSettings() {
       <div class="whenchips" style="width:100%;margin:6px 0 0">${[["auto","Auto"],["light","☀️ Lys"],["dark","🌙 Mørk"]].map(([v,l]) => `<button class="wc ${themePref() === v ? "on" : ""}" data-theme-set="${v}">${l}</button>`).join("")}</div></div>
     <div class="acct"><span class="ic">🧠</span><span class="nm">Det Fnug husker<small>Se, ret eller slet alt</small></span><button class="btn peach" id="sMem">Se</button></div>
     <div class="acct"><span class="ic">💡</span><span class="nm">Fnugs idéer<small>Forbedringer Fnug selv har tænkt sig til</small></span><button class="btn peach" id="sIdeas">Se</button></div>
+    <div class="acct"><span class="ic">🩺</span><span class="nm">Test alt<small>Ét tryk: SMS, Aqara, Govee, tilbud, browser, AI og helbred</small></span><button class="btn peach" id="sTest">Test</button></div>
     <div class="acct"><span class="ic">🛠️</span><span class="nm">Systemstatus<small>Virker alt? Fejl og hvad Fnug har gjort</small></span><button class="btn peach" id="sDiag">Se</button></div>
     <div class="rowb"><button class="btn no" id="sSetup">Skift worker</button><button class="btn yes" id="sClose">Luk</button></div>`);
   $("#sheet").querySelectorAll("[data-on]").forEach((b) => (b.onclick = () => connect(b.dataset.on)));
@@ -2041,6 +2133,7 @@ function openSettings() {
   }));
   $("#sPush").onclick = enablePush;
   $("#sDiag").onclick = openDiag;
+  $("#sTest").onclick = openSelfTest;
   $("#sMem").onclick = openMemory;
   $("#sIdeas").onclick = openIdeas;
   $("#sMsgs").onclick = openMessages;
@@ -2074,6 +2167,11 @@ function openSettings() {
     $("#sBrain").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
     try { await call("/settings", { brain: prefs.brain }); toast(prefs.brain ? `🧠 ${prefs.brain} gange om dagen` : "🧠 Påmindelser slået fra"); } catch (err) { toast(err.message); }
   }));
+  for (const [id, k] of [["#sRain", "rain"], ["#sCheap", "cheap"]]) $(id).onclick = async (e) => {
+    prefs[k] = prefs[k] === false; store.set("fnug.prefs", prefs);
+    e.target.classList.toggle("on", prefs[k]);
+    try { await call("/settings", { [k]: prefs[k] }); } catch (err) { toast(err.message); }
+  };
   $("#sNews").onclick = async (e) => {
     prefs.newsAlerts = prefs.newsAlerts === false; store.set("fnug.prefs", prefs);
     e.target.classList.toggle("on", prefs.newsAlerts);
@@ -2148,6 +2246,7 @@ function demoCall(path, body) {
   return new Promise((ok) => setTimeout(() => {
     if (path === "/today") return ok(demo.today());
     if (path === "/shop") return ok({ list: demo.shop || (demo.shop = [{ id: "a", text: "Mælk", done: false }, { id: "b", text: "Kaffe", done: false }, { id: "c", text: "Æg", done: false }, { id: "d", text: "Rugbrød", done: true }]), area: { name: "Hirtshals" } });
+    if (path === "/selftest") return ok({ ok: 5, fail: 1, results: [{ icon: "🤖", name: "AI (Gemini)", ok: true, msg: "Svarer" }, { icon: "💬", name: "SMS fra MacroDroid", ok: true, msg: "3 beskeder · seneste 12 min siden" }, { icon: "🏠", name: "Aqara", ok: true, msg: "26 kan styres (4 tændt)" }, { icon: "💡", name: "Govee", ok: true, msg: "7 lys · 2 tændt" }, { icon: "🛒", name: "Tilbud (eTilbudsavis)", ok: true, msg: "24 tilbud på mælk" }, { icon: "🌐", name: "Browser", ok: false, msg: "Browser-binding mangler" }] });
     if (path === "/shop/save") { demo.shop = body.list; return ok({ list: body.list }); }
     if (path === "/shop/compare") return ok({ area: "Hirtshals", items: ["Mælk", "Kaffe", "Æg"], note: "Priserne er ugens tilbud fra tilbudsaviserne.", plan: { one: { stores: ["Netto"], found: 2, sum: 49.9, by: { Netto: [{ item: "Mælk", title: "Arla letmælk", size: "1 l", price: 9.95, till: "2026-12-14" }, { item: "Kaffe", title: "BKI Java 400 g", price: 39.95, till: "2026-12-14" }] } }, two: { stores: ["Netto", "Rema 1000"], found: 3, sum: 64.9, by: { Netto: [{ item: "Mælk", title: "Arla letmælk", size: "1 l", price: 9.95, till: "2026-12-14" }, { item: "Kaffe", title: "BKI Java 400 g", price: 39.95, till: "2026-12-14" }], "Rema 1000": [{ item: "Æg", title: "Æg 10 stk", price: 15, till: "2026-12-13" }] } }, missing: [] } });
     if (path === "/browse/continue") return ok({ type: "browser", sid: body.sid, status: "done", task: "Demo", answer: "Demo: billigste fly er 1.295 kr. fredag kl. 07:45 (Atlantic Airways).", steps: ["Åbnede atlantic.fo", "Søgte Vágar → København", "Sammenlignede 3 afgange"] });
@@ -2180,6 +2279,11 @@ const WB = (() => {
   const C = window.Capacitor;
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;
   return (C.Plugins && C.Plugins.WidgetBridge) || (C.registerPlugin ? C.registerPlugin("WidgetBridge") : null);
+})();
+const SF = (() => {
+  const C = window.Capacitor;
+  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;
+  return (C.Plugins && C.Plugins.StoreFence) || (C.registerPlugin ? C.registerPlugin("StoreFence") : null);
 })();
 const PB = (() => {
   const C = window.Capacitor;
@@ -2363,6 +2467,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) chec
 function handleHash() {
   const hsh = location.hash;
   if (hsh === "#husk") setTab("vHusk");
+  else if (hsh === "#snak") { history.replaceState(null, "", location.pathname); setTimeout(talkLoop, 500); }
   else if (hsh === "#lyt" || hsh === "#diktat") {
     history.replaceState(null, "", location.pathname);
     setTimeout(() => { if (hsh === "#lyt") { setTab("vChat"); $("#micChat").click(); } else { setTab("vHusk"); $("#dictBtn").click(); } }, 400);

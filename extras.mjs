@@ -482,6 +482,10 @@ export async function runCron(env, { listEvents, tools = [] }) {
   }
 
   msgs.push(...((await guard(env, "brain", () => brainCron(env, { day, hm }))) || []));
+  if (everyMinutes(15)) {
+    msgs.push(...((await guard(env, "weather", () => rainCron(env, { hm }))) || []));
+    msgs.push(...((await guard(env, "prices", () => cheapPowerCron(env, { day, hm }))) || []));
+  }
   if (everyMinutes(10) && env.GEMINI_API_KEY) msgs.push(...((await guard(env, "news", () => breakingCron(env, { day, hm }))) || []));
   if (env.GEMINI_API_KEY) msgs.push(...((await guard(env, "ai", () => weeklyIdeas(env, { day, hm, weekday: new Date(day + "T12:00:00Z").getUTCDay(), tools }))) || []));
   if (everyMinutes(30)) msgs.push(...((await guard(env, "github", () => appUpdateCron(env))) || []));
@@ -807,4 +811,47 @@ export async function brainCron(env, { day, hm }) {
     return [{ title: "🧠 Hjernegymnastik", body: line, tag: "brain", open: "neuromatrix://quick", url: "./", link: "neuromatrix://quick", actions: [{ action: "open", title: "🧠 Start" }] }];
   }
   return [];
+}
+
+// ================= Proaktiv Fnug =================
+// ☔ Regn om lidt: tjek hvert 15. min (07–22) om der kommer regn inden for 45 min, mens det er tørt nu. Højst hver 3. time.
+export async function rainCron(env, { hm }, fetchImpl = fetch) {
+  if (hm < "07:00" || hm > "22:00") return [];
+  if ((await env.FNUG.get("set:rain")) === "off") return [];
+  if (await env.FNUG.get("rain:sent")) return [];
+  const loc = JSON.parse((await env.FNUG.get("loc:last")) || "null") || (env.HOME_LAT ? { lat: env.HOME_LAT, lon: env.HOME_LON } : null);
+  if (!loc) return [];
+  const r = await fetchImpl(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&minutely_15=precipitation&forecast_minutely_15=4&past_minutely_15=1&timezone=UTC`, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) return [];
+  const p = ((await r.json()).minutely_15 || {}).precipitation || [];
+  if (p.length < 4) return [];
+  const [past, ...next] = p; // første = det seneste kvarter
+  if (past > 0.05) return [];
+  const idx = next.findIndex((x) => x >= 0.3);
+  if (idx < 0 || idx > 2) return [];
+  await env.FNUG.put("rain:sent", "1", { expirationTtl: 3 * 3600 });
+  const mins = (idx + 1) * 15;
+  return [{ title: "☔ Regn om lidt", body: `Det begynder at regne om ca. ${mins - 10}–${mins} min. Tag paraply eller jakke med 🐹`, tag: "rain" }];
+}
+
+// ⚡ Billig strøm i løbet af dagen: én besked når dagens billigste 2-timers vindue (07–23) starter
+export async function cheapPowerCron(env, { day, hm }) {
+  if (hm < "07:00" || hm > "22:30") return [];
+  if ((await env.FNUG.get("set:cheap")) === "off") return [];
+  const key = "cheap:" + day;
+  if (await env.FNUG.get(key)) return [];
+  const hours = await fetchHourlyPrices(env);
+  const tz = tzOf(env);
+  const localDay = (t) => new Intl.DateTimeFormat("sv-SE", { timeZone: tz }).format(new Date(t));
+  const localHm = (t) => new Intl.DateTimeFormat("da-DK", { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(new Date(t)).replace(".", ":");
+  const today = hours.filter((h) => localDay(h.t) === day && localHm(h.t) >= "07:00" && localHm(h.t) <= "21:00");
+  const w = cheapestWindow(today, 2);
+  if (!w) return [];
+  const now = Date.now();
+  if (now < w.start || now > w.start + 15 * 60000) return [];
+  // Kun hvis det er en mærkbar forskel fra dagens gennemsnit
+  const avg = today.reduce((s, h) => s + h.spot, 0) / today.length;
+  if (w.avg > avg * 0.85) { await env.FNUG.put(key, "1", { expirationTtl: 2 * 86400 }); return []; }
+  await env.FNUG.put(key, "1", { expirationTtl: 2 * 86400 });
+  return [{ title: "⚡ Billig strøm nu", body: `${localHm(w.start)}–${localHm(w.end)} er dagens billigste (ca. ${Math.round(ore(w.avg))} øre). Godt tidspunkt til opvasker, vaskemaskine eller tørretumbler.`, tag: "cheap-now", url: "./#w=price" }];
 }
