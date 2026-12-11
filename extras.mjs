@@ -201,6 +201,10 @@ export async function priceSummary(env, { duration_hours = 2, within_hours = 24 
   const curStart = Math.floor(Date.now() / 3600000) * 3600000;
   const ahead = all.filter((h) => h.t >= curStart && h.t < curStart + within_hours * 3600000);
   const cur = all.find((h) => h.t === curStart);
+  // Fra døgnets start (lokal midnat) til nu – så man kan se, hvad strømmen kostede i nat
+  const dayOf = (t) => new Intl.DateTimeFormat("sv-SE", { timeZone: tz }).format(new Date(t));
+  const today = dayOf(Date.now());
+  const earlier = all.filter((h) => h.t < curStart && dayOf(h.t) === today);
   const sorted = ahead.map((h) => h.spot).sort((a, b) => a - b);
   const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : null;
   const level = !cur || median === null ? null : cur.spot <= sorted[Math.floor(sorted.length * 0.25)] ? "billig" : cur.spot >= sorted[Math.floor(sorted.length * 0.75)] ? "dyr" : "normal";
@@ -215,6 +219,7 @@ export async function priceSummary(env, { duration_hours = 2, within_hours = 24 
     cheapest: win(duration_hours),
     cheapest_2h: win(2),
     cheapest_4h: win(4),
+    earlier_today: earlier.map((h) => ({ time: fmtLocal(h.t, tz).slice(11), ore: ore(h.spot) })),
     next_hours: ahead.slice(0, 24).map((h) => ({ time: fmtLocal(h.t, tz).slice(11), ore: ore(h.spot), forecast: h.forecast || undefined })),
   };
 }

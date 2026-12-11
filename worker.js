@@ -1144,7 +1144,7 @@ TOOLS.push(
   },
   {
     name: "get_electricity_prices",
-    description: "Elpris nu og billigste tidspunkt. Brug til 'hvad koster strøm', 'hvornår skal jeg vaske tøj/køre opvasker' (ca. 2 t) eller 'lade bilen' (ca. 4-6 t).",
+    description: "Elpris nu og billigste tidspunkt. Brug til 'hvad koster strøm', 'hvornår skal jeg vaske tøj/køre opvasker' (ca. 2 t) eller 'lade bilen' (ca. 4-6 t). earlier_today har priserne fra midnat til nu (fx 'hvad kostede strømmen i nat').",
     input_schema: {
       type: "object",
       properties: { duration_hours: { type: "integer", description: "Hvor mange timer i træk (1-12), standard 2" }, within_hours: { type: "integer", description: "Inden for hvor mange timer, standard 24" } },

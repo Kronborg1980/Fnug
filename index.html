@@ -88,7 +88,7 @@ header{position:relative;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;d
 .lvl.billig{background:var(--mint3);color:#2E8C77}.lvl.normal{background:#FFF1D6;color:#A26A00}.lvl.dyr{background:#FFE3E8;color:var(--red)}
 .bars{display:flex;align-items:flex-end;gap:2px;height:56px;margin:6px 0 4px}
 .bars i{flex:1;border-radius:4px 4px 2px 2px;background:#E9DCCF;min-height:4px}
-.bars i.cheap{background:var(--mint)}.bars i.cur{background:var(--peach)}.bars i.fc{opacity:.55}
+.bars i.cheap{background:var(--mint)}.bars i.cur{background:var(--peach)}.bars i.fc{opacity:.55}.bars i.past{opacity:.35}
 .bars-x{display:flex;justify-content:space-between;color:var(--soft);font-size:11px;font-weight:800}
 .tips{display:grid;gap:6px;margin-top:8px}
 .tip{display:flex;gap:10px;align-items:center;background:var(--bg);border-radius:14px;padding:9px 12px;font-weight:800;font-size:14px}
@@ -831,13 +831,20 @@ function renderToday() {
     } else if (en && en.error) html += `<div class="sub">Solceller: ${esc(en.error)}</div>`;
     if (pr && !pr.error && pr.now) {
       html += `<div class="price-now" style="margin-top:12px"><span class="big">${pr.now.ore} øre</span>${pr.now.level ? `<span class="lvl ${pr.now.level}">${pr.now.level}</span>` : ""}</div>`;
-      const hrs = (pr.next_hours || []).slice(0, 24);
+      const past = (pr.earlier_today || []).map((h) => ({ ...h, past: true }));
+      const hrs = [...past, ...(pr.next_hours || []).slice(0, 24)];
       if (hrs.length) {
         const max = Math.max(...hrs.map((h) => h.ore), 1);
         const cs = pr.cheapest_2h ? pr.cheapest_2h.start.slice(11) : null;
         const ce = pr.cheapest_2h ? pr.cheapest_2h.end : null;
-        html += `<div class="bars">${hrs.map((h, i) => `<i class="${i === 0 ? "cur" : cs && h.time >= cs && h.time < ce ? "cheap" : ""} ${h.forecast ? "fc" : ""}" style="height:${Math.max(6, (h.ore / max) * 100)}%" title="${h.time}: ${h.ore} øre"></i>`).join("")}</div>
-          <div class="bars-x"><span>Nu</span><span>${hrs[Math.floor(hrs.length / 2)]?.time || ""}</span><span>${hrs[hrs.length - 1]?.time || ""}</span></div>`;
+        const nowI = past.length;
+        html += `<div class="bars">${hrs.map((h, i) => `<i class="${h.past ? "past" : i === nowI ? "cur" : cs && h.time >= cs && h.time < ce ? "cheap" : ""} ${h.forecast ? "fc" : ""}" style="height:${Math.max(6, (h.ore / max) * 100)}%" title="${h.time}: ${h.ore} øre"></i>`).join("")}</div>
+          <div class="bars-x">${past.length ? `<span>${hrs[0].time}</span>` : ""}<span>Nu</span><span>${hrs[hrs.length - 1]?.time || ""}</span></div>`;
+        if (past.length) {
+          const avgPast = Math.round(past.reduce((a, h) => a + h.ore, 0) / past.length);
+          const night = past.filter((h) => h.time < "07:00");
+          html += `<div class="sub" style="font-size:12px;margin-top:4px">I dag indtil nu: gns. ${avgPast} øre${night.length ? ` · i nat (00–07) gns. ${Math.round(night.reduce((a, h) => a + h.ore, 0) / night.length)} øre` : ""}</div>`;
+        }
       }
       html += `<div class="tips">`;
       if (pr.cheapest_2h) html += `<div class="tip"><span>👕</span><div>Vask tøj ${pr.cheapest_2h.start.slice(11)}–${pr.cheapest_2h.end}<small>${dayWord(pr.cheapest_2h.start)} · ca. ${pr.cheapest_2h.avg_ore} øre</small></div></div>`;
