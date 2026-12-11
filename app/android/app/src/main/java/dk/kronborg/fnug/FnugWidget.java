@@ -151,6 +151,14 @@ public class FnugWidget extends AppWidgetProvider {
         } catch (Exception e) { return null; }
     }
 
+    static int toneColor(String tone) {
+        if ("good".equals(tone)) return 0xFF8BEAB4;
+        if ("warn".equals(tone)) return 0xFFFFD58A;
+        if ("bad".equals(tone)) return 0xFFFF9A8F;
+        if ("accent".equals(tone)) return 0xFFFFC09A;
+        return 0xFFFFFFFF;
+    }
+
     static int wxIcon(int code, boolean day) {
         if (code == 0) return day ? R.drawable.wx_sun : R.drawable.wx_moon;
         if (code == 1 || code == 2) return day ? R.drawable.wx_partly_day : R.drawable.wx_partly_night;
@@ -230,23 +238,35 @@ public class FnugWidget extends AppWidgetProvider {
 
         // Boble: hovedlinje + små knapper (hver åbner Fnug med et spørgsmål om hvad du vil)
         String line = notSetUp ? "Åbn Fnug-appen og log ind, så hjælper jeg dig 🐹" : "Jeg henter din dag… 🐹";
-        java.util.List<String[]> chips = new java.util.ArrayList<>();
+        // Felter (tiles): {kind, etiket, værdi, tone}. Linjer: {kind, tekst} – fx næste aftale.
+        java.util.List<String[]> tiles = new java.util.ArrayList<>();
+        java.util.List<String[]> lines = new java.util.ArrayList<>();
         int missed = PhoneData.missedToday(ctx);
-        if (missed > 0) chips.add(new String[]{"calls", "📞 " + missed + " ubesvaret" + (missed > 1 ? "e" : "")});
-        if (!alarmTxt.isEmpty()) chips.add(new String[]{"alarm", alarmTxt.replace("Vækker ", "")});
+        if (!alarmTxt.isEmpty()) lines.add(new String[]{"alarm", alarmTxt});
         SharedPreferences sp = ctx.getSharedPreferences(PREFS, 0);
         String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
+        String[] stepsTile = null;
         if (today.equals(sp.getString("stepsDate", "")) && sp.getLong("steps", -1) >= 0)
-            chips.add(new String[]{"health", "👟 " + String.format(java.util.Locale.GERMANY, "%,d", sp.getLong("steps", 0))});
+            stepsTile = new String[]{"health", "👟 Skridt", String.format(java.util.Locale.GERMANY, "%,d", sp.getLong("steps", 0)), sp.getLong("steps", 0) >= 8000 ? "good" : ""};
+        java.util.List<String[]> server = new java.util.ArrayList<>();
         if (d != null) {
             line = d.optString("line", line);
             JSONArray cs = d.optJSONArray("chips");
-            if (cs != null) {
-                for (int i = 0; i < cs.length(); i++) { JSONObject c = cs.optJSONObject(i); if (c != null) chips.add(new String[]{c.optString("k"), c.optString("t")}); }
-            } else {
-                for (String b : d.optString("line2", "").split("  ·  ")) if (!b.trim().isEmpty()) chips.add(new String[]{"", b.trim()});
+            if (cs != null) for (int i = 0; i < cs.length(); i++) {
+                JSONObject c = cs.optJSONObject(i);
+                if (c == null) continue;
+                String k = c.optString("k");
+                if (c.has("v")) server.add(new String[]{k, c.optString("l"), c.optString("v"), c.optString("tone")});
+                else if ("update".equals(k) || "date".equals(k)) lines.add(0, new String[]{k, c.optString("t")});
+                else lines.add(new String[]{k, c.optString("t")});
             }
         }
+        // Rækkefølge: strøm, batteri, huset, skridt, mail, … (højst 6)
+        String[] order = {"price", "battery", "house", "health", "mail", "calls", "todo", "shop"};
+        if (missed > 0) server.add(new String[]{"calls", "📞 Opkald", missed + " mistet", "bad"});
+        if (stepsTile != null) server.add(stepsTile);
+        for (String k : order) for (String[] t : server) if (k.equals(t[0]) && tiles.size() < 6) tiles.add(t);
+        for (String[] t : server) if (!java.util.Arrays.asList(order).contains(t[0]) && tiles.size() < 6) tiles.add(t);
         v.setTextViewText(R.id.bubble, line);
 
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
@@ -255,21 +275,39 @@ public class FnugWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.fnug, openApp);   // tryk på Fnug = åbn appen
         v.setOnClickPendingIntent(R.id.bubble, openApp); // tryk på teksten = åbn appen
 
-        int[] chipIds = {R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6, R.id.c7, R.id.c8};
-        int[] rows = {R.id.row0, R.id.row1, R.id.row2};
-        for (int r = 0; r < rows.length; r++) v.setViewVisibility(rows[r], View.GONE);
-        for (int i = 0; i < chipIds.length; i++) {
-            if (i < chips.size()) {
-                String[] c = chips.get(i);
-                v.setTextViewText(chipIds[i], c[1]);
-                v.setViewVisibility(chipIds[i], View.VISIBLE);
-                v.setViewVisibility(rows[i / 3], View.VISIBLE);
+        int[] tIds = {R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5};
+        int[] tl = {R.id.tl0, R.id.tl1, R.id.tl2, R.id.tl3, R.id.tl4, R.id.tl5};
+        int[] tv = {R.id.tv0, R.id.tv1, R.id.tv2, R.id.tv3, R.id.tv4, R.id.tv5};
+        // 4 felter → 2+2 ser pænere ud end 3+1; 5 → 3+2
+        int perRow = tiles.size() == 4 ? 2 : 3;
+        v.setViewVisibility(R.id.trow0, tiles.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.trow1, tiles.size() > perRow ? View.VISIBLE : View.GONE);
+        for (int i = 0; i < 6; i++) v.setViewVisibility(tIds[i], View.GONE);
+        for (int i = 0; i < tiles.size(); i++) {
+            int row = i / perRow, col = i % perRow, slot = row * 3 + col;
+            String[] t = tiles.get(i);
+            v.setViewVisibility(tIds[slot], View.VISIBLE);
+            v.setTextViewText(tl[slot], t[1]);
+            v.setTextViewText(tv[slot], t[2]);
+            v.setTextColor(tv[slot], toneColor(t[3]));
+            Intent ci = new Intent(ctx, MainActivity.class)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra("hash", "#w=" + t[0])
+                .setData(android.net.Uri.parse("fnug://w/t" + slot + "/" + t[0]));
+            v.setOnClickPendingIntent(tIds[slot], PendingIntent.getActivity(ctx, 100 + slot, ci, flags));
+        }
+        int[] lnIds = {R.id.ln0, R.id.ln1};
+        for (int i = 0; i < lnIds.length; i++) {
+            if (i < lines.size()) {
+                String[] l = lines.get(i);
+                v.setViewVisibility(lnIds[i], View.VISIBLE);
+                v.setTextViewText(lnIds[i], l[1]);
                 Intent ci = new Intent(ctx, MainActivity.class)
                     .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    .putExtra("hash", "#w=" + (c[0].isEmpty() ? "app" : c[0]))
-                    .setData(android.net.Uri.parse("fnug://w/" + i + "/" + c[0])); // unik pr. knap
-                v.setOnClickPendingIntent(chipIds[i], PendingIntent.getActivity(ctx, 100 + i, ci, flags));
-            } else v.setViewVisibility(chipIds[i], View.GONE);
+                    .putExtra("hash", "#w=" + (l[0].isEmpty() ? "app" : l[0]))
+                    .setData(android.net.Uri.parse("fnug://w/l" + i + "/" + l[0]));
+                v.setOnClickPendingIntent(lnIds[i], PendingIntent.getActivity(ctx, 120 + i, ci, flags));
+            } else v.setViewVisibility(lnIds[i], View.GONE);
         }
         Intent clock = new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.clockbox, PendingIntent.getActivity(ctx, 3, clock, flags));

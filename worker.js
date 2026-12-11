@@ -1860,21 +1860,22 @@ async function widgetData(env, body = {}) {
   else line = hour < 10 ? `God morgen ${name}! Klar til en god dag? ☀️` : hour < 17 ? `Hej ${name}! Alt er under kontrol 🐹` : `God aften ${name} 🧡`;
   // Små "knapper" i boblen – hver har en slags (k), så widgetten kan åbne den rigtige ting
   const chips = [];
-  if (energy && energy.house_kw != null) chips.push({ k: "house", t: `🏠 ${String(Math.round(energy.house_kw * 100) / 100).replace(".", ",")} kW` });
-  if (energy && energy.battery_pct != null) chips.push({ k: "battery", t: `🔋 ${energy.battery_pct}%` });
-  if (prices?.now) chips.push({ k: "price", t: `⚡ ${Math.round(prices.now.ore)} øre` });
-  if (unread) chips.push({ k: "mail", t: `📬 ${unread} ny${unread === 1 ? "" : "e"}` });
+  // v = stor værdi, l = lille etiket, tone = farve (good/warn/bad/accent) – til widgettens felter
+  if (energy && energy.house_kw != null) { const kw = String(Math.round(energy.house_kw * 100) / 100).replace(".", ","); chips.push({ k: "house", t: `🏠 ${kw} kW`, v: `${kw} kW`, l: "🏠 Huset" }); }
+  if (energy && energy.battery_pct != null) chips.push({ k: "battery", t: `🔋 ${energy.battery_pct}%`, v: `${energy.battery_pct}%`, l: energy.battery_charging ? "🔋 Lader" : "🔋 Batteri", tone: energy.battery_pct < 20 ? "bad" : energy.battery_pct < 50 ? "warn" : "good" });
+  if (prices?.now) chips.push({ k: "price", t: `⚡ ${Math.round(prices.now.ore)} øre`, v: `${Math.round(prices.now.ore)} øre`, l: prices.now.level === "billig" ? "⚡ Billig nu" : prices.now.level === "dyr" ? "⚡ Dyr nu" : "⚡ Strøm nu", tone: prices.now.level === "billig" ? "good" : prices.now.level === "dyr" ? "bad" : "" });
+  if (unread) chips.push({ k: "mail", t: `📬 ${unread} ny${unread === 1 ? "" : "e"}`, v: `${unread} ny${unread === 1 ? "" : "e"}`, l: "📬 Mail", tone: "accent" });
   if (body.appCode) { const rel = await latestRelease(); if (rel && rel.code > Number(body.appCode)) chips.unshift({ k: "update", t: "🎁 Ny app – tryk" }); }
   try { // Fødselsdag/dato i dag fra hukommelsen → først i boblen
     const today = upcomingDates(await memList(env), day, 0)[0];
     if (today) chips.unshift({ k: "date", t: "🎂 " + today.text.slice(0, 40) });
   } catch {}
-  if (rem.length) chips.push({ k: "todo", t: `📝 ${rem.length}` });
+  if (rem.length) chips.push({ k: "todo", t: `📝 ${rem.length}`, v: String(rem.length), l: "📝 Husk" });
   // Kalender: næste aftale som første knap
   const nextEv = evs.find((e) => String(e.start).length > 10);
   if (nextEv) chips.unshift({ k: "cal", t: `📅 ${nextEv.start.slice(0, 10) === day ? "" : "i morgen "}${nextEv.start.slice(11, 16)} ${String(nextEv.title || "").slice(0, 18)}`.replace("  ", " ") });
   else chips.push({ k: "cal", t: "📅 Kalender" });
-  try { const sl = JSON.parse((await env.FNUG.get("shop:list")) || "[]").filter((x) => !x.done).length; if (sl) chips.push({ k: "shop", t: `🛒 ${sl}` }); } catch {}
+  try { const sl = JSON.parse((await env.FNUG.get("shop:list")) || "[]").filter((x) => !x.done).length; if (sl) chips.push({ k: "shop", t: `🛒 ${sl}`, v: `${sl} vare${sl === 1 ? "" : "r"}`, l: "🛒 Indkøb" }); } catch {}
   const outfit = outfitFor(w, Number(String(now).slice(11, 13)));
   return { now, weather: w, outfit: outfit.o, line: line.slice(0, 90), line2: chips.map((c) => c.t).join("  ·  "), chips, mood, alerts: overdue.length };
 }
