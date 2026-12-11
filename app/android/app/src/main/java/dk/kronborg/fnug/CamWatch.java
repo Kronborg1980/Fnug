@@ -53,9 +53,11 @@ public class CamWatch {
         return false;
     }
 
+    // Alt fra kamera-apps giver besked – undtagen drift/reklame (batteri, offline, opdatering …)
     static boolean looksLikeMotion(String t) {
-        String s = t.toLowerCase();
-        return s.matches("(?s).*(bevæg|motion|person|menneske|human|someone|registr|detect|ringe|ring|pakke|package|dyr|animal|pet|bil|vehicle|lyd|sound|baby|græd|cry|besøg|visitor|doorbell|dørklokke|alarm).*");
+        String s = t.toLowerCase().trim();
+        if (s.isEmpty()) return false;
+        return !s.matches("(?s).*(batteri|battery|offline|online igen|back online|opdater|update|firmware|wi-?fi|lav strøm|low power|forbindelse|disconnect|lagerplads|storage|sd-kort|sd card|abonnement|subscription|tilbud|offer|sale|rabat|black friday|log ind|login|adgangskode|password).*");
     }
 
     public static class Receiver extends BroadcastReceiver {
@@ -68,6 +70,7 @@ public class CamWatch {
             String title = String.valueOf(in.getStringExtra("title") == null ? "" : in.getStringExtra("title")).trim();
             String text = String.valueOf(in.getStringExtra("text") == null ? "" : in.getStringExtra("text")).trim();
             if (title.startsWith("[") && title.endsWith("]")) title = ""; // MacroDroid-tekst der ikke blev udfyldt
+            ctx.getSharedPreferences(PREFS, 0).edit().putLong("lastAny", System.currentTimeMillis()).apply();
             if (!looksLikeMotion(title + " " + text)) return;
             handle(ctx, app, title, text);
         }
