@@ -40,6 +40,12 @@ public class FnugWidget extends AppWidgetProvider {
         refresh(ctx, goAsync());
     }
 
+    // Widgetten er gjort større/mindre → tegn igen med det antal felter, der er plads til
+    @Override
+    public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr, int id, android.os.Bundle o) {
+        update(ctx);
+    }
+
     @Override
     public void onReceive(Context ctx, Intent intent) {
         super.onReceive(ctx, intent);
@@ -263,10 +269,19 @@ public class FnugWidget extends AppWidgetProvider {
         }
         // Rækkefølge: strøm, batteri, huset, skridt, mail, … (højst 6)
         String[] order = {"price", "battery", "house", "health", "mail", "calls", "todo", "shop"};
+        int maxTiles = 6;
+        try {
+            int[] wids = mgr.getAppWidgetIds(cn);
+            if (wids.length > 0) {
+                android.os.Bundle o = mgr.getAppWidgetOptions(wids[0]);
+                int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0); // højden i stående format (dp)
+                if (h > 0 && h < 300) maxTiles = 3; // lav widget → én række felter
+            }
+        } catch (Exception ignored) { }
         if (missed > 0) server.add(new String[]{"calls", "📞 Opkald", missed + " mistet", "bad"});
         if (stepsTile != null) server.add(stepsTile);
-        for (String k : order) for (String[] t : server) if (k.equals(t[0]) && tiles.size() < 6) tiles.add(t);
-        for (String[] t : server) if (!java.util.Arrays.asList(order).contains(t[0]) && tiles.size() < 6) tiles.add(t);
+        for (String k : order) for (String[] t : server) if (k.equals(t[0]) && tiles.size() < maxTiles) tiles.add(t);
+        for (String[] t : server) if (!java.util.Arrays.asList(order).contains(t[0]) && tiles.size() < maxTiles) tiles.add(t);
         v.setTextViewText(R.id.bubble, line);
 
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
@@ -296,18 +311,18 @@ public class FnugWidget extends AppWidgetProvider {
                 .setData(android.net.Uri.parse("fnug://w/t" + slot + "/" + t[0]));
             v.setOnClickPendingIntent(tIds[slot], PendingIntent.getActivity(ctx, 100 + slot, ci, flags));
         }
-        int[] lnIds = {R.id.ln0, R.id.ln1};
-        for (int i = 0; i < lnIds.length; i++) {
-            if (i < lines.size()) {
-                String[] l = lines.get(i);
-                v.setViewVisibility(lnIds[i], View.VISIBLE);
-                v.setTextViewText(lnIds[i], l[1]);
-                Intent ci = new Intent(ctx, MainActivity.class)
-                    .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    .putExtra("hash", "#w=" + (l[0].isEmpty() ? "app" : l[0]))
-                    .setData(android.net.Uri.parse("fnug://w/l" + i + "/" + l[0]));
-                v.setOnClickPendingIntent(lnIds[i], PendingIntent.getActivity(ctx, 120 + i, ci, flags));
-            } else v.setViewVisibility(lnIds[i], View.GONE);
+        // Undertekst: næste aftale / vækkeur / fødselsdag (tryk = den første)
+        StringBuilder sub = new StringBuilder();
+        for (int i = 0; i < Math.min(2, lines.size()); i++) { if (i > 0) sub.append("   ·   "); sub.append(lines.get(i)[1]); }
+        v.setViewVisibility(R.id.sub, sub.length() > 0 ? View.VISIBLE : View.GONE);
+        v.setTextViewText(R.id.sub, sub.toString());
+        if (!lines.isEmpty()) {
+            String k = lines.get(0)[0];
+            Intent ci = new Intent(ctx, MainActivity.class)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra("hash", "#w=" + (k.isEmpty() ? "app" : k))
+                .setData(android.net.Uri.parse("fnug://w/sub/" + k));
+            v.setOnClickPendingIntent(R.id.sub, PendingIntent.getActivity(ctx, 120, ci, flags));
         }
         Intent clock = new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.clockbox, PendingIntent.getActivity(ctx, 3, clock, flags));
