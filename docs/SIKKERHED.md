@@ -89,3 +89,7 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - Telefonen sender kun beskedens titel/tekst og widget-tallene. Uret henter intet selv fra nettet og har ingen nøgler.
 - Urskiven (FnugUrskive.apk) er kun ressourcer – ingen kode.
 - App-opdateringen på telefonen vælger altid Fnug.apk (aldrig ur-filerne).
+
+## Snak med Fnug fra uret
+- Telefonen sender adresse + app-kode til ur-appen via Googles Data Layer (kun mellem Lasses egne parrede enheder). Uret kalder selv /chat med source "watch".
+- Handlinger der ændrer noget kan ikke godkendes på uret – de vises som "Godkend på telefonen".

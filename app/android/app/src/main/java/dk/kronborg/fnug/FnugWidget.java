@@ -95,6 +95,11 @@ public class FnugWidget extends AppWidgetProvider {
                 String s = http("POST", url.replaceAll("/+$", "") + "/widget", "Bearer " + token, body.toString());
                 if (s != null) {
                     if (!s.equals(p.getString("last", null))) WatchBridge.widget(ctx, s); // urskiven får de samme tal
+                    String cfgKey = Integer.toHexString((url + "|" + token).hashCode());
+                    if (!cfgKey.equals(p.getString("watchCfg", ""))) { // uret skal kunne snakke med Fnug
+                        WatchBridge.cfg(ctx, url, token);
+                        p.edit().putString("watchCfg", cfgKey).apply();
+                    }
                     p.edit().putString("last", s).apply(); d = parse(s);
                 }
             } catch (Exception ignored) { }

@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-feature android:name="android.hardware.type.watch" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <queries><intent><action android:name="android.speech.RecognitionService" /></intent></queries>
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
@@ -19,6 +22,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- 🎤 Snak med Fnug (tryk på Fnug på urskiven) -->
+        <activity android:name=".TalkActivity" android:exported="true" android:taskAffinity=".talk" android:label="Snak med Fnug"
+            android:excludeFromRecents="true" android:launchMode="singleTask" />
         <activity android:name=".HopActivity" android:exported="false" android:taskAffinity=".hop"
             android:excludeFromRecents="true" android:launchMode="singleTop"
             android:showWhenLocked="true" android:turnScreenOn="true" />

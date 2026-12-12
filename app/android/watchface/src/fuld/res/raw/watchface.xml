@@ -75,9 +75,9 @@
                 <PartText x="0" y="0" width="96" height="36" name="vejr_tekst"><Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="22" weight="MEDIUM" color="#e6ffffff"><Template>%s %s<Parameter expression="[COMPLICATION.TITLE]" /><Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
             </Complication>
         </ComplicationSlot>
-        <!-- Fnug i 3D: tøj efter vejret, sover om natten, jubler ved skridt-mål. Tryk = Fnug-appen -->
+        <!-- Fnug i 3D: tøj efter vejret, sover om natten, jubler ved skridt-mål. Tryk = snak med Fnug -->
         <Group name="fnug" x="266" y="96" width="180" height="180" pivotX="0.5" pivotY="1">
-            <Launch target="dk.kronborg.fnug/dk.kronborg.fnug.wear.MainActivity" />
+            <Launch target="dk.kronborg.fnug/dk.kronborg.fnug.wear.TalkActivity" />
             <Gyro x="clamp([ACCELEROMETER_ANGLE_Y], -30, 30) * -0.2" angle="clamp([ACCELEROMETER_ANGLE_Y], -30, 30) * 0.15" />
             <Condition>
                 <Expressions>

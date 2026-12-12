@@ -27,6 +27,19 @@ public final class WatchBridge {
         }).start();
     }
 
+    /** Adresse + app-kode, så uret selv kan snakke med Fnug (kun mellem Lasses egne parrede enheder) */
+    public static void cfg(Context ctx, String url, String token) {
+        final Context app = ctx.getApplicationContext();
+        new Thread(() -> {
+            try {
+                PutDataMapRequest r = PutDataMapRequest.create("/fnug/cfg");
+                r.getDataMap().putString("url", url);
+                r.getDataMap().putString("token", token);
+                Tasks.await(Wearable.getDataClient(app).putDataItem(r.asPutDataRequest()), 8, TimeUnit.SECONDS);
+            } catch (Exception ignored) { }
+        }).start();
+    }
+
     /** Widget-data til urskivens felter (kun når det har ændret sig) */
     public static void widget(Context ctx, String json) {
         final Context app = ctx.getApplicationContext();

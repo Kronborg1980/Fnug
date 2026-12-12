@@ -40,6 +40,17 @@ public class MainActivity extends Activity {
         } catch (Exception e) { fnug.setImageResource(R.drawable.fnug_still); }
         col.addView(fnug, new LinearLayout.LayoutParams((int) (170 * dp), (int) (123 * dp)));
 
+        TextView talk = text("🎤  Snak med Fnug", 14, 0xFF1A1426, true);
+        GradientDrawable tb = new GradientDrawable();
+        tb.setColor(0xFFFFC09A);
+        tb.setCornerRadius(22 * dp);
+        talk.setBackground(tb);
+        talk.setPadding((int) (16 * dp), (int) (9 * dp), (int) (16 * dp), (int) (9 * dp));
+        talk.setOnClickListener(v -> startActivity(new android.content.Intent(this, TalkActivity.class)));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.bottomMargin = (int) (8 * dp);
+        col.addView(talk, tlp);
+
         TextView line = text(Data.line(this), 15, 0xFFFFFFFF, true);
         line.setGravity(Gravity.CENTER);
         col.addView(line);

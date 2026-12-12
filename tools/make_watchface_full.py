@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_watchface_xml import xml, TXT, DIM, BASE  # noqa: E402
 
-LAUNCH_APP = '<Launch target="dk.kronborg.fnug/dk.kronborg.fnug.wear.MainActivity" />'
+LAUNCH_APP = '<Launch target="dk.kronborg.fnug/dk.kronborg.fnug.wear.TalkActivity" />'  # tryk på Fnug = snak med ham
 
 
 def anim(name):
@@ -93,7 +93,7 @@ full = must('<PartText x="22" y="218" width="280" height="34" name="dato">', '<P
 # Fnug: tøj efter vejret, nat, jubel – og tryk åbner Fnug-appen
 a = full.index('        <!-- Fnug i 3D')
 b = full.index('</PartAnimatedImage>', a) + len('</PartAnimatedImage>')
-full = full[:a] + WEATHER + f'''        <!-- Fnug i 3D: tøj efter vejret, sover om natten, jubler ved skridt-mål. Tryk = Fnug-appen -->
+full = full[:a] + WEATHER + f'''        <!-- Fnug i 3D: tøj efter vejret, sover om natten, jubler ved skridt-mål. Tryk = snak med Fnug -->
         <Group name="fnug" x="266" y="96" width="180" height="180" pivotX="0.5" pivotY="1">
             {LAUNCH_APP}
             <Gyro x="clamp([ACCELEROMETER_ANGLE_Y], -30, 30) * -0.2" angle="clamp([ACCELEROMETER_ANGLE_Y], -30, 30) * 0.15" />

@@ -34,7 +34,14 @@ public class FnugWearListener extends WearableListenerService {
     @Override
     public void onDataChanged(DataEventBuffer events) {
         for (DataEvent e : events) {
-            if (e.getType() != DataEvent.TYPE_CHANGED || !"/fnug/widget".equals(e.getDataItem().getUri().getPath())) continue;
+            if (e.getType() != DataEvent.TYPE_CHANGED) continue;
+            String path = e.getDataItem().getUri().getPath();
+            if ("/fnug/cfg".equals(path)) { // adresse og app-kode, så uret selv kan snakke med Fnug
+                com.google.android.gms.wearable.DataMap m = DataMapItem.fromDataItem(e.getDataItem()).getDataMap();
+                getSharedPreferences(Data.PREFS, 0).edit().putString("url", m.getString("url", "")).putString("token", m.getString("token", "")).apply();
+                continue;
+            }
+            if (!"/fnug/widget".equals(path)) continue;
             String json = DataMapItem.fromDataItem(e.getDataItem()).getDataMap().getString("json", "{}");
             Data.save(this, json);
         }
