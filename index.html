@@ -314,6 +314,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .mem .add{display:flex;gap:8px;margin-top:10px}.mem .add input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;font:700 15px Nunito,sans-serif}
 .mem .empty{text-align:center;color:var(--soft);font-weight:700;padding:24px 10px}
 .newsitem{padding:10px 0;border-top:1px solid var(--line)}.newsitem:first-of-type{border-top:0}.newsitem b{display:block;font-size:15px;line-height:1.3}.newsitem p{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--ink);opacity:.9}.newsitem a{display:inline-block;margin-top:5px;font-size:13px;font-weight:800;color:var(--peach-d,#e0815a);text-decoration:none}
+.itRow{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 12px;margin:8px 0;cursor:pointer}.itRow.off{opacity:.55}.itRow .itIc{font-size:28px}.itRow .itTx{flex:1;min-width:0;display:grid;gap:2px}.itRow .itTx small{font-size:12px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.itRow .itMode{opacity:.6!important}.itIf,.itThen{display:inline-block;font:900 10px Nunito,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:99px;margin-right:4px;vertical-align:1px}.itIf{background:#ffb38a;color:#4a2412}.itThen{background:#7fd6c2;color:#13372e}.itGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.itTile{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:12px 6px;font:800 12px Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;cursor:pointer;transition:transform .12s}.itTile span{font-size:26px}.itTile:active{transform:scale(.95)}.itTile.dim{opacity:.4}.itFlow{margin-top:12px}.itBlock{border-radius:18px;padding:12px;position:relative;border:1px solid var(--line);background:var(--card)}.itBlock.ifb{background:linear-gradient(135deg,rgba(255,179,138,.22),rgba(255,179,138,.06));border-color:rgba(255,179,138,.5)}.itBlock.thenb{background:linear-gradient(135deg,rgba(127,214,194,.22),rgba(127,214,194,.06));border-color:rgba(127,214,194,.5)}.itTag{display:inline-block;font:900 12px Nunito,sans-serif;letter-spacing:.1em;padding:3px 10px;border-radius:99px;background:var(--ink);color:var(--bg,#fff);margin-bottom:8px}.ifb .itTag{background:#ffb38a;color:#4a2412}.thenb .itTag{background:#7fd6c2;color:#13372e}.itPick{display:block;width:100%;text-align:left;border:0;background:rgba(255,255,255,.5);color:var(--ink);border-radius:14px;padding:12px;font:900 16px Nunito,sans-serif;cursor:pointer}html[data-theme=dark] .itPick{background:rgba(255,255,255,.08)}.itPick small{float:right;font-weight:700;opacity:.6;font-size:12px;margin-top:3px}.itVal{display:flex;align-items:center;gap:8px;margin-top:8px}.itVal input{width:110px!important}.itArrow{text-align:center;font-size:18px;opacity:.5;margin:4px 0}.itStep{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px dashed var(--line);font-weight:800}.itStep span{flex:1}.itAdd{width:100%;margin-top:8px;border:2px dashed rgba(127,214,194,.8);background:none;color:var(--ink);border-radius:14px;padding:10px;font:900 14px Nunito,sans-serif;cursor:pointer}.itSel{width:100%;border:2px solid var(--line);border-radius:14px;padding:11px;background:var(--card);color:var(--ink);font:700 15px Nunito,sans-serif}.itLink{margin-top:8px}
 .story{position:fixed;inset:0;z-index:100;--h:265;background:radial-gradient(120% 80% at 50% 20%,hsl(var(--h) 70% 38%),hsl(calc(var(--h) + 40) 60% 12%));color:#fff;display:flex;flex-direction:column;transition:background .6s,opacity .25s;animation:sIn .3s ease-out}.story.out{opacity:0}@keyframes sIn{from{opacity:0;transform:scale(1.04)}}.story .sbars{display:flex;gap:4px;padding:calc(12px + env(safe-area-inset-top)) 12px 0}.story .sbars i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.3);overflow:hidden}.story .sbars b{display:block;height:100%;width:0;background:#fff}.story .sbars i.done b{width:100%}.story .sbars i.on b{animation:sbar 4.5s linear forwards}@keyframes sbar{to{width:100%}}.story .sx{position:absolute;right:12px;top:calc(22px + env(safe-area-inset-top));background:none;border:0;color:#fff;font-size:22px}.story .sbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 28px;animation:sUp .45s cubic-bezier(.2,.9,.3,1.2)}.story .sbody img{width:190px;height:190px;object-fit:contain;filter:drop-shadow(0 12px 30px rgba(0,0,0,.35))}.story .sbig{font-size:96px;line-height:1;filter:drop-shadow(0 10px 24px rgba(0,0,0,.3));animation:sPop .6s cubic-bezier(.2,.9,.3,1.4)}.story h2{font:900 28px Nunito,sans-serif;margin:22px 0 10px}.story p{font:700 17px Nunito,sans-serif;opacity:.85;margin:0;max-width:320px}@keyframes sUp{from{opacity:0;transform:translateY(24px)}}@keyframes sPop{from{transform:scale(.3) rotate(-15deg)}}
 .chartc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:6px 0;max-width:420px}.chartc svg{width:100%;height:140px;display:block;margin-top:6px;overflow:visible}.chartc .cmeta{display:flex;gap:14px;font-size:12px;font-weight:800;opacity:.85;margin-top:2px}.chartc .cmeta small{opacity:.6;font-weight:700}.chartc .clab{position:relative;height:16px;font-size:10.5px;opacity:.65;font-weight:700}.chartc .clab span{position:absolute;transform:translateX(-50%);white-space:nowrap}.chartc .cnote{display:block;margin-top:6px;opacity:.75}.chartc .cb{transform-origin:bottom;transform-box:fill-box;animation:cgrow .6s cubic-bezier(.2,.9,.3,1.2) both}@keyframes cgrow{from{transform:scaleY(0)}}.chartc .cl{stroke-dasharray:900;stroke-dashoffset:900;animation:cdraw 1.1s ease-out forwards}@keyframes cdraw{to{stroke-dashoffset:0}}
 .seg{display:flex;gap:4px;margin-top:6px}.seg button{border:0;background:var(--line);color:var(--ink);font:inherit;font-size:12px;font-weight:800;padding:4px 10px;border-radius:99px;cursor:pointer}.seg button.on{background:var(--mint);color:#1d3b33}
@@ -2637,92 +2638,188 @@ setTimeout(checkAppUpdate, 1500);
 setInterval(checkAppUpdate, 3 * 3600e3);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkAppUpdate(); });
 
-/* ================= 🏡 Rutiner ================= */
-let RT = null; // { list, hook:{base,key}, ifttt, vacuum, car, groups }
+/* ================= 🏡 Rutiner: Fnugs egen Hvis → Så ================= */
+let RT = null; // { list, hook:{base,key}, ifttt, vacuum, car, energy, home, groups, scenes, events }
 const RT_DAYS = [[1, "Ma"], [2, "Ti"], [3, "On"], [4, "To"], [5, "Fr"], [6, "Lø"], [0, "Sø"]];
-const RT_STEPS = [
-  ["lights_off", "💡 Sluk alle lys"], ["group_on", "💡 Tænd lys-gruppe"], ["group_off", "💡 Sluk lys-gruppe"],
-  ["vacuum_start", "🧹 Start støvsuger"], ["vacuum_home", "🧹 Send støvsuger hjem"], ["car_cheap", "🚗 Lad bilen billigt"],
-  ["ifttt", "🔗 IFTTT-event"], ["notify", "💬 Besked"], ["tomorrow", "📅 Morgendagens aftale"], ["shop", "🛒 Indkøbslisten"],
+const RT_ACTIONS = [
+  ["lights_off", "💡", "Sluk alle lys"], ["group_on", "💡", "Tænd en lys-gruppe", "group"], ["group_off", "🌑", "Sluk en lys-gruppe", "group"],
+  ["scene", "✨", "Kør Aqara-scene", "scene"], ["vacuum_start", "🧹", "Start støvsugeren"], ["vacuum_home", "🏠", "Send støvsugeren hjem"],
+  ["car_cheap", "🚗", "Lad bilen billigt", "time"], ["notify", "💬", "Send mig en besked", "text"], ["tomorrow", "📅", "Vis morgendagens aftale"],
+  ["shop", "🛒", "Vis indkøbslisten"], ["ifttt", "🔗", "Start noget i IFTTT", "event"],
 ];
+const HF = (() => { const C = window.Capacitor; return C && ((C.Plugins && C.Plugins.HomeFence) || (C.registerPlugin ? C.registerPlugin("HomeFence") : null)); })();
 function rtStepText(x) {
-  return ({ lights_off: "💡 Sluk alle lys", group: `💡 ${x.on ? "Tænd" : "Sluk"} ${x.group}`, scene: `✨ ${x.name || "Aqara-scene"}`,
-    vacuum: x.action === "home" ? "🧹 Send støvsuger hjem" : "🧹 Start støvsuger", car_cheap: `🚗 Lad bilen billigt (klar kl. ${x.until || "07:00"})`,
+  return ({ lights_off: "💡 Sluk alle lys", group: `${x.on ? "💡 Tænd" : "🌑 Sluk"} ${x.group}`, scene: `✨ ${x.name || "Aqara-scene"}`,
+    vacuum: x.action === "home" ? "🏠 Send støvsugeren hjem" : "🧹 Start støvsugeren", car_cheap: `🚗 Lad bilen billigt (klar kl. ${x.until || "07:00"})`,
     ifttt: `🔗 IFTTT: ${x.event}`, notify: `💬 ${x.text}`, tomorrow: "📅 Morgendagens første aftale", shop: "🛒 Vis indkøbslisten" })[x.t] || x.t;
 }
-function rtWhen(r) {
-  if (r.when?.type !== "time") return "Når du siger det eller via link";
-  const d = r.when.days?.length ? RT_DAYS.filter(([n]) => r.when.days.includes(n)).map(([, l]) => l).join(" ") : "hver dag";
-  return `Kl. ${r.when.at}, ${d}`;
+function rtIfText(w) {
+  if (!w || w.type === "manual") return "🗣️ Når jeg siger det";
+  if (w.type === "time") return `⏰ Klokken ${w.at}`;
+  const e = (RT && RT.events || {})[w.event];
+  return e ? `${e.icon} ${e.label}${e.unit ? ` ${w.value ?? e.def} ${e.unit}` : ""}` : "?";
+}
+function rtOnlyText(w) {
+  const parts = [];
+  if (w.from && w.to) parts.push(`kl. ${w.from}–${w.to}`);
+  if (w.days?.length) parts.push(RT_DAYS.filter(([n]) => w.days.includes(n)).map(([, l]) => l).join(" "));
+  return parts.join(", ");
 }
 const rtLink = (r) => RT ? `${RT.hook.base}${r.id}?k=${RT.hook.key}` : "";
 async function rtLoad() { RT = await call("/routines", {}); return RT; }
-async function rtSave(list) { const r = await call("/routines/save", { list }); RT.list = r.list; return r.list; }
+async function rtSave(list) { const r = await call("/routines/save", { list }); RT.list = r.list; await rtFenceSync(); return r.list; }
+// Hjem-geofence kun når en tændt regel lytter efter "kommer hjem"/"tager hjemmefra"
+async function rtFenceSync() {
+  if (!HF || !RT) return;
+  const need = RT.list.some((r) => r.on && r.when?.type === "event" && /^home_/.test(r.when.event));
+  try { await HF.set({ on: need && RT.home }); } catch {}
+}
+async function rtSetHome() {
+  if (!navigator.geolocation) return toast("Placering er ikke tilgængelig");
+  toast("📍 Finder din placering…");
+  navigator.geolocation.getCurrentPosition(async (p) => {
+    try {
+      await call("/routines/home", { lat: p.coords.latitude, lon: p.coords.longitude });
+      RT.home = true;
+      if (HF) {
+        const r = await HF.set({ on: true, lat: p.coords.latitude, lon: p.coords.longitude });
+        if (r && r.background === false) {
+          openSheet(`<h3>📍 Tillad altid placering</h3><p class="sub">For at mærke når du kommer hjem eller går, skal Fnug have lov til placering <b>hele tiden</b>. Placeringen bliver på telefonen – Fnug får kun at vide "kom hjem" eller "tog afsted".</p><div class="rowb"><button class="btn no" id="hfLater">Senere</button><button class="btn yes" id="hfGo">Åbn indstillinger</button></div>`);
+          $("#hfLater").onclick = openRoutines; $("#hfGo").onclick = () => { try { SF.openSettings(); } catch {} openRoutines(); };
+          return;
+        }
+      } else toast("Hent nyeste Fnug-app for at bruge hjem/ude");
+      await rtFenceSync();
+      toast("🏡 Hjem gemt");
+      openRoutines();
+    } catch (e) { toast(e.message); }
+  }, () => toast("Fik ikke lov til placering"), { enableHighAccuracy: true, timeout: 15000 });
+}
 
 async function openRoutines() {
   openSheet(`<h3>🏡 Rutiner</h3><div id="rtRes"><div class="empty">⏳ Henter…</div></div>`);
   try { await rtLoad(); } catch (e) { $("#rtRes").innerHTML = `<div class="sub">${esc(e.message)}</div>`; return; }
-  $("#rtRes").innerHTML = `<p class="sub">Én ting du siger, et klokkeslæt eller et IFTTT-link → flere ting på én gang.</p>
-    ${RT.list.map((r, i) => `<div class="acct"><span class="ic">${esc(r.icon)}</span><span class="nm">${esc(r.name)}<small>${esc(rtWhen(r))} · ${r.mode === "auto" ? "kører selv" : "spørger først"}${r.on ? "" : " · slået fra"}</small></span><button class="ibtn" data-rrun="${i}" aria-label="Kør">▶️</button><button class="ibtn" data-redit="${i}" aria-label="Ret">✏️</button></div>`).join("")}
-    <div class="rowb"><button class="btn no" id="rtGuide">🔗 IFTTT-guide</button><button class="btn peach" id="rtNew">＋ Ny rutine</button></div>`;
+  const usesHome = RT.list.some((r) => r.when?.type === "event" && /^home_/.test(r.when.event));
+  $("#rtRes").innerHTML = `<p class="sub">Hvis der sker noget → så gør Fnug det for dig.</p>
+    ${usesHome && !RT.home ? `<div class="acct"><span class="ic">📍</span><span class="nm">Hvor bor du?<small>Stå derhjemme og tryk – så ved Fnug, hvornår du kommer og går</small></span><button class="btn peach" id="rtHome">Sæt hjem her</button></div>` : ""}
+    ${RT.list.map((r, i) => `<div class="itRow${r.on ? "" : " off"}" data-redit="${i}">
+      <div class="itIc">${esc(r.icon)}</div>
+      <div class="itTx"><b>${esc(r.name)}</b><small><span class="itIf">Hvis</span> ${esc(rtIfText(r.when))}${rtOnlyText(r.when) ? " · " + esc(rtOnlyText(r.when)) : ""}</small><small><span class="itThen">Så</span> ${esc(r.steps.map(rtStepText).join(" · "))}</small><small class="itMode">${r.on ? (r.mode === "auto" ? "⚡ Kører selv" : "🙋 Spørger først") : "Slået fra"}</small></div>
+      <button class="ibtn" data-rrun="${i}" aria-label="Kør nu">▶️</button></div>`).join("")}
+    <div class="rowb"><button class="btn no" id="rtGuide">🔗 Links</button><button class="btn peach" id="rtNew">＋ Ny regel</button></div>
+    ${RT.home ? `<p class="sub" style="text-align:center;margin-top:8px"><button class="lnk" id="rtHome">📍 Flyt hjem hertil</button></p>` : ""}`;
   $("#rtNew").onclick = () => editRoutine(null);
   $("#rtGuide").onclick = () => rtGuide();
+  if ($("#rtHome")) $("#rtHome").onclick = rtSetHome;
   $("#sheet").querySelectorAll("[data-redit]").forEach((b) => (b.onclick = () => editRoutine(Number(b.dataset.redit))));
-  $("#sheet").querySelectorAll("[data-rrun]").forEach((b) => (b.onclick = () => confirmRoutine(RT.list[Number(b.dataset.rrun)].id)));
+  $("#sheet").querySelectorAll("[data-rrun]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); confirmRoutine(RT.list[Number(b.dataset.rrun)].id); }));
 }
 
 function editRoutine(idx) {
   const isNew = idx == null;
-  const r = isNew ? { icon: "✨", name: "", words: "", mode: "ask", on: true, when: { type: "manual" }, steps: [] } : JSON.parse(JSON.stringify(RT.list[idx]));
+  const r = isNew ? { icon: "✨", name: "", words: "", mode: "ask", on: true, when: null, steps: [] } : JSON.parse(JSON.stringify(RT.list[idx]));
+  let view = isNew ? "if" : "main", pending = null;
+  const keep = () => {
+    if ($("#rtNm")) { r.icon = $("#rtIc").value.trim() || "✨"; r.name = $("#rtNm").value.trim(); }
+    if ($("#rtWd")) r.words = $("#rtWd").value.trim();
+    if ($("#rtAt")) r.when.at = $("#rtAt").value || "22:00";
+    if ($("#rtVal")) r.when.value = Number($("#rtVal").value);
+    if ($("#rtFrom") && $("#rtTo")) { r.when.from = $("#rtFrom").value; r.when.to = $("#rtTo").value; }
+  };
+  const tile = (attr, ic, label, off) => `<button class="itTile${off ? " dim" : ""}" ${attr}><span>${ic}</span>${esc(label)}</button>`;
   const draw = () => {
-    const groups = RT.groups || [];
-    openSheet(`<h3>${isNew ? "＋ Ny rutine" : "✏️ " + esc(r.name)}</h3>
-      <div style="display:flex;gap:8px"><input id="rtIc" value="${esc(r.icon)}" maxlength="4" style="width:64px;text-align:center"><input id="rtNm" value="${esc(r.name)}" placeholder="Navn, fx Jeg kommer hjem" maxlength="40"></div>
-      <p class="sub" style="margin:10px 0 4px">Ord til Fnug (komma imellem)</p><input id="rtWd" value="${esc(r.words)}" placeholder="fx kommer hjem, på vej hjem" maxlength="120">
-      <p class="sub" style="margin:12px 0 4px">Hvornår</p>
-      <span class="seg" id="rtWhen"><button data-w="manual" class="${r.when.type !== "time" ? "on" : ""}">Når jeg siger det / link</button><button data-w="time" class="${r.when.type === "time" ? "on" : ""}">Klokkeslæt</button></span>
-      ${r.when.type === "time" ? `<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="rtAt" type="time" value="${esc(r.when.at || "22:00")}" style="width:120px"><span class="seg" id="rtDays" style="margin:0;flex-wrap:wrap">${RT_DAYS.map(([n, l]) => `<button data-d="${n}" class="${!r.when.days?.length || r.when.days.includes(n) ? "on" : ""}">${l}</button>`).join("")}</span></div>` : ""}
-      <p class="sub" style="margin:12px 0 4px">Når den starter</p>
-      <span class="seg" id="rtMode"><button data-m="ask" class="${r.mode !== "auto" ? "on" : ""}">Spørg mig først</button><button data-m="auto" class="${r.mode === "auto" ? "on" : ""}">Kør selv</button></span>
-      <p class="sub" style="margin:12px 0 4px">Det gør den</p>
-      <div id="rtSteps">${r.steps.map((x, i) => `<div class="acct"><span class="nm">${esc(rtStepText(x))}</span><button class="ibtn" data-sup="${i}" aria-label="Op">↑</button><button class="ibtn" data-sdel="${i}" aria-label="Fjern">✕</button></div>`).join("") || `<div class="empty">Ingen trin endnu</div>`}</div>
-      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
-        <select id="rtAdd" style="flex:1;min-width:150px;border:2px solid var(--line);border-radius:14px;padding:10px;background:var(--card);color:var(--ink);font:700 14px Nunito,sans-serif">${RT_STEPS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
-        <span id="rtArgBox" style="flex:1;min-width:140px"></span>
-        <button class="btn peach" id="rtAddB" style="flex:0 0 auto">Tilføj</button>
+    if (view === "if") {
+      const ev = RT.events || {};
+      const need = { battery_low: RT.energy, battery_full: RT.energy, solar_high: RT.energy, car_start: RT.car, car_stop: RT.car };
+      openSheet(`<h3><span class="itIf">Hvis</span> … </h3><p class="sub">Hvad skal sætte det i gang?</p>
+        <div class="itGrid">${tile('data-if="manual"', "🗣️", "Når jeg siger det")}${tile('data-if="time"', "⏰", "Et klokkeslæt")}
+        ${Object.entries(ev).map(([k, e]) => tile(`data-if="${k}"`, e.icon, e.label + (e.unit ? " …" : ""), need[k] === false)).join("")}</div>
+        ${isNew ? `<div class="rowb"><button class="btn no" id="rtBack">Tilbage</button></div>` : `<div class="rowb"><button class="btn no" id="rtBack">Tilbage</button></div>`}`);
+      $("#sheet").querySelectorAll("[data-if]").forEach((b) => (b.onclick = () => {
+        const k = b.dataset.if, old = r.when || {};
+        r.when = k === "manual" ? { type: "manual" } : k === "time" ? { type: "time", at: old.at || "22:00", days: old.days || [] } : { type: "event", event: k, days: old.days || [], ...(ev[k].unit ? { value: ev[k].def } : {}) };
+        if (!r.name && k !== "manual" && k !== "time") { r.name = ev[k].label.replace(/ (under|over)$/, ""); r.icon = ev[k].icon; }
+        if (/^home_/.test(k) && !RT.home) toast("📍 Husk at sætte dit hjem bagefter");
+        view = isNew && !r.steps.length ? "then" : "main"; draw();
+      }));
+      $("#rtBack").onclick = () => (isNew && !r.when ? openRoutines() : ((view = "main"), draw()));
+      return;
+    }
+    if (view === "then") {
+      openSheet(`<h3><span class="itThen">Så</span> …</h3><p class="sub">Hvad skal Fnug gøre?</p>
+        <div class="itGrid">${RT_ACTIONS.map(([k, ic, l]) => tile(`data-do="${k}"`, ic, l, ((k === "vacuum_start" || k === "vacuum_home") && !RT.vacuum) || (k === "car_cheap" && !RT.car) || (k === "scene" && !(RT.scenes || []).length) || ((k === "group_on" || k === "group_off") && !(RT.groups || []).length))).join("")}</div>
+        <div class="rowb"><button class="btn no" id="rtBack">Tilbage</button></div>`);
+      $("#sheet").querySelectorAll("[data-do]").forEach((b) => (b.onclick = () => {
+        const a = RT_ACTIONS.find((x) => x[0] === b.dataset.do);
+        if (a[3]) { pending = a; view = "arg"; draw(); return; }
+        r.steps.push({ lights_off: { t: "lights_off" }, vacuum_start: { t: "vacuum", action: "start" }, vacuum_home: { t: "vacuum", action: "home" }, tomorrow: { t: "tomorrow" }, shop: { t: "shop" } }[a[0]]);
+        view = "main"; draw();
+      }));
+      $("#rtBack").onclick = () => { view = r.when ? "main" : "if"; draw(); };
+      return;
+    }
+    if (view === "arg") {
+      const [k, ic, l, kind] = pending;
+      const sel = (opts) => `<select id="rtArg" class="itSel">${opts}</select>`;
+      const field = kind === "group" ? ((RT.groups || []).length ? sel(RT.groups.map((g) => `<option>${esc(g)}</option>`).join("")) : `<p class="sub">Lav først en lys-gruppe under Enheder → ✏️ Grupper</p>`)
+        : kind === "scene" ? ((RT.scenes || []).length ? sel(RT.scenes.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")) : `<p class="sub">Ingen Aqara-scener fundet</p>`)
+        : kind === "time" ? `<p class="sub">Bilen skal være klar kl.</p><input id="rtArg" type="time" value="07:00">`
+        : kind === "event" ? `<p class="sub">Navnet på eventet i IFTTT (Webhooks)</p><input id="rtArg" placeholder="fx fnug_hjem" maxlength="40">${RT.ifttt ? "" : `<p class="sub">⚠️ Kræver IFTTT-nøgle – se 🔗 Links</p>`}`
+        : `<p class="sub">Hvad skal der stå?</p><input id="rtArg" placeholder="fx Husk at tage vasketøjet ind" maxlength="160">`;
+      openSheet(`<h3><span class="itThen">Så</span> ${ic} ${esc(l)}</h3>${field}<div class="rowb"><button class="btn no" id="rtBack">Tilbage</button><button class="btn yes" id="rtOk">Tilføj</button></div>`);
+      $("#rtBack").onclick = () => { view = "then"; draw(); };
+      $("#rtOk").onclick = () => {
+        const el = $("#rtArg"); if (!el) return;
+        const v = el.value.trim();
+        const step = k === "group_on" ? { t: "group", group: v, on: true } : k === "group_off" ? { t: "group", group: v, on: false }
+          : k === "scene" ? { t: "scene", id: v, name: el.selectedOptions?.[0]?.textContent || "" } : k === "car_cheap" ? { t: "car_cheap", until: v || "07:00" }
+          : k === "ifttt" ? { t: "ifttt", event: v.replace(/[^\w-]/g, "") } : { t: "notify", text: v };
+        if ((step.t === "ifttt" && !step.event) || (step.t === "notify" && !step.text) || (step.t === "group" && !step.group)) return toast("Udfyld feltet");
+        r.steps.push(step); view = "main"; draw();
+      };
+      return;
+    }
+    // Hovedvisning: Hvis → Kun → Så
+    const w = r.when || { type: "manual" };
+    const e = w.type === "event" ? (RT.events || {})[w.event] : null;
+    const timed = !!(w.from && w.to);
+    openSheet(`<h3>${isNew ? "＋ Ny regel" : "✏️ " + esc(r.name)}</h3>
+      <div style="display:flex;gap:8px"><input id="rtIc" value="${esc(r.icon)}" maxlength="4" style="width:64px;text-align:center"><input id="rtNm" value="${esc(r.name)}" placeholder="Navn" maxlength="40"></div>
+      <div class="itFlow">
+        <div class="itBlock ifb"><span class="itTag">HVIS</span><button class="itPick" id="rtIf">${esc(rtIfText(w))} <small>skift</small></button>
+          ${w.type === "time" ? `<input id="rtAt" type="time" value="${esc(w.at || "22:00")}">` : ""}
+          ${e && e.unit ? `<div class="itVal"><input id="rtVal" type="number" inputmode="decimal" value="${esc(w.value ?? e.def)}"> <b>${esc(e.unit)}</b></div>` : ""}
+          ${w.event === "link" || w.type === "manual" ? `<div class="itLink"><small>Link (til IFTTT, MacroDroid, Google Home …)</small><div class="acct"><span class="nm"><small class="em" style="word-break:break-all">${isNew ? "Vises når reglen er gemt" : esc(rtLink(r))}</small></span>${isNew ? "" : `<button class="ibtn" id="rtCopy" aria-label="Kopiér">📋</button>`}</div></div>` : ""}
+          ${/^home_/.test(w.event || "") && !RT.home ? `<button class="btn peach" id="rtHome2" style="margin-top:8px;width:100%">📍 Sæt mit hjem her</button>` : ""}
+        </div>
+        ${w.type !== "manual" ? `<div class="itArrow">↓</div>
+        <div class="itBlock onlyb"><span class="itTag">KUN</span>
+          ${w.type === "event" ? `<span class="seg" id="rtWin"><button data-t="0" class="${timed ? "" : "on"}">Hele døgnet</button><button data-t="1" class="${timed ? "on" : ""}">I et tidsrum</button></span>
+          ${timed ? `<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="rtFrom" type="time" value="${esc(w.from)}"> – <input id="rtTo" type="time" value="${esc(w.to)}"></div>` : ""}` : ""}
+          <span class="seg" id="rtDays" style="flex-wrap:wrap">${RT_DAYS.map(([n, l]) => `<button data-d="${n}" class="${!w.days?.length || w.days.includes(n) ? "on" : ""}">${l}</button>`).join("")}</span>
+        </div>` : ""}
+        <div class="itArrow">↓</div>
+        <div class="itBlock thenb"><span class="itTag">SÅ</span>
+          ${r.steps.map((x, i) => `<div class="itStep"><span>${esc(rtStepText(x))}</span><button class="ibtn" data-sup="${i}" aria-label="Op">↑</button><button class="ibtn" data-sdel="${i}" aria-label="Fjern">✕</button></div>`).join("") || `<div class="empty">Intet endnu</div>`}
+          <button class="itAdd" id="rtAddB">＋ Tilføj handling</button>
+        </div>
       </div>
-      ${!isNew && r.when.type !== "time" ? `<p class="sub" style="margin:14px 0 4px">🔗 Link til IFTTT / MacroDroid</p><div class="acct"><span class="nm"><small class="em" style="word-break:break-all">${esc(rtLink(r))}</small></span><button class="ibtn" id="rtCopy" aria-label="Kopiér">📋</button></div>` : ""}
+      <p class="sub" style="margin:14px 0 4px">Når den starter</p>
+      <span class="seg" id="rtMode"><button data-m="ask" class="${r.mode !== "auto" ? "on" : ""}">🙋 Spørg mig først</button><button data-m="auto" class="${r.mode === "auto" ? "on" : ""}">⚡ Kør selv</button></span>
+      <p class="sub" style="margin:12px 0 4px">Fnug forstår også (komma imellem)</p><input id="rtWd" value="${esc(r.words)}" placeholder="fx kommer hjem, på vej hjem" maxlength="120">
       <div class="acct"><span class="nm">Slået til</span><button class="sw ${r.on ? "on" : ""}" id="rtOn"></button></div>
-      <div class="rowb">${isNew ? `<button class="btn no" id="rtBack">Tilbage</button>` : `<button class="btn no" id="rtDel">Slet</button>`}<button class="btn yes" id="rtSave">Gem</button></div>`);
-    const keep = () => { r.icon = $("#rtIc").value.trim() || "✨"; r.name = $("#rtNm").value.trim(); r.words = $("#rtWd").value.trim(); if ($("#rtAt")) r.when.at = $("#rtAt").value || "22:00"; };
-    const argBox = () => {
-      const k = $("#rtAdd").value, box = $("#rtArgBox");
-      if (k === "group_on" || k === "group_off") box.innerHTML = groups.length ? `<select id="rtArg" style="width:100%;border:2px solid var(--line);border-radius:14px;padding:10px;background:var(--card);color:var(--ink);font:700 14px Nunito,sans-serif">${groups.map((g) => `<option>${esc(g)}</option>`).join("")}</select>` : `<small class="sub">Lav først en lys-gruppe under Enheder → ✏️ Grupper</small>`;
-      else if (k === "ifttt") box.innerHTML = `<input id="rtArg" placeholder="Event-navn, fx fnug_hjem" maxlength="40">`;
-      else if (k === "notify") box.innerHTML = `<input id="rtArg" placeholder="Tekst" maxlength="160">`;
-      else if (k === "car_cheap") box.innerHTML = `<input id="rtArg" type="time" value="07:00">`;
-      else box.innerHTML = "";
-    };
-    $("#rtAdd").onchange = argBox; argBox();
-    $("#rtAddB").onclick = () => {
-      keep();
-      const k = $("#rtAdd").value, arg = ($("#rtArg") || {}).value || "";
-      const step = { lights_off: { t: "lights_off" }, group_on: { t: "group", group: arg, on: true }, group_off: { t: "group", group: arg, on: false },
-        vacuum_start: { t: "vacuum", action: "start" }, vacuum_home: { t: "vacuum", action: "home" }, car_cheap: { t: "car_cheap", until: arg || "07:00" },
-        ifttt: { t: "ifttt", event: arg.replace(/[^\w-]/g, "") }, notify: { t: "notify", text: arg.trim() }, tomorrow: { t: "tomorrow" }, shop: { t: "shop" } }[k];
-      if ((step.t === "group" && !step.group) || (step.t === "ifttt" && !step.event) || (step.t === "notify" && !step.text)) return toast("Udfyld feltet ved siden af");
-      if (k === "vacuum_start" || k === "vacuum_home") { if (!RT.vacuum) toast("Støvsugeren er ikke sat op endnu"); }
-      if (k === "ifttt" && !RT.ifttt) toast("Husk IFTTT-nøglen – se IFTTT-guiden");
-      r.steps.push(step); draw();
-    };
+      <div class="rowb">${isNew ? `<button class="btn no" id="rtBack">Annullér</button>` : `<button class="btn no" id="rtDel">Slet</button>`}<button class="btn yes" id="rtSave">Gem</button></div>`);
+    $("#rtIf").onclick = () => { keep(); view = "if"; draw(); };
+    $("#rtAddB").onclick = () => { keep(); view = "then"; draw(); };
+    if ($("#rtHome2")) $("#rtHome2").onclick = rtSetHome;
     $("#sheet").querySelectorAll("[data-sdel]").forEach((b) => (b.onclick = () => { keep(); r.steps.splice(Number(b.dataset.sdel), 1); draw(); }));
     $("#sheet").querySelectorAll("[data-sup]").forEach((b) => (b.onclick = () => { keep(); const i = Number(b.dataset.sup); if (i > 0) [r.steps[i - 1], r.steps[i]] = [r.steps[i], r.steps[i - 1]]; draw(); }));
-    $("#rtWhen").querySelectorAll("button").forEach((b) => (b.onclick = () => { keep(); r.when = b.dataset.w === "time" ? { type: "time", at: r.when.at || "22:00", days: r.when.days || [] } : { type: "manual" }; draw(); }));
+    if ($("#rtWin")) $("#rtWin").querySelectorAll("button").forEach((b) => (b.onclick = () => { keep(); if (b.dataset.t === "1") { r.when.from = r.when.from || "22:00"; r.when.to = r.when.to || "06:00"; } else { delete r.when.from; delete r.when.to; } draw(); }));
     if ($("#rtDays")) $("#rtDays").querySelectorAll("button").forEach((b) => (b.onclick = () => {
       keep(); const n = Number(b.dataset.d);
       let ds = r.when.days?.length ? [...r.when.days] : RT_DAYS.map(([d]) => d);
       ds = ds.includes(n) ? ds.filter((d) => d !== n) : [...ds, n];
-      r.when.days = ds.length === 7 ? [] : ds; if (!ds.length) r.when.days = [n]; draw();
+      r.when.days = ds.length === 7 || !ds.length ? (ds.length ? [] : [n]) : ds; draw();
     }));
     $("#rtMode").querySelectorAll("button").forEach((b) => (b.onclick = () => { keep(); r.mode = b.dataset.m; draw(); }));
     $("#rtOn").onclick = () => { keep(); r.on = !r.on; draw(); };
@@ -2730,14 +2827,15 @@ function editRoutine(idx) {
     if ($("#rtBack")) $("#rtBack").onclick = openRoutines;
     if ($("#rtDel")) $("#rtDel").onclick = async () => {
       if (!confirm(`Slet "${r.name}"?`)) return;
-      try { await rtSave(RT.list.filter((_, i) => i !== idx)); toast("🗑️ Slettet"); openRoutines(); } catch (e) { toast(e.message); }
+      try { await rtSave(RT.list.filter((_, i) => i !== idx)); toast("🗑️ Slettet"); openRoutines(); } catch (err) { toast(err.message); }
     };
     $("#rtSave").onclick = async () => {
       keep();
-      if (!r.name) return toast("Giv rutinen et navn");
-      if (!r.steps.length) return toast("Tilføj mindst ét trin");
+      if (!r.name) return toast("Giv reglen et navn");
+      if (!r.steps.length) return toast("Tilføj mindst én handling");
+      r.when = r.when || { type: "manual" };
       const list = [...RT.list]; if (isNew) list.push(r); else list[idx] = r;
-      try { await rtSave(list); toast("✅ Rutine gemt"); openRoutines(); } catch (e) { toast(e.message); }
+      try { await rtSave(list); toast("✅ Gemt"); openRoutines(); } catch (err) { toast(err.message); }
     };
   };
   draw();
@@ -2763,27 +2861,18 @@ async function confirmRoutine(id) {
 }
 
 function rtGuide() {
-  openSheet(`<h3>🔗 Rutiner + IFTTT</h3>
-    <p class="sub"><b>1) IFTTT starter en Fnug-rutine</b> (fx når du kommer hjem)</p>
+  openSheet(`<h3>🔗 Links</h3>
+    <p class="sub">Fnug klarer det hele selv. Links er kun til, hvis du <b>også</b> vil starte en regel fra noget andet – fx en knap i MacroDroid, Google Home eller IFTTT.</p>
     <ol class="sub" style="line-height:1.55;padding-left:18px">
-      <li>Åbn IFTTT → <b>Create</b></li>
-      <li><b>If This:</b> fx <b>Location → You enter an area</b> og vælg dit hjem (eller Google Assistant, en knap, tidspunkt …)</li>
-      <li><b>Then That:</b> <b>Webhooks → Make a web request</b></li>
-      <li><b>URL:</b> rutinens link (✏️ ved rutinen → 📋). <b>Method:</b> POST</li>
-      <li>Gem. Står rutinen til "Spørg mig først", får du en besked med Ja – ellers kører den selv.</li>
+      <li>Lav en regel med <b>Hvis → 🔗 Link</b> (eller "Når jeg siger det")</li>
+      <li>Kopiér linket med 📋</li>
+      <li>MacroDroid: <b>HTTP Request</b> (POST). IFTTT: <b>Webhooks → Make a web request</b> (POST)</li>
     </ol>
-    <p class="sub"><b>2) Fnug starter noget i IFTTT</b> (fx Hue, SmartThings, Google Home)</p>
-    <ol class="sub" style="line-height:1.55;padding-left:18px">
-      <li>Gå til <b>ifttt.com/maker_webhooks</b> → <b>Documentation</b> og kopiér din nøgle</li>
-      <li>Læg den i Cloudflare → Fnug-workeren → <b>Settings → Variables</b> som <b>Secret</b> med navnet <b>IFTTT_KEY</b>. Send den ikke i chatten.</li>
-      <li>Lav et applet: <b>If Webhooks → Receive a web request</b>, event fx <b>fnug_hjem</b> → Then det du vil</li>
-      <li>I Fnug: tilføj trinnet <b>🔗 IFTTT-event</b> med samme navn</li>
-    </ol>
-    <p class="sub">IFTTT-nøgle i Fnug: ${RT && RT.ifttt ? "✅ fundet" : "❌ mangler endnu"}. Linkene virker også fra MacroDroid (HTTP Request) og Google Home.</p>
+    <p class="sub"><b>Vil du styre noget, Fnug ikke kender</b> (fx Hue, SmartThings)? Lav et IFTTT-applet "If Webhooks → Receive a web request" og læg din IFTTT-nøgle i Cloudflare som Secret <b>IFTTT_KEY</b> (aldrig i chatten). Så kan du vælge <b>🔗 Start noget i IFTTT</b> under Så. Nøgle fundet: ${RT && RT.ifttt ? "✅" : "❌"}</p>
     <div class="rowb"><button class="btn no" id="rtRot">Nyt hemmeligt link</button><button class="btn yes" id="rtGb">Tilbage</button></div>`);
   $("#rtGb").onclick = openRoutines;
   $("#rtRot").onclick = async () => {
-    if (!confirm("Lave nye links? De gamle holder op med at virke, så du skal rette dem i IFTTT.")) return;
+    if (!confirm("Lave nye links? De gamle holder op med at virke.")) return;
     try { RT = await call("/routines", { rotate: true }); toast("🔑 Nye links lavet"); openRoutines(); } catch (e) { toast(e.message); }
   };
 }

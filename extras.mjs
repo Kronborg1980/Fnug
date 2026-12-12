@@ -91,7 +91,7 @@ export function growattApp(env, path, init = {}) {
   return env.GROWATT ? env.GROWATT.fetch(req) : fetch(req);
 }
 
-async function fetchHourlyPrices(env) {
+export async function fetchHourlyPrices(env) {
   if (priceCache && Date.now() - priceCache.at < 30 * 60000) return priceCache.hours;
   const area = env.ELPRIS_AREA === "DK2" ? "DK2" : "DK1";
   let points = [];
@@ -134,7 +134,7 @@ async function fetchHourlyPrices(env) {
 
 const ore = (spot) => Math.round(spot * 1.25 * 1000) / 10; // øre/kWh inkl. moms
 
-function cheapestWindow(hours, duration) {
+export function cheapestWindow(hours, duration) {
   let best = null;
   for (let i = 0; i + duration <= hours.length; i++) {
     const w = hours.slice(i, i + duration);

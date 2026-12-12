@@ -11,7 +11,7 @@
 import {
   getReminders, addReminder, updateReminder, deleteReminder, openReminders,
   priceSummary, houseEnergy, pushKey, pushSubscribe, pushSend, runCron, githubOverview, youtubeSearch,
-  carStatus, carCommand, inboxGet, hasListeners, tideTimes, evLogSummary, weeklyReport,
+  carStatus, carCommand, inboxGet, hasListeners, tideTimes, evLogSummary, weeklyReport, fetchHourlyPrices, cheapestWindow,
 } from "./extras.mjs";
 import { fetchNews, newsBrief } from "./news.mjs";
 import { controlLights } from "./lights.mjs";
@@ -22,7 +22,7 @@ import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, a
 import { outfitFor } from "./outfit.mjs";
 import { selfTest } from "./selftest.mjs";
 import { camAdd, camSummary } from "./cam.mjs";
-import { findRoutine, describeRoutine, runRoutine, getRoutines, saveRoutines, routineCron, routineHook, hookKey, stepText, STEP_TYPES } from "./routines.mjs";
+import { findRoutine, describeRoutine, runRoutine, getRoutines, saveRoutines, routineCron, routineHook, hookKey, stepText, STEP_TYPES, EVENTS, fireEvent, eventsCron } from "./routines.mjs";
 import { ecoConfigured, ecoStatus, ecoControl } from "./ecovacs.mjs";
 import { birthdayCron } from "./birthdays.mjs";
 import { parcelCron, parcelsNow, mergeParcels, parcelLine, PARCEL_QUERY, PARCEL_TEXT } from "./parcels.mjs";
@@ -54,8 +54,13 @@ export default {
         const tz = tzOf(env), now = fmtLocal(new Date(), tz);
         const day = now.slice(0, 10), hm = now.slice(11, 16), weekday = new Date(day + "T12:00:00Z").getUTCDay();
         const msgs = await routineCron(env, { day, hm, weekday }, routineDeps(env));
+        msgs.push(...((await guard(env, "cron", () => eventsCron(env, { day, hm, weekday }, { ...routineDeps(env), houseEnergy, fetchHourlyPrices, cheapestWindow }))) || []));
         msgs.push(...((await guard(env, "ai", () => birthdayCron(env, { day, hm }, { listEvents: (f, t) => listAllEvents(env, f, t), ai: env.GEMINI_API_KEY ? (p) => liteText(env, p) : null }))) || []));
-        if (everyMinutes(30)) msgs.push(...((await guard(env, "gmail", () => parcelCron(env, { hm }, { mailList: (q) => mailSearchAll(env, q, 15) }))) || []));
+        if (everyMinutes(30)) {
+          const pm = (await guard(env, "gmail", () => parcelCron(env, { hm }, { mailList: (q) => mailSearchAll(env, q, 15) }))) || [];
+          msgs.push(...pm);
+          if (pm.length) msgs.push(...(await fireEvent(env, "parcel", { day, hm, weekday }, routineDeps(env))));
+        }
         if (msgs.length) await pushSend(env, msgs);
       });
       // Er en integration gået i stykker (3 fejl i træk)? Giv én besked – ikke en hver 5. minut
@@ -183,7 +188,15 @@ export default {
           return json(r, 200, cors);
         }
         case "/cam/event":
-          return json(await camAdd(env, body), 200, cors);
+        {
+          const r = await camAdd(env, body);
+          if (r.ok && !r.skipped) { // 📷 Hvis kameraet ser bevægelse → regler
+            const nl = fmtLocal(new Date(), tzOf(env)), d0 = nl.slice(0, 10);
+            const m = await fireEvent(env, "cam", { day: d0, hm: nl.slice(11, 16), weekday: new Date(d0 + "T12:00:00Z").getUTCDay() }, routineDeps(env)).catch((e) => (logError(env, "cron", e), []));
+            if (m.length) await pushSend(env, m).catch(() => {});
+          }
+          return json(r, 200, cors);
+        }
         case "/cam/events":
           return json(await camSummary(env, { hours: Math.min(72, Number(body.hours) || 24) }, (t) => fmtLocal(new Date(t), tzOf(env))), 200, cors);
         case "/ecovacs/status":
@@ -208,7 +221,23 @@ export default {
         case "/routines": {
           const base = `${new URL(req.url).origin}/r/`;
           const groups = (await getGroups(env)).map((g) => g.name);
-          return json({ list: await getRoutines(env), hook: { base, key: await hookKey(env, !!body.rotate) }, ifttt: !!env.IFTTT_KEY, vacuum: ecoConfigured(env), car: !!env.GROWATT_APP_KEY, groups, steps: STEP_TYPES }, 200, cors);
+          let scenes = [];
+          if (await env.FNUG.get("aqara:token")) try { scenes = (await aqaraScenes(env)).scenes || []; } catch {}
+          return json({ list: await getRoutines(env), hook: { base, key: await hookKey(env, !!body.rotate) }, ifttt: !!env.IFTTT_KEY, vacuum: ecoConfigured(env), car: !!env.GROWATT_APP_KEY, energy: !!env.GROWATT_API_TOKEN, home: !!(await env.FNUG.get("home:loc")), groups, scenes: scenes.slice(0, 30).map((x) => ({ id: x.id, name: x.name })), steps: STEP_TYPES, events: EVENTS }, 200, cors);
+        }
+        case "/routines/event": { // 🏡 telefonen: kom hjem / tog afsted
+          const ev = String(body.event || "");
+          if (!["home_enter", "home_leave"].includes(ev)) return json({ error: "Ukendt hændelse" }, 400, cors);
+          const nl = fmtLocal(new Date(), tzOf(env)), d0 = nl.slice(0, 10);
+          const m = await fireEvent(env, ev, { day: d0, hm: nl.slice(11, 16), weekday: new Date(d0 + "T12:00:00Z").getUTCDay() }, routineDeps(env));
+          if (m.length) { await pushSend(env, m).catch(() => {}); await audit(env, { kind: "handling", what: "Regel: " + EVENTS[ev].label, why: m.map((x) => x.title).join(", "), ok: true }); }
+          return json({ ok: true, fired: m.length }, 200, cors);
+        }
+        case "/routines/home": {
+          const lat = Number(body.lat), lon = Number(body.lon);
+          if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return json({ error: "Ugyldig placering" }, 400, cors);
+          await env.FNUG.put("home:loc", JSON.stringify({ lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000 }));
+          return json({ ok: true }, 200, cors);
         }
         case "/routines/save":
           return json({ list: await saveRoutines(env, body.list) }, 200, cors);

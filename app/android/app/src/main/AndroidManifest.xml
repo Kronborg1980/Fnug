@@ -56,6 +56,12 @@
         <receiver android:name=".CamWatch$Receiver" android:exported="true">
             <intent-filter><action android:name="dk.kronborg.fnug.CAM" /></intent-filter>
         </receiver>
+        <receiver android:name=".HomeFence$Receiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".StoreFence$Receiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

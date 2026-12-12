@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findRoutine, describeRoutine, runRoutine, DEFAULT_ROUTINES, cleanRoutine, saveRoutines, routineCron, routineHook, hookKey } from "../routines.mjs";
+import { findRoutine, describeRoutine, runRoutine, DEFAULT_ROUTINES, cleanRoutine, saveRoutines, routineCron, routineHook, hookKey, fireEvent, eventsCron, inWindow } from "../routines.mjs";
 import { evTick, evLogSummary, evLastNight, weeklyReport, dayRecordCron } from "../extras.mjs";
 
 function kv(init = {}) {
@@ -168,4 +168,71 @@ test("ugerapport: spareråd når de billige timer er tydeligt billigere end kl. 
 test("ugerapport: beskeden åbner ugens story", async () => {
   const r = await weeklyReport({ FNUG: kv() }, "2026-12-13");
   assert.equal(r.url, "./#uge");
+});
+
+const rule = (when, extra = {}) => ({ id: "r1", icon: "✨", name: "Regel", mode: "auto", on: true, when, steps: [{ t: "notify", text: "Hej" }], ...extra });
+const at = { day: "2026-12-12", hm: "23:30", weekday: 6 };
+
+test("hvis → så: kamera om natten kører reglen, ikke om dagen, og højst hvert 15. min", async () => {
+  const FNUG = kv({ routines: JSON.stringify([rule({ type: "event", event: "cam", from: "23:00", to: "06:00", days: [] })]) });
+  const env = { FNUG };
+  const now = Date.now();
+  const a = await fireEvent(env, "cam", { ...at, now }, {});
+  assert.equal(a.length, 1);
+  assert.match(a[0].body, /Hej/);
+  assert.equal((await fireEvent(env, "cam", { ...at, now: now + 60e3 }, {})).length, 0);
+  assert.equal((await fireEvent(env, "cam", { ...at, now: now + 16 * 60e3 }, {})).length, 1);
+  assert.equal((await fireEvent({ FNUG: kv({ routines: FNUG.m.get("routines") }) }, "cam", { ...at, hm: "14:00" }, {})).length, 0);
+});
+
+test("hvis → så: tidsrum hen over midnat og ugedage", () => {
+  const w = { from: "22:00", to: "06:00", days: [1, 2] };
+  assert.equal(inWindow(w, "23:00", 1), true);
+  assert.equal(inWindow(w, "05:59", 2), true);
+  assert.equal(inWindow(w, "12:00", 1), false);
+  assert.equal(inWindow(w, "23:00", 6), false);
+});
+
+test("hvis → så: batteri under grænse og sol over grænse – én gang om dagen", async () => {
+  const FNUG = kv({ routines: JSON.stringify([
+    rule({ type: "event", event: "battery_low", value: 25 }, { id: "lav" }),
+    rule({ type: "event", event: "solar_high", value: 2 }, { id: "sol" }),
+  ]) });
+  const deps = { houseEnergy: async () => ({ battery_pct: 18, solar_kw: 3.4 }) };
+  const a = await eventsCron({ FNUG, GROWATT_API_TOKEN: "x" }, at, deps);
+  assert.equal(a.length, 2);
+  assert.equal((await eventsCron({ FNUG, GROWATT_API_TOKEN: "x" }, at, deps)).length, 0);
+  const b = await eventsCron({ FNUG: kv({ routines: FNUG.m.get("routines") }), GROWATT_API_TOKEN: "x" }, at, { houseEnergy: async () => ({ battery_pct: 60, solar_kw: 1 }) });
+  assert.equal(b.length, 0);
+});
+
+test("hvis → så: bilen starter og stopper", async () => {
+  const FNUG = kv({ routines: JSON.stringify([rule({ type: "event", event: "car_start" }, { id: "s" }), rule({ type: "event", event: "car_stop" }, { id: "e" })]) });
+  assert.equal((await eventsCron({ FNUG }, at, {})).length, 0);
+  FNUG.m.set("ev:session", "{}");
+  const a = await eventsCron({ FNUG }, at, {});
+  assert.equal(a.length, 1);
+  FNUG.m.delete("ev:session");
+  assert.equal((await eventsCron({ FNUG }, at, {})).length, 1);
+});
+
+test("hvis → så: solnedgang hentes én gang og kører inden for 10 min", async () => {
+  const FNUG = kv({ routines: JSON.stringify([rule({ type: "event", event: "sunset" })]), "loc:last": JSON.stringify({ lat: 57, lon: 9 }) });
+  let calls = 0;
+  const deps = { fetch: async () => (calls++, { json: async () => ({ daily: { sunrise: ["2026-12-12T08:50"], sunset: ["2026-12-12T15:41"] } }) }) };
+  assert.equal((await eventsCron({ FNUG }, { ...at, hm: "15:00" }, deps)).length, 0);
+  assert.equal((await eventsCron({ FNUG }, { ...at, hm: "15:45" }, deps)).length, 1);
+  assert.equal(calls, 1);
+});
+
+test("hvis → så: ingen regler → ingen kald", async () => {
+  const FNUG = kv({ routines: JSON.stringify([rule({ type: "manual" })]) });
+  assert.deepEqual(await eventsCron({ FNUG, GROWATT_API_TOKEN: "x" }, at, { houseEnergy: async () => { throw new Error("må ikke kaldes"); } }), []);
+});
+
+test("hvis → så: gemmer grænser og tidsrum pænt", () => {
+  const r = cleanRoutine({ name: "X", steps: [{ t: "shop" }], when: { type: "event", event: "battery_low", value: 500, from: "22:00", to: "06:00" } });
+  assert.equal(r.when.value, 100);
+  assert.equal(r.when.from, "22:00");
+  assert.equal(cleanRoutine({ name: "X", steps: [{ t: "shop" }], when: { type: "event", event: "hack" } }).when.type, "manual");
 });

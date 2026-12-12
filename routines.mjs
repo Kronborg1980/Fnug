@@ -5,6 +5,25 @@ import { allDevices, setDevice, findGroup, groupSet } from "./groups.mjs";
 import { ecoConfigured, ecoControl } from "./ecovacs.mjs";
 import { aqaraRunScene } from "./aqara.mjs";
 
+// Hvis …: det Fnug selv kan opdage. cd = hvor ofte samme regel højst må køre ("day" = én gang pr. dag)
+export const EVENTS = {
+  home_enter: { icon: "🏡", label: "Jeg kommer hjem", cd: 5 * 60e3 },
+  home_leave: { icon: "👋", label: "Jeg tager hjemmefra", cd: 5 * 60e3 },
+  sunset: { icon: "🌅", label: "Solnedgang", cd: "day" },
+  sunrise: { icon: "🌄", label: "Solopgang", cd: "day" },
+  cheap: { icon: "⚡", label: "Strømmen er billigst", cd: "day" },
+  cam: { icon: "📷", label: "Kameraet ser bevægelse", cd: 15 * 60e3 },
+  battery_low: { icon: "🪫", label: "Husbatteriet er under", unit: "%", def: 20, cd: "day" },
+  battery_full: { icon: "🔋", label: "Husbatteriet er fuldt", cd: "day" },
+  solar_high: { icon: "☀️", label: "Solcellerne giver over", unit: "kW", def: 3, cd: "day" },
+  car_start: { icon: "🚗", label: "Bilen begynder at lade", cd: 30 * 60e3 },
+  car_stop: { icon: "🔌", label: "Bilen er færdig med at lade", cd: 30 * 60e3 },
+  steps_goal: { icon: "👟", label: "Jeg når mit skridtmål", cd: "day" },
+  rain: { icon: "☔", label: "Det begynder at regne", cd: 3 * 3600e3 },
+  parcel: { icon: "📦", label: "En pakke kommer i dag", cd: "day" },
+  link: { icon: "🔗", label: "Link (IFTTT, MacroDroid, Google Home)", cd: 60e3 },
+};
+
 export const STEP_TYPES = ["lights_off", "group", "scene", "vacuum", "car_cheap", "ifttt", "notify", "tomorrow", "shop"];
 
 export const DEFAULT_ROUTINES = [
@@ -12,9 +31,9 @@ export const DEFAULT_ROUTINES = [
     when: { type: "time", at: "22:00", days: [] },
     steps: [{ t: "lights_off" }, { t: "car_cheap", until: "07:00" }, { t: "tomorrow" }] },
   { id: "hjemmefra", icon: "👋", name: "Jeg tager hjemmefra", words: "hjemmefra, går ud, ud af døren, tager afsted", mode: "ask", on: true,
-    when: { type: "manual" }, steps: [{ t: "lights_off" }, { t: "vacuum", action: "start" }] },
+    when: { type: "event", event: "home_leave", days: [] }, steps: [{ t: "lights_off" }, { t: "vacuum", action: "start" }] },
   { id: "kommerhjem", icon: "🏡", name: "Jeg kommer hjem", words: "kommer hjem, på vej hjem, kører hjem", mode: "ask", on: true,
-    when: { type: "manual" }, steps: [{ t: "vacuum", action: "home" }, { t: "shop" }] },
+    when: { type: "event", event: "home_enter", days: [] }, steps: [{ t: "vacuum", action: "home" }, { t: "shop" }] },
   { id: "bil", icon: "🚗", name: "Billig opladning om natten", words: "lad bilen billigt", mode: "auto", on: true,
     when: { type: "time", at: "21:30", days: [] }, steps: [{ t: "car_cheap", until: "07:00" }] },
 ];
@@ -39,9 +58,14 @@ export function cleanRoutine(r, i = 0) {
   if (!name) return null;
   const id = (s(r.id, 30).toLowerCase().replace(/[^a-z0-9_-]/g, "") || "r" + Date.now().toString(36) + i);
   const w = r.when || {};
-  const when = w.type === "time" && HM.test(w.at)
-    ? { type: "time", at: w.at, days: (Array.isArray(w.days) ? w.days : []).map(Number).filter((d) => d >= 0 && d <= 6).slice(0, 7) }
-    : { type: "manual" };
+  const days = (Array.isArray(w.days) ? w.days : []).map(Number).filter((d) => d >= 0 && d <= 6).slice(0, 7);
+  let when = { type: "manual" };
+  if (w.type === "time" && HM.test(w.at)) when = { type: "time", at: w.at, days };
+  else if (w.type === "event" && EVENTS[w.event]) {
+    when = { type: "event", event: w.event, days };
+    if (EVENTS[w.event].unit) when.value = Math.max(0, Math.min(w.event === "solar_high" ? 30 : 100, Number(w.value ?? EVENTS[w.event].def) || EVENTS[w.event].def));
+    if (HM.test(w.from) && HM.test(w.to)) { when.from = w.from; when.to = w.to; }
+  }
   const steps = (Array.isArray(r.steps) ? r.steps : []).map(cleanStep).filter(Boolean).slice(0, 12);
   if (!steps.length) return null;
   return { id, icon: s(r.icon, 4) || "✨", name, words: s(r.words, 120), mode: r.mode === "auto" ? "auto" : "ask", on: r.on !== false, when, steps };
@@ -163,6 +187,110 @@ export async function triggerRoutine(env, r, deps, why) {
     return { title, body: rest.join("\n").slice(0, 600) || "Færdig", tag: "rt-" + r.id, url: "./" };
   }
   return { title: `${r.icon} ${r.name}?`, body: `${why} – tryk for at køre:\n` + r.steps.filter((x) => usable(x, env)).map((x) => stepText(x, env)).join("\n").slice(0, 500), tag: "rt-" + r.id, url: "./#rutine=" + r.id };
+}
+
+// "Og kun …": tidsrum (også hen over midnat) og ugedage
+export function inWindow(when, hm, weekday) {
+  if (when.days?.length && !when.days.includes(weekday)) return false;
+  if (!when.from || !when.to) return true;
+  return when.from <= when.to ? hm >= when.from && hm < when.to : hm >= when.from || hm < when.to;
+}
+
+export function whenText(when) {
+  if (!when || when.type === "manual") return "Når du siger det";
+  if (when.type === "time") return `Kl. ${when.at}`;
+  const e = EVENTS[when.event];
+  if (!e) return "?";
+  return `${e.icon} ${e.label}${e.unit ? ` ${when.value ?? e.def} ${e.unit}` : ""}${when.from ? ` (kl. ${when.from}–${when.to})` : ""}`;
+}
+
+// Noget er sket → kør (eller spørg om) de regler, der lytter efter det. data.value bruges til grænser (batteri %, sol kW).
+export async function fireEvent(env, event, { day, hm, weekday, value = null, now = Date.now() }, deps, list = null) {
+  const msgs = [];
+  for (const r of list || (await getRoutines(env))) {
+    const w = r.when || {};
+    if (!r.on || w.type !== "event" || w.event !== event || !inWindow(w, hm, weekday)) continue;
+    if (event === "battery_low" && !(value != null && value <= (w.value ?? 20))) continue;
+    if (event === "solar_high" && !(value != null && value >= (w.value ?? 3))) continue;
+    const cd = EVENTS[event].cd, key = "rt:ev:" + r.id, last = await env.FNUG.get(key);
+    if (cd === "day" ? last === day : last && now - Number(last) < cd) continue;
+    await env.FNUG.put(key, cd === "day" ? day : String(now), { expirationTtl: 2 * 86400 });
+    msgs.push(await triggerRoutine(env, r, deps, whenText(w)));
+  }
+  return msgs;
+}
+
+// Kigger efter det, reglerne lytter efter (kun det der bruges – sparer kald og KV).
+// deps: { houseEnergy, fetchHourlyPrices, cheapestWindow, fetch, tz }
+export async function eventsCron(env, { day, hm, weekday }, deps) {
+  const list = await getRoutines(env);
+  const used = new Set(list.filter((r) => r.on && r.when?.type === "event").map((r) => r.when.event));
+  if (!used.size) return [];
+  const fire = async (ev, value = null) => (used.has(ev) ? fireEvent(env, ev, { day, hm, weekday, value }, deps, list) : []);
+  const out = [];
+  const near = (t) => { const [h, m] = t.split(":").map(Number), [H, M] = hm.split(":").map(Number); const d = H * 60 + M - (h * 60 + m); return d >= 0 && d < 10; };
+  const loc = async () => JSON.parse((await env.FNUG.get("home:loc")) || (await env.FNUG.get("loc:last")) || "null") || (env.HOME_LAT ? { lat: env.HOME_LAT, lon: env.HOME_LON } : null);
+  const get = deps.fetch || ((...a) => fetch(...a));
+  // ☀️ / 🔋 husets energi
+  if ((used.has("battery_low") || used.has("battery_full") || used.has("solar_high")) && env.GROWATT_API_TOKEN && deps.houseEnergy) {
+    try {
+      const e = await deps.houseEnergy(env);
+      if (e.battery_pct != null) out.push(...(await fire("battery_low", e.battery_pct)));
+      if ((e.battery_pct || 0) >= 99) out.push(...(await fire("battery_full")));
+      if (e.solar_kw != null) out.push(...(await fire("solar_high", e.solar_kw)));
+    } catch {}
+  }
+  // 🚗 bilen starter/stopper (ladeloggens session findes mens den lader)
+  if (used.has("car_start") || used.has("car_stop")) {
+    const now = !!(await env.FNUG.get("ev:session"));
+    const prev = (await env.FNUG.get("trg:car")) === "1";
+    if (now !== prev) {
+      await env.FNUG.put("trg:car", now ? "1" : "0");
+      out.push(...(await fire(now ? "car_start" : "car_stop")));
+    }
+  }
+  // 👟 skridtmål
+  if (used.has("steps_goal")) {
+    try { const h = JSON.parse((await env.FNUG.get("health:" + day)) || "null"); if (h && h.steps >= Number(env.STEP_GOAL || 8000)) out.push(...(await fire("steps_goal"))); } catch {}
+  }
+  // ⚡ dagens billigste 2 timer (07–23) starter
+  if (used.has("cheap") && deps.fetchHourlyPrices && deps.cheapestWindow) {
+    try {
+      const tz = deps.tz || "Europe/Copenhagen";
+      const ld = (t) => new Intl.DateTimeFormat("sv-SE", { timeZone: tz }).format(new Date(t));
+      const lhm = (t) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(t));
+      const today = (await deps.fetchHourlyPrices(env)).filter((h) => ld(h.t) === day && lhm(h.t) >= "07:00" && lhm(h.t) <= "21:00");
+      const w = deps.cheapestWindow(today, 2);
+      if (w && near(lhm(w.start))) out.push(...(await fire("cheap")));
+    } catch {}
+  }
+  // 🌅 sol op/ned (hentes én gang om dagen)
+  if (used.has("sunset") || used.has("sunrise")) {
+    try {
+      let sun = JSON.parse((await env.FNUG.get("sun:" + day)) || "null");
+      const l = sun ? null : await loc();
+      if (!sun && l) {
+        const r = await get(`https://api.open-meteo.com/v1/forecast?latitude=${l.lat}&longitude=${l.lon}&daily=sunrise,sunset&forecast_days=1&timezone=auto`, { signal: AbortSignal.timeout(8000) });
+        const d = (await r.json()).daily || {};
+        sun = { rise: String(d.sunrise?.[0] || "").slice(11, 16), set: String(d.sunset?.[0] || "").slice(11, 16) };
+        await env.FNUG.put("sun:" + day, JSON.stringify(sun), { expirationTtl: 2 * 86400 });
+      }
+      if (sun?.rise && near(sun.rise)) out.push(...(await fire("sunrise")));
+      if (sun?.set && near(sun.set)) out.push(...(await fire("sunset")));
+    } catch {}
+  }
+  // ☔ regn inden for 30 min (og tørt lige nu)
+  if (used.has("rain")) {
+    try {
+      const l = await loc();
+      if (l) {
+        const r = await get(`https://api.open-meteo.com/v1/forecast?latitude=${l.lat}&longitude=${l.lon}&minutely_15=precipitation&forecast_minutely_15=3&past_minutely_15=1&timezone=UTC`, { signal: AbortSignal.timeout(8000) });
+        const p = ((await r.json()).minutely_15 || {}).precipitation || [];
+        if (p.length >= 3 && p[0] <= 0.05 && p.slice(1).some((x) => x >= 0.3)) out.push(...(await fire("rain")));
+      }
+    } catch {}
+  }
+  return out;
 }
 
 // Klokkeslæt: kører én gang pr. dag inden for 10 min efter tidspunktet (cron hvert 5. min)
