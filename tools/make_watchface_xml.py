@@ -31,6 +31,56 @@ def round_slot(sid, x, y, default, name):
         </ComplicationSlot>
 '''
 
+# Gradient-farver til målernes ringe (kun Plus/v2 – lægges på i make_watchface_full.py)
+POD_GRAD = {
+    "pris": "#ff6fe3a6 #ffffcf6b #ffff7a6b",   # billig → dyr
+    "batt": "#ffff6b6b #ffffcf6b #ff6fe3a6",   # tom → fuld
+    "skridt": "#ff5fd8c8 #ff8beab4 #ffd6ff9a",
+}
+
+def pod(sid, x, y, default, name, kind, types, icon, unit, arc_expr):
+    """Rund måler: glasknap, ring der fylder op (glidende), levende ikon, tal og enhed."""
+    def body(arc):
+        ring = ""
+        if arc:
+            ring = f'''<PartDraw x="0" y="0" width="92" height="92" name="maal_{kind}">
+                    {DIM}
+                    <Arc centerX="46" centerY="46" width="80" height="80" startAngle="0" endAngle="0">
+                        <Transform target="endAngle" value="{arc}"><Animation duration="0.9" interpolation="EASE_OUT" /></Transform>
+                        <Stroke color="#ff8beab4" thickness="5" cap="ROUND" /><!--pod:{kind}-->
+                    </Arc>
+                </PartDraw>'''
+        u = f'<PartText x="4" y="63" width="84" height="16"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="11" weight="MEDIUM" color="#99ffffff">{unit}</Font></Text></PartText>' if unit else ""
+        return f'''<PartImage x="0" y="0" width="92" height="92"><Image resource="pod_bg" /></PartImage>
+                <PartDraw x="0" y="0" width="92" height="92">
+                    <Arc centerX="46" centerY="46" width="80" height="80" startAngle="0" endAngle="360"><Stroke color="#1cffffff" thickness="5" /></Arc>
+                </PartDraw>
+                {ring}
+                <PartAnimatedImage x="31" y="9" width="30" height="30">
+                    {DIM}
+                    <AnimatedImage resource="{icon}" format="WEBP" />
+                    <AnimationController play="ON_VISIBLE" repeat="TRUE" delayRepeat="2" />
+                </PartAnimatedImage>
+                <PartText x="4" y="{37 if unit else 41}" width="84" height="28"><Text align="CENTER" ellipsis="TRUE">{TXT(22, "#ffffffff", "%s", ["[COMPLICATION.TEXT]"])}</Text></PartText>
+                {u}'''
+    comps = ""
+    for t in types.split():
+        if t == "EMPTY": continue
+        a = arc_expr
+        if t == "RANGED_VALUE" and arc_expr == "RANGED":
+            a = "clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1, 100000), 0, 1) * 360"
+        elif arc_expr == "RANGED":
+            a = None
+        comps += f'''
+            <Complication type="{t}">
+                {body(a)}
+            </Complication>'''
+    return f'''        <ComplicationSlot x="{x}" y="{y}" width="92" height="92" slotId="{sid}" supportedTypes="{types}" isCustomizable="TRUE" displayName="{name}">
+            {default}
+            <BoundingOval x="0" y="0" width="92" height="92" />{comps}
+        </ComplicationSlot>
+'''
+
 def long_slot(sid, x, y, w, h, size, default, name, accent):
     acc = f'<PartImage x="14" y="{(h - 26) // 2}" width="4" height="26"><Image resource="accent" /></PartImage>' if accent else ""
     return f'''        <ComplicationSlot x="{x}" y="{y}" width="{w}" height="{h}" slotId="{sid}" supportedTypes="LONG_TEXT SHORT_TEXT EMPTY" isCustomizable="TRUE" displayName="{name}">
@@ -103,10 +153,23 @@ xml = f'''<?xml version="1.0" encoding="utf-8"?>
             <AnimationController play="ON_VISIBLE" repeat="TRUE" delayRepeat="4" />
         </PartAnimatedImage>
 
-        <!-- slot 6 i midten: nyt id i stedet for 2, så uret glemmer det gamle husbatteri-valg -->
-{round_slot(1, 54, 270, mine("PriceComplication"), "Strøm")}
-{round_slot(6, 179, 270, '<DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" />', "Urets batteri")}
-{round_slot(3, 304, 270, '<DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" />', "Skridt")}
+        <!-- slot 8 / 6: nye id'er, så uret tager de nye standard-felter (strøm som måler, urets batteri) -->
+{pod(8, 54, 270, mine("PriceComplication", "RANGED_VALUE"), "Strøm", "pris", "RANGED_VALUE SHORT_TEXT EMPTY", "ic_bolt", "øre", "RANGED")}
+{pod(6, 179, 270, '<DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" />', "Urets batteri", "batt", "SHORT_TEXT RANGED_VALUE EMPTY", "ic_batt", "", "clamp([BATTERY_PERCENT], 0, 100) * 3.6")}
+{pod(3, 304, 270, '<DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" />', "Skridt", "skridt", "SHORT_TEXT RANGED_VALUE EMPTY", "ic_shoe", "skridt", "clamp([STEP_PERCENT], 0, 100) * 3.6")}
+        <!-- uret lader: lille pulserende lyn på batteri-måleren -->
+        <Group name="lader" x="244" y="272" width="24" height="24">
+            {DIM}
+            <Condition>
+                <Expressions><Expression name="lader">[BATTERY_IS_CHARGING]</Expression></Expressions>
+                <Compare expression="lader">
+                    <PartAnimatedImage x="0" y="0" width="24" height="24">
+                        <AnimatedImage resource="ic_charge" format="WEBP" />
+                        <AnimationController play="ON_VISIBLE" repeat="TRUE" />
+                    </PartAnimatedImage>
+                </Compare>
+            </Condition>
+        </Group>
 {long_slot(4, 95, 374, 260, 38, 16, mine("NextComplication", "LONG_TEXT", "NEXT_EVENT"), "Næste aftale", False)}
     </Scene>
 </WatchFace>

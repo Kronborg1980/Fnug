@@ -12,7 +12,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from make_watchface_xml import xml, TXT, DIM, BASE  # noqa: E402
+from make_watchface_xml import xml, TXT, DIM, BASE, POD_GRAD  # noqa: E402
 
 LAUNCH_APP = '<Launch target="dk.kronborg.fnug/dk.kronborg.fnug.wear.TalkActivity" />'  # tryk på Fnug = snak med ham
 
@@ -81,6 +81,12 @@ full = must('''        <PartImage x="0" y="0" width="450" height="450" name="stj
 full = must('<Stroke color="#ff8beab4" thickness="6" cap="ROUND" />', '''<Stroke color="#ff8beab4" thickness="6" cap="ROUND">
                     <SweepGradient centerX="225" centerY="225" startAngle="0" endAngle="360" colors="#ff7fe0b8 #ffffc09a #ffff9ab0" positions="0 0.5 1" />
                 </Stroke>''', full)
+# farveovergang i målernes ringe (strøm grøn→rød, batteri rød→grøn, skridt mint)
+for kind, cols in POD_GRAD.items():
+    full = full.replace(f'<Stroke color="#ff8beab4" thickness="5" cap="ROUND" /><!--pod:{kind}-->', f'''<Stroke color="#ff8beab4" thickness="5" cap="ROUND">
+                            <SweepGradient centerX="46" centerY="46" startAngle="0" endAngle="360" colors="{cols}" positions="0 0.5 1" />
+                        </Stroke>''')
+assert "<!--pod:" not in full
 # tryk på tiden → alarmer
 full = must('        <DigitalClock x="22" y="104" width="280" height="118">', '''        <Group name="tid" x="22" y="104" width="280" height="118">
             <Launch target="ALARM" />
