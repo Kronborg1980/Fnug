@@ -119,7 +119,8 @@ public class FnugWorker extends Worker {
         String title = m.optString("title", "Fnug 🐹"), text = m.optString("body", "");
         String tag = m.optString("tag", "fnug");
         int id = tag.hashCode();
-        WatchBridge.hop(ctx, title, text, tag.startsWith("cam") || tag.startsWith("news-break") ? "alert" : "happy"); // ⌚ Fnug hopper frem på uret
+        String u = m.optString("url", ""), routine = u.contains("#rutine=") ? u.substring(u.indexOf("#rutine=") + 8) : "";
+        WatchBridge.hop(ctx, title, text, tag.startsWith("cam") || tag.startsWith("news-break") ? "alert" : "happy", routine); // ⌚ Fnug hopper frem på uret
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_fnug)
             .setLargeIcon(BitmapFactory.decodeResource(ctx.getResources(), R.drawable.fnug_normal))

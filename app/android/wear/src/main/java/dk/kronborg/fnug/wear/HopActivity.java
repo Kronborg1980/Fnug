@@ -74,6 +74,24 @@ public class HopActivity extends Activity {
         body.setPadding(0, (int) (4 * dp), 0, 0);
         root.addView(body);
 
+        // Rutine der spørger "skal jeg?" → Kør direkte fra uret
+        final String routine = getIntent().getStringExtra("routine");
+        if (routine != null && !routine.isEmpty()) {
+            TextView run = new TextView(this);
+            run.setText("▶  Kør");
+            run.setTextColor(0xFF13372E);
+            run.setTextSize(15);
+            run.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            run.setGravity(Gravity.CENTER);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setColor(0xFF7FD6C2); g.setCornerRadius(22 * dp);
+            run.setBackground(g);
+            run.setPadding((int) (22 * dp), (int) (8 * dp), (int) (22 * dp), (int) (8 * dp));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = (int) (8 * dp);
+            run.setOnClickListener(v -> { RunActivity.allowGo = routine; startActivity(new android.content.Intent(this, RunActivity.class).putExtra("id", routine)); finish(); });
+            root.addView(run, lp);
+        }
         root.setOnClickListener(v -> finish());
         setContentView(root);
 
@@ -82,7 +100,7 @@ public class HopActivity extends Activity {
             if (vib != null) vib.vibrate(VibrationEffect.createWaveform(new long[]{0, 60, 90, 60}, -1));
         } catch (Exception ignored) { }
         h.removeCallbacksAndMessages(null);
-        h.postDelayed(this::finish, 10_000);
+        h.postDelayed(this::finish, routine != null && !routine.isEmpty() ? 30_000 : 10_000);
     }
 
     @Override

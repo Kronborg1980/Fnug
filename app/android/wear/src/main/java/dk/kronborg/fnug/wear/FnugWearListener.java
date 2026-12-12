@@ -27,7 +27,7 @@ public class FnugWearListener extends WearableListenerService {
         if (!"/fnug/hop".equals(ev.getPath())) return;
         try {
             JSONObject j = new JSONObject(new String(ev.getData(), StandardCharsets.UTF_8));
-            hop(j.optString("title", "Fnug"), j.optString("body", ""), j.optString("mood", "happy"));
+            hop(j.optString("title", "Fnug"), j.optString("body", ""), j.optString("mood", "happy"), j.optString("routine", ""));
         } catch (Exception ignored) { }
     }
 
@@ -47,9 +47,9 @@ public class FnugWearListener extends WearableListenerService {
         }
     }
 
-    void hop(String title, String body, String mood) {
+    void hop(String title, String body, String mood, String routine) {
         Intent i = new Intent(this, HopActivity.class)
-            .putExtra("title", title).putExtra("body", body).putExtra("mood", mood)
+            .putExtra("title", title).putExtra("body", body).putExtra("mood", mood).putExtra("routine", routine)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 1, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationManager nm = getSystemService(NotificationManager.class);

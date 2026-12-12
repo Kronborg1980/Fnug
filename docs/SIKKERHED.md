@@ -88,6 +88,7 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - Udgående IFTTT: nøglen ligger kun i Cloudflare som Secret IFTTT_KEY. Den sendes aldrig til appen eller AI'en.
 - Fnugs egne "Hvis → Så"-regler: udløsere er en fast liste (kom hjem/tog afsted, sol op/ned, billig strøm, kamera, husbatteri, sol, bil, skridt, regn, pakke, link). Hver regel har ventetid (fx kamera højst hvert 15. min, batteri én gang om dagen), så den ikke kan køre i ring.
 - Hjem/ude (Android HomeFence): én geofence om hjemmet. Kun aktiv når en tændt regel bruger den. Placeringen forlader aldrig telefonen – kun "home_enter"/"home_leave" sendes til /routines/event med app-koden. Hjemmets placering (afrundet) gemmes i KV home:loc til solnedgang/regn.
+- Rutiner fra uret: siden "Rutiner" åbner et bekræft-skærmbillede – rutinen kører først ved tryk på Kør. Fra en "skal jeg?"-besked kører Kør med det samme (det er svaret). RunActivity kører kun uden ekstra tryk, når Fnugs egen HopActivity har givet lov i samme proces – andre apps på uret kan ikke starte en rutine.
 - Pakker: læser kun afsender, emne og uddrag af fragtmails. Gemmer kun fragtfirma, butik og status (KV parcel:now/parcel:seen).
 - Fødselsdage: gaveidéer laves ud fra Fnugs hukommelse – følsomme linjer (isSensitive) sendes aldrig med.
 - Ladelog: kun kWh/kr/tider i KV (ev:session, ev:log). Ingen data om bilen ud over det.

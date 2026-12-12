@@ -25,6 +25,8 @@
         <!-- 🎤 Snak med Fnug (tryk på Fnug på urskiven) -->
         <activity android:name=".TalkActivity" android:exported="true" android:taskAffinity=".talk" android:label="Snak med Fnug"
             android:excludeFromRecents="true" android:launchMode="singleTask" />
+        <activity android:name=".RunActivity" android:exported="true" android:taskAffinity=".run" android:label="Kør rutine"
+            android:excludeFromRecents="true" android:launchMode="singleTop" />
         <activity android:name=".HopActivity" android:exported="false" android:taskAffinity=".hop"
             android:excludeFromRecents="true" android:launchMode="singleTop"
             android:showWhenLocked="true" android:turnScreenOn="true" />
@@ -91,6 +93,11 @@
             <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tile_preview_energi" />
         </service>
         <service android:name=".DayTile" android:exported="true" android:label="Fnug: Din dag" android:icon="@mipmap/ic_launcher"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tile_preview_dag" />
+        </service>
+        <service android:name=".RoutineTile" android:exported="true" android:label="Fnug: Rutiner" android:icon="@mipmap/ic_launcher"
             android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
             <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
             <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tile_preview_dag" />

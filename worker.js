@@ -2065,6 +2065,8 @@ async function widgetData(env, body = {}) {
     solar_kw: energy?.solar_kw ?? null, house_kw: energy?.house_kw ?? null, battery_pct: energy?.battery_pct ?? null,
     cheap: prices?.cheapest_2h ? `${prices.cheapest_2h.start.slice(11)}–${prices.cheapest_2h.end}` : null,
     ore: prices?.now ? Math.round(prices.now.ore) : null, level: prices?.now?.level || null,
+    // 🏡 rutiner til uret (dem man selv starter først)
+    routines: (await getRoutines(env).catch(() => [])).filter((r) => r.on).sort((a, b) => (a.when?.type === "manual" ? 0 : 1) - (b.when?.type === "manual" ? 0 : 1)).slice(0, 4).map((r) => ({ id: r.id, icon: r.icon, name: String(r.name).slice(0, 22) })),
   };
   return { now, weather: w, outfit: outfit.o, line: line.slice(0, 90), line2: chips.map((c) => c.t).join("  ·  "), chips, mood, alerts: overdue.length, watch };
 }

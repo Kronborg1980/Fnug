@@ -16,12 +16,15 @@ public final class WatchBridge {
     private WatchBridge() { }
 
     /** Fnug hopper frem på uret med beskeden */
-    public static void hop(Context ctx, String title, String body, String mood) {
+    public static void hop(Context ctx, String title, String body, String mood) { hop(ctx, title, body, mood, ""); }
+
+    /** routine = id på en rutine, der spørger "skal jeg?" – så kan den køres direkte fra uret */
+    public static void hop(Context ctx, String title, String body, String mood, String routine) {
         final Context app = ctx.getApplicationContext();
         new Thread(() -> {
             try {
                 CapabilityInfo info = Tasks.await(Wearable.getCapabilityClient(app).getCapability("fnug_watch", CapabilityClient.FILTER_REACHABLE), 5, TimeUnit.SECONDS);
-                byte[] data = new JSONObject().put("title", title).put("body", body == null ? "" : body).put("mood", mood == null ? "happy" : mood).toString().getBytes(StandardCharsets.UTF_8);
+                byte[] data = new JSONObject().put("title", title).put("body", body == null ? "" : body).put("mood", mood == null ? "happy" : mood).put("routine", routine == null ? "" : routine).toString().getBytes(StandardCharsets.UTF_8);
                 for (Node n : info.getNodes()) Tasks.await(Wearable.getMessageClient(app).sendMessage(n.getId(), "/fnug/hop", data), 5, TimeUnit.SECONDS);
             } catch (Exception ignored) { }
         }).start();
