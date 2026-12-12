@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findRoutine, describeRoutine, runRoutine } from "../routines.mjs";
+import { findRoutine, describeRoutine, runRoutine, DEFAULT_ROUTINES, cleanRoutine, saveRoutines, routineCron, routineHook, hookKey } from "../routines.mjs";
 import { evTick, evLogSummary, evLastNight, weeklyReport, dayRecordCron } from "../extras.mjs";
 
 function kv(init = {}) {
@@ -8,23 +8,27 @@ function kv(init = {}) {
   return { get: async (k) => m.get(k) ?? null, put: async (k, v) => { w++; m.set(k, v); }, delete: async (k) => m.delete(k), writes: () => w, m };
 }
 
+const LIST = DEFAULT_ROUTINES;
+const R = (id) => LIST.find((r) => r.id === id);
+
 test("rutiner: navne og ord findes", () => {
-  assert.equal(findRoutine("godnat"), "godnat");
-  assert.equal(findRoutine("jeg går i seng"), "godnat");
-  assert.equal(findRoutine("Jeg tager hjemmefra nu"), "hjemmefra");
-  assert.equal(findRoutine("dans"), null);
+  assert.equal(findRoutine(LIST, "godnat").id, "godnat");
+  assert.equal(findRoutine(LIST, "jeg går i seng").id, "godnat");
+  assert.equal(findRoutine(LIST, "Jeg tager hjemmefra nu").id, "hjemmefra");
+  assert.equal(findRoutine(LIST, "jeg er på vej hjem").id, "kommerhjem");
+  assert.equal(findRoutine(LIST, "dans"), null);
 });
 
 test("rutiner: kortet viser kun trin der er sat op", () => {
-  const c = describeRoutine("hjemmefra", {});
+  const c = describeRoutine(R("hjemmefra"), {});
   assert.equal(c.lines.length, 1);
   assert.match(c.lines[0], /Sluk alle lys/);
-  assert.equal(describeRoutine("hjemmefra", { ECOVACS_AK: "x" }).lines.length, 2);
+  assert.equal(describeRoutine(R("hjemmefra"), { ECOVACS_AK: "x" }).lines.length, 2);
 });
 
 test("rutine godnat: slukker det tændte, sætter bilen til billig strøm, viser i morgen", async () => {
   const off = [];
-  const msg = await runRoutine({ GROWATT_APP_KEY: "k" }, "godnat", {
+  const msg = await runRoutine({ GROWATT_APP_KEY: "k" }, R("godnat"), {
     allDevices: async () => ({ items: [{ name: "Stue", on: true }, { name: "Køkken", on: false }, { name: "Gang", on: true }] }),
     setDevice: async (_e, d) => off.push(d.name),
     carStatus: async () => ({ linked: true, mode: "off", charging: false }),
@@ -39,12 +43,64 @@ test("rutine godnat: slukker det tændte, sætter bilen til billig strøm, viser
 });
 
 test("rutine: en fejl stopper ikke resten", async () => {
-  const msg = await runRoutine({}, "godnat", {
+  const msg = await runRoutine({}, R("godnat"), {
     allDevices: async () => { throw new Error("Govee nede"); },
     listEvents: async () => [],
   });
   assert.match(msg, /⚠️.*Govee nede/);
   assert.match(msg, /Ingen aftaler i morgen/);
+});
+
+test("rutine: egne trin – gruppe, IFTTT, besked og indkøbsliste", async () => {
+  const calls = [];
+  const r = cleanRoutine({ name: "Kommer hjem", icon: "🏡", steps: [
+    { t: "group", group: "Stuen", on: true }, { t: "ifttt", event: "fnug hjem!" }, { t: "notify", text: "Velkommen hjem" }, { t: "shop" }, { t: "hack" },
+  ] });
+  assert.equal(r.steps.length, 4);
+  assert.equal(r.steps[1].event, "fnughjem");
+  const msg = await runRoutine({ IFTTT_KEY: "abc" }, r, {
+    findGroup: async (_e, n) => ({ name: n, members: [] }),
+    groupSet: async (_e, g, on) => `💡 ${g.name}: ${on ? "tændt" : "slukket"}`,
+    fetch: async (u) => (calls.push(u), { ok: true }),
+    shopGet: async () => [{ text: "mælk" }, { text: "brød", done: true }],
+  });
+  assert.match(msg, /Stuen: tændt/);
+  assert.equal(calls[0], "https://maker.ifttt.com/trigger/fnughjem/with/key/abc");
+  assert.match(msg, /Velkommen hjem/);
+  assert.match(msg, /Mangler: mælk$/m);
+});
+
+test("rutine: ugyldige rutiner gemmes ikke", async () => {
+  const FNUG = kv();
+  const out = await saveRoutines({ FNUG }, [{ name: "", steps: [{ t: "shop" }] }, { name: "Tom", steps: [] }, { name: "OK", steps: [{ t: "shop" }], when: { type: "time", at: "25:00" } }]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].when.type, "manual");
+});
+
+test("rutine på klokkeslæt: spørg-rutine giver én besked med link, auto kører selv", async () => {
+  const FNUG = kv();
+  const env = { FNUG, GROWATT_APP_KEY: "k" };
+  const deps = { carStatus: async () => ({ linked: true, mode: "off" }), carCommand: async () => "Lader 02–05", carUntilMs: () => 1, listEvents: async () => [] };
+  const a = await routineCron(env, { day: "2026-12-12", hm: "22:05", weekday: 6 }, deps);
+  assert.equal(a.length, 1);
+  assert.match(a[0].url, /#rutine=godnat/);
+  assert.equal((await routineCron(env, { day: "2026-12-12", hm: "22:05", weekday: 6 }, deps)).length, 0);
+  const b = await routineCron(env, { day: "2026-12-12", hm: "21:30", weekday: 6 }, deps);
+  assert.equal(b.length, 1);
+  assert.match(b[0].body, /Lader 02–05/);
+  assert.equal((await routineCron(env, { day: "2026-12-12", hm: "21:20", weekday: 6 }, deps)).length, 0);
+});
+
+test("rutine via link: kræver nøgle, højst én gang i minuttet", async () => {
+  const FNUG = kv();
+  const env = { FNUG };
+  const k = await hookKey(env);
+  assert.equal((await routineHook(env, "kommerhjem", "forkert", {})).status, 403);
+  assert.equal((await routineHook(env, "findesikke", k, {})).status, 404);
+  const ok = await routineHook(env, "kommerhjem", k, { shopGet: async () => [] });
+  assert.equal(ok.status, 200);
+  assert.match(ok.msg.url, /#rutine=kommerhjem/);
+  assert.equal((await routineHook(env, "kommerhjem", k, {})).status, 429);
 });
 
 test("ladelog: lægger kWh og pris sammen og gemmer når bilen stopper", async () => {

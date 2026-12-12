@@ -22,7 +22,7 @@ import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, a
 import { outfitFor } from "./outfit.mjs";
 import { selfTest } from "./selftest.mjs";
 import { camAdd, camSummary } from "./cam.mjs";
-import { findRoutine, describeRoutine, runRoutine } from "./routines.mjs";
+import { findRoutine, describeRoutine, runRoutine, getRoutines, saveRoutines, routineCron, routineHook, hookKey, stepText, STEP_TYPES } from "./routines.mjs";
 import { ecoConfigured, ecoStatus, ecoControl } from "./ecovacs.mjs";
 import { cleanDevice, getCalls, getSms, smsHookKey, smsIncoming, smsStored } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
@@ -47,6 +47,13 @@ export default {
       await heartbeat(env);
       await guard(env, "cron", () => runCron(env, { listEvents: (from, to) => listAllEvents(env, from, to), tools: TOOLS.map((t) => t.name) }));
       await guard(env, "mail", () => mailDigest(env));
+      // 🏡 Rutiner på klokkeslæt (fx Godnat kl. 22, billig bil-opladning)
+      await guard(env, "cron", async () => {
+        const tz = tzOf(env), now = fmtLocal(new Date(), tz);
+        const day = now.slice(0, 10), hm = now.slice(11, 16), weekday = new Date(day + "T12:00:00Z").getUTCDay();
+        const msgs = await routineCron(env, { day, hm, weekday }, routineDeps(env));
+        if (msgs.length) await pushSend(env, msgs);
+      });
       // Er en integration gået i stykker (3 fejl i træk)? Giv én besked – ikke en hver 5. minut
       const broken = await brokenToAlert(env).catch(() => []);
       if (broken.length) await pushSend(env, [{ title: "🛠️ Fnug har et problem", body: broken.map((b) => `${b.name}: ${b.msg}`).join(" · ").slice(0, 200), tag: "fnug-health", url: "./#diag" }]).catch(() => {});
@@ -72,6 +79,14 @@ export default {
         }
         const r = await smsIncoming(env, { seal, unseal }, url.searchParams.get("k"), b);
         return new Response(r.ok ? "ok" : "nej", { status: r.status });
+      }
+
+      // 🏡 Rutine via link (IFTTT, MacroDroid, Google Home …) – egen hemmelig nøgle i adressen, ikke app-koden
+      const rm = /^\/r\/([a-z0-9_-]{1,40})$/.exec(url.pathname);
+      if (rm && (req.method === "POST" || req.method === "GET")) {
+        const r = await routineHook(env, rm[1], url.searchParams.get("k"), routineDeps(env));
+        if (r.msg) { await pushSend(env, [r.msg]).catch((e) => logError(env, "push", e)); await audit(env, { kind: "handling", what: "Rutine via link: " + rm[1], why: r.msg.title, ok: true }); }
+        return new Response(r.text, { status: r.status, headers: cors });
       }
 
       const auth = await checkAuth(req, env);
@@ -179,6 +194,22 @@ export default {
           return json({ list: await shopSave(env, body.list) }, 200, cors);
         case "/shop/area":
           return json(await setShopArea(env, body.area), 200, cors);
+        // 🏡 Rutiner
+        case "/routines": {
+          const base = `${new URL(req.url).origin}/r/`;
+          const groups = (await getGroups(env)).map((g) => g.name);
+          return json({ list: await getRoutines(env), hook: { base, key: await hookKey(env, !!body.rotate) }, ifttt: !!env.IFTTT_KEY, vacuum: ecoConfigured(env), car: !!env.GROWATT_APP_KEY, groups, steps: STEP_TYPES }, 200, cors);
+        }
+        case "/routines/save":
+          return json({ list: await saveRoutines(env, body.list) }, 200, cors);
+        case "/routines/run": {
+          // Lasse trykker selv "Kør" i appen (efter et bekræft-kort) – det er hans Ja
+          const r = (await getRoutines(env)).find((x) => x.id === String(body.id || ""));
+          if (!r) return json({ error: "Ukendt rutine" }, 404, cors);
+          const message = await runRoutine(env, r, routineDeps(env));
+          await audit(env, { kind: "handling", what: "Rutine: " + r.name, why: "Trykket Kør i appen", ok: true });
+          return json({ message }, 200, cors);
+        }
         case "/selftest":
           return json(await selfTest(env, { seal, unseal }), 200, cors);
         case "/shop/stores":
@@ -1212,10 +1243,10 @@ TOOLS.push(
   },
   {
     name: "run_routine",
-    description: "Kør en rutine med flere ting på én gang. 'godnat' (sluk lys, bilen lader billigt, morgendagens første aftale) eller 'hjemmefra' (sluk lys, start robotstøvsuger). Kræver Lasses Ja.",
+    description: "Kør en af Lasses rutiner (flere ting på én gang), fx 'godnat', 'jeg tager hjemmefra', 'jeg kommer hjem' eller en han selv har lavet. name = rutinens navn eller hans ord. Kræver Lasses Ja.",
     input_schema: { type: "object", properties: {
       reason: { type: "string", description: "Kort begrundelse på dansk (én sætning). Vises på godkendelseskortet." },
-      name: { type: "string", enum: ["godnat", "hjemmefra"] },
+      name: { type: "string" },
     }, required: ["name"] },
   },
   {
@@ -1605,10 +1636,8 @@ function describeAction(name, a) {
       const txt = { cheap: `Lad når strømmen er billigst – færdig senest kl. ${carUntilLabel(a.until)}`, now: "Lad nu fra nettet (husbatteriet holder pause)", solar: "Lad med overskud fra solen", stop: "Stop opladningen" }[a.mode];
       return { icon: "🚗", title: who, lines: [txt, "Via din Growatt-app"], body: "" };
     }
-    case "run_routine": {
-      const k = findRoutine(a.name);
-      return k ? describeRoutine(k, a._env || {}) : { icon: "❓", title: "Ukendt rutine", lines: [String(a.name || "")], body: "" };
-    }
+    case "run_routine":
+      return a._routine ? describeRoutine(a._routine, a._env || {}) : { icon: "❓", title: "Ukendt rutine", lines: [String(a.name || ""), "Lav den under Indstillinger → Rutiner"], body: "" };
     case "vacuum_control":
       return { icon: "🧹", title: "Robotstøvsuger", lines: [{ start: "Start rengøring", pause: "Pause", resume: "Fortsæt rengøring", stop: "Stop", home: "Kør hjem til laderen" }[a.action] || a.action, a.robot || "Ecovacs Deebot"], body: "" };
     case "aqara_control": {
@@ -1628,10 +1657,23 @@ function describeAction(name, a) {
   return { icon: "❔", title: name, lines: [], body: "" };
 }
 
+function routineDeps(env) {
+  const tz = tzOf(env);
+  return {
+    carStatus, carCommand, carUntilMs, tz, shopGet,
+    listEvents: () => { const t = fmtLocal(new Date(Date.now() + 86400e3), tz).slice(0, 10); return listAllEvents(env, t + "T00:00", t + "T23:59"); },
+  };
+}
+
 async function queuePending(name, input, env, ctx) {
   const id = crypto.randomUUID().slice(0, 12);
   if (!["charge_car", "control_lights", "aqara_control", "vacuum_control", "run_routine"].includes(name)) {
     try { const acc = await oneAccount(env, input.account); input = { ...input, account: acc.id, _label: `${accName(acc)}${acc.email ? " · " + acc.email : ""}` }; } catch {}
+  }
+  if (name === "run_routine") { // kortet viser – og Ja kører – præcis den rutine, som den så ud nu
+    const r = findRoutine(await getRoutines(env), input.name);
+    if (!r) return { status: "ukendt_rutine", note: "Findes ikke. Lasse kan lave den under Indstillinger → Rutiner." };
+    input = { ...input, _routine: r };
   }
   await env.FNUG.put("pending:" + id, JSON.stringify({ name, input }), { expirationTtl: 86400 });
   const card = describeAction(name, { ...input, _env: env });
@@ -1726,12 +1768,8 @@ async function runConfirmed(name, input, env) {
   } else if (name === "aqara_control") {
     message = await aqaraControl(env, input);
   } else if (name === "run_routine") {
-    const k = findRoutine(input.name);
-    if (!k) throw new Error("Ukendt rutine");
-    message = await runRoutine(env, k, {
-      carStatus, carCommand, carUntilMs, tz,
-      listEvents: () => { const t = fmtLocal(new Date(Date.now() + 86400e3), tz).slice(0, 10); return listAllEvents(env, t + "T00:00", t + "T23:59"); },
-    });
+    if (!input._routine) throw new Error("Ukendt rutine");
+    message = await runRoutine(env, input._routine, routineDeps(env));
   } else if (name === "vacuum_control") {
     const r = await ecoControl(env, input);
     message = `🧹 ${r.robot} ${r.did}`;
@@ -2088,7 +2126,7 @@ Regler:
 - Alarmer: "væk mig", "sæt en alarm", "timer" → set_alarm med det samme (ingen godkendelse). "Kl. 9" om morgenen = 09:00; er klokken allerede forbi, er det i morgen – det klarer ur-appen selv.
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
-- Rutiner: "godnat", "jeg går i seng", "jeg tager hjemmefra" → run_routine (Lasse trykker Ja).
+- Rutiner: "godnat", "jeg går i seng", "jeg tager hjemmefra", "jeg kommer hjem" eller navnet på en af hans egne rutiner → run_routine (Lasse trykker Ja). Nye rutiner og IFTTT-links laver han selv under Indstillinger → Rutiner.
 - Bilens ladning bagud: "har bilen ladet i nat?", "hvad kostede det?" → get_charge_log (get_car_status er kun lige nu).
 - Svar på beskeder: "svar Maria at …" → reply_message. Find gerne beskeden med get_sms først (Messenger-beskeder ligger også der), hvis han ikke siger hvad der skal svares på.
 - Kameraer (Eufy/Aqara): "har der været nogen ved døren?", "hvad skete der i nat?" → get_camera_events. Ingen hændelser = intet registreret (eller kamera-vagten er ikke slået til under ⚙️).
