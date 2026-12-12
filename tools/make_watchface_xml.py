@@ -104,7 +104,7 @@ xml = f'''<?xml version="1.0" encoding="utf-8"?>
         </PartAnimatedImage>
 
 {round_slot(1, 54, 270, mine("PriceComplication"), "Strøm")}
-{round_slot(2, 179, 270, mine("BatteryComplication"), "Husbatteri")}
+{round_slot(2, 179, 270, '<DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" />', "Urets batteri")}
 {round_slot(3, 304, 270, '<DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" />', "Skridt")}
 {long_slot(4, 95, 374, 260, 38, 16, mine("NextComplication", "LONG_TEXT", "NEXT_EVENT"), "Næste aftale", False)}
     </Scene>
