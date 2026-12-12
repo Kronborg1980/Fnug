@@ -2199,6 +2199,7 @@ function openSettings() {
     <div class="acct"><span class="ic">🔋</span><span class="nm">Besked om batteri og bil<small>Når husbatteriet lader/er fuldt, og når bilen lader</small></span><button class="sw ${prefs.energyAlerts !== false ? "on" : ""}" id="sEnergy"></button></div>
     <div class="acct"><span class="ic">☔</span><span class="nm">Regn-varsel<small>Besked lige før det begynder at regne, hvor du er</small></span><button class="sw ${prefs.rain !== false ? "on" : ""}" id="sRain"></button></div>
     <div class="acct"><span class="ic">⚡</span><span class="nm">Billig strøm<small>Én besked når dagens billigste timer starter – start opvaskeren</small></span><button class="sw ${prefs.cheap !== false ? "on" : ""}" id="sCheap"></button></div>
+    <div class="acct"><span class="ic">👟</span><span class="nm">Rør dig<small>Påmindelse hvis det ser ud til, at du ikke når dit skridtmål (højst 2 om dagen)</small></span><button class="sw ${prefs.move !== false ? "on" : ""}" id="sMove"></button></div>
     <div class="acct"><span class="ic">📊</span><span class="nm">Ugerapport<small>Søndag kl. 19: strøm, sol, bil, skridt, søvn og kameraer</small></span><button class="sw ${prefs.weekly !== false ? "on" : ""}" id="sWeekly"></button></div>
     <div class="acct"><span class="ic">🧠</span><span class="nm">Hjernegymnastik<small>Påmindelse der åbner NeuroMatrix med 3 hurtige opgaver</small><span class="seg" id="sBrain">${[0, 1, 2, 3].map((n) => `<button data-n="${n}" class="${(prefs.brain ?? 3) === n ? "on" : ""}">${n ? n + "×" : "Fra"}</button>`).join("")}</span></span><button class="btn peach" id="sBrainGo">Start</button></div>
     <div class="acct"><span class="ic">🔔</span><span class="nm">Beskeder<small>Morgenbrief, nyheder og andre beskeder fra Fnug</small></span><button class="btn peach" id="sMsgs">Se</button></div>
@@ -2301,7 +2302,7 @@ function openSettings() {
     $("#sBrain").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
     try { await call("/settings", { brain: prefs.brain }); toast(prefs.brain ? `🧠 ${prefs.brain} gange om dagen` : "🧠 Påmindelser slået fra"); } catch (err) { toast(err.message); }
   }));
-  for (const [id, k] of [["#sRain", "rain"], ["#sCheap", "cheap"], ["#sWeekly", "weekly"]]) $(id).onclick = async (e) => {
+  for (const [id, k] of [["#sRain", "rain"], ["#sCheap", "cheap"], ["#sWeekly", "weekly"], ["#sMove", "move"]]) $(id).onclick = async (e) => {
     prefs[k] = prefs[k] === false; store.set("fnug.prefs", prefs);
     e.target.classList.toggle("on", prefs[k]);
     try { await call("/settings", { [k]: prefs[k] }); } catch (err) { toast(err.message); }

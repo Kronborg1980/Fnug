@@ -112,11 +112,13 @@ export default {
           if (body.rain !== undefined) await env.FNUG.put("set:rain", body.rain ? "on" : "off");
           if (body.cheap !== undefined) await env.FNUG.put("set:cheap", body.cheap ? "on" : "off");
           if (body.weekly !== undefined) await env.FNUG.put("set:weekly", body.weekly ? "on" : "off");
+          if (body.move !== undefined) await env.FNUG.put("set:move", body.move ? "on" : "off");
           if (body.brain !== undefined) await env.FNUG.put("set:brain", String(Math.max(0, Math.min(3, Number(body.brain) || 0))));
           return json({
             brain: Number((await env.FNUG.get("set:brain")) ?? 3),
             rain: (await env.FNUG.get("set:rain")) !== "off",
             cheap: (await env.FNUG.get("set:cheap")) !== "off",
+            move: (await env.FNUG.get("set:move")) !== "off",
             newsAlerts: (await env.FNUG.get("set:newsAlerts")) !== "off",
             mailAlerts: (await env.FNUG.get("set:mailAlerts")) !== "off",
             energyAlerts: (await env.FNUG.get("set:energyAlerts")) !== "off",

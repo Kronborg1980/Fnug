@@ -517,6 +517,7 @@ export async function runCron(env, { listEvents, tools = [] }) {
   if (everyMinutes(15)) {
     msgs.push(...((await guard(env, "weather", () => rainCron(env, { hm }))) || []));
     msgs.push(...((await guard(env, "prices", () => cheapPowerCron(env, { day, hm }))) || []));
+    msgs.push(...((await guard(env, "push", () => moveCron(env, { day, hm }))) || []));
   }
   if (everyMinutes(10) && env.GEMINI_API_KEY) msgs.push(...((await guard(env, "news", () => breakingCron(env, { day, hm }))) || []));
   if (env.GEMINI_API_KEY) msgs.push(...((await guard(env, "ai", () => weeklyIdeas(env, { day, hm, weekday: new Date(day + "T12:00:00Z").getUTCDay(), tools }))) || []));
@@ -865,6 +866,37 @@ export async function rainCron(env, { hm }, fetchImpl = fetch) {
   await env.FNUG.put("rain:sent", "1", { expirationTtl: 3 * 3600 });
   const mins = (idx + 1) * 15;
   return [{ title: "☔ Regn om lidt", body: `Det begynder at regne om ca. ${mins - 10}–${mins} min. Tag paraply eller jakke med 🐹`, tag: "rain" }];
+}
+
+// 👟 Rør dig: ved 12, 15, 18 og 20 tjekkes skridt mod dagens tempo. Højst 2 beskeder om dagen, kun med friske tal fra uret.
+const MOVE_CHECKS = ["12:00", "15:00", "18:00", "20:00"];
+export async function moveCron(env, { day, hm }, now = Date.now()) {
+  const cp = MOVE_CHECKS.find((c) => hm >= c && hm < c.slice(0, 3) + "15");
+  if (!cp) return [];
+  if ((await env.FNUG.get("set:move")) === "off") return [];
+  const sent = JSON.parse((await env.FNUG.get("move:" + day)) || "[]");
+  if (sent.length >= 2 || sent.includes(cp)) return [];
+  const h = JSON.parse((await env.FNUG.get("health:" + day)) || "null");
+  if (!h || h.steps == null || !h.at || now - h.at > 3 * 3600e3) return []; // gamle tal → hellere ingenting
+  const goal = Number(env.STEP_GOAL || 8000);
+  const steps = Number(h.steps) || 0;
+  if (steps >= goal) return [];
+  const [H, M] = hm.split(":").map(Number);
+  const frac = Math.min(1, Math.max(0, (H * 60 + M - 7 * 60) / (21.5 * 60 - 7 * 60))); // vågen dag 7–21:30
+  const late = cp === "20:00";
+  if (!late && steps >= goal * frac * 0.75) return []; // godt på vej
+  const left = goal - steps;
+  if (late && left > 7000) return []; // for meget til en aftentur – ingen dårlig samvittighed
+  await env.FNUG.put("move:" + day, JSON.stringify([...sent, cp]), { expirationTtl: 2 * 86400 });
+  const mins = Math.max(10, Math.min(60, Math.ceil(left / 100 / 5) * 5)); // ca. 100 skridt i minuttet
+  const f = (n) => n.toLocaleString("da-DK");
+  return [{
+    title: late ? "👟 En lille aftentur?" : "👟 Tid til at røre dig",
+    body: late
+      ? `Du mangler ${f(left)} skridt til dit mål. En gåtur på ca. ${mins} min, så er du i mål 🐹`
+      : `Du har ${f(steps)} af ${f(goal)} skridt. En tur på ${Math.min(mins, 20)} min hjælper godt – eller lidt trapper 🐹`,
+    tag: "move", url: "./#chat",
+  }];
 }
 
 // ⚡ Billig strøm i løbet af dagen: én besked når dagens billigste 2-timers vindue (07–23) starter
