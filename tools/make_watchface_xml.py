@@ -43,7 +43,7 @@ def long_slot(sid, x, y, w, h, size, default, name, accent):
 
 xml = f'''<?xml version="1.0" encoding="utf-8"?>
 <!-- Fnug-urskiven (Watch Face Format v1). Genereret af tools/make_watchface_xml.py – ret dér, ikke her. -->
-<WatchFace width="450" height="450" clipShape="CIRCLE">
+<WatchFace width="450" height="450">
     <Metadata key="CLOCK_TYPE" value="DIGITAL" />
     <Metadata key="PREVIEW_TIME" value="10:08:32" />
     <Scene backgroundColor="#ff07060d">
@@ -52,12 +52,10 @@ xml = f'''<?xml version="1.0" encoding="utf-8"?>
             {DIM}
             <Image resource="fnug_bg" />
         </PartImage>
-        <!-- Stjerner der flytter sig lidt, når du drejer håndleddet -->
-        <Group name="stjerner" x="-10" y="-10" width="470" height="470">
-            {DIM}
-            <Gyro x="clamp([ACCELEROMETER_ANGLE_Y], -30, 30) * 0.25" y="clamp([ACCELEROMETER_ANGLE_X], -30, 30) * 0.25" />
-            <PartImage x="0" y="0" width="470" height="470"><Image resource="stars" /></PartImage>
-        </Group>
+        <PartImage x="0" y="0" width="450" height="450" name="stjerner">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Image resource="stars" />
+        </PartImage>
 
         <!-- Ring: skridt mod dagens mål -->
         <PartDraw x="0" y="0" width="450" height="450" name="ring">
@@ -69,9 +67,7 @@ xml = f'''<?xml version="1.0" encoding="utf-8"?>
             <Variant mode="AMBIENT" target="alpha" value="110" />
             <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="0">
                 <Transform target="endAngle" value="clamp([STEP_PERCENT], 0, 100) * 3.6" />
-                <Stroke color="#ff8beab4" thickness="6" cap="ROUND">
-                    <SweepGradient centerX="225" centerY="225" startAngle="0" endAngle="360" colors="#ff7fe0b8 #ffffc09a #ffff9ab0" positions="0 0.5 1" />
-                </Stroke>
+                <Stroke color="#ff8beab4" thickness="6" cap="ROUND" />
             </Arc>
         </PartDraw>
         <!-- Sekunder: en lille glødende prik der løber rundt -->
@@ -93,19 +89,11 @@ xml = f'''<?xml version="1.0" encoding="utf-8"?>
             </Text>
         </PartText>
 
-        <!-- Fnug i 3D: lever, og lægger sig lidt med håndleddet. Sover i dvaletilstand. -->
-        <Group name="fnug" x="266" y="96" width="180" height="180" pivotX="0.5" pivotY="1">
-            <Gyro x="clamp([ACCELEROMETER_ANGLE_Y], -30, 30) * -0.2" angle="clamp([ACCELEROMETER_ANGLE_Y], -30, 30) * 0.15" />
-            <PartAnimatedImage x="0" y="0" width="180" height="180" name="fnug_lever">
-                {DIM}
-                <AnimatedImage resource="fnug_idle" format="WEBP" />
-                <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" delayRepeat="4" />
-            </PartAnimatedImage>
-            <PartImage x="0" y="0" width="180" height="180" name="fnug_sover" alpha="0">
-                <Variant mode="AMBIENT" target="alpha" value="170" />
-                <Image resource="fnug_sleep" />
-            </PartImage>
-        </Group>
+        <!-- Fnug i 3D: lever (stille i dvale) -->
+        <PartAnimatedImage x="266" y="96" width="180" height="180" name="fnug_lever">
+            <AnimatedImage resource="fnug_idle" format="WEBP" />
+            <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" delayRepeat="4" />
+        </PartAnimatedImage>
 
 {round_slot(1, 54, 270, mine("PriceComplication"), "Strøm")}
 {round_slot(2, 179, 270, mine("BatteryComplication"), "Husbatteri")}
@@ -115,4 +103,24 @@ xml = f'''<?xml version="1.0" encoding="utf-8"?>
 </WatchFace>
 '''
 open(OUT, "w").write(xml)
+
+# Test-urskive "Fnug Enkel": kun baggrund, tid, dato og et stillbillede – bruges til fejlfinding
+simple = f'''<?xml version="1.0" encoding="utf-8"?>
+<WatchFace width="450" height="450">
+    <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+    <Metadata key="PREVIEW_TIME" value="10:08:32" />
+    <Scene backgroundColor="#ff07060d">
+        <PartImage x="0" y="0" width="450" height="450" name="bg"><Image resource="fnug_bg" /></PartImage>
+        <DigitalClock x="22" y="140" width="280" height="118">
+            <TimeText x="0" y="0" width="280" height="118" format="hh:mm" align="CENTER" hourFormat="SYNC_TO_DEVICE">
+                <Font family="SYNC_TO_DEVICE" size="100" weight="NORMAL" color="#ffffffff" />
+            </TimeText>
+        </DigitalClock>
+        <PartImage x="266" y="130" width="180" height="180" name="fnug"><Image resource="fnug_sleep" /></PartImage>
+    </Scene>
+</WatchFace>
+'''
+SIMPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/android/watchface/src/enkel/res/raw/watchface.xml")
+os.makedirs(os.path.dirname(SIMPLE), exist_ok=True)
+open(SIMPLE, "w").write(simple)
 print("skrevet", OUT)

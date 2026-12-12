@@ -28,6 +28,12 @@ android {
         }
     }
     buildFeatures { buildConfig false }
+    // "fuld" = Fnug-urskiven, "enkel" = en lille test-urskive til fejlfinding (kan ligge ved siden af)
+    flavorDimensions "udgave"
+    productFlavors {
+        fuld { dimension "udgave" }
+        enkel { dimension "udgave"; applicationIdSuffix ".enkel" }
+    }
     // WebP-animationen må ikke blive "optimeret" til et stillbillede
     aaptOptions { cruncherEnabled = false }
 }

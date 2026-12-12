@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WatchFace width="450" height="450">
+    <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+    <Metadata key="PREVIEW_TIME" value="10:08:32" />
+    <Scene backgroundColor="#ff07060d">
+        <PartImage x="0" y="0" width="450" height="450" name="bg"><Image resource="fnug_bg" /></PartImage>
+        <DigitalClock x="22" y="140" width="280" height="118">
+            <TimeText x="0" y="0" width="280" height="118" format="hh:mm" align="CENTER" hourFormat="SYNC_TO_DEVICE">
+                <Font family="SYNC_TO_DEVICE" size="100" weight="NORMAL" color="#ffffffff" />
+            </TimeText>
+        </DigitalClock>
+        <PartImage x="266" y="130" width="180" height="180" name="fnug"><Image resource="fnug_sleep" /></PartImage>
+    </Scene>
+</WatchFace>
