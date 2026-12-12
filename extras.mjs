@@ -990,7 +990,18 @@ export async function dayRecordCron(env, { day, hm }, deps = {}) {
   const evs = JSON.parse((await env.FNUG.get("ev:log")) || "[]").filter((e) => Date.now() - e.end < 86400e3);
   let cam = 0;
   try { cam = JSON.parse((await env.FNUG.get("cam:events")) || "[]").filter((e) => Date.now() - e.at < 86400e3).length; } catch {}
-  const rec = { day, solar, evKwh: Math.round(evs.reduce((a, e) => a + e.kwh, 0) * 10) / 10, evKr: Math.round(evs.reduce((a, e) => a + e.kr, 0)), cam };
+  // Strøm: dagens billigste 3 timer mod spidslast 17–20 (til spareråd i ugerapporten)
+  let cheapOre = null, peakOre = null, cheapAt = null;
+  try {
+    const tz = tzOf(env);
+    const localDay = (t) => new Intl.DateTimeFormat("sv-SE", { timeZone: tz }).format(new Date(t));
+    const localH = (t) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date(t)));
+    const today = (await (deps.fetchHourlyPrices || fetchHourlyPrices)(env)).filter((h) => localDay(h.t) === day);
+    const w = cheapestWindow(today, 3);
+    const peak = today.filter((h) => localH(h.t) >= 17 && localH(h.t) < 20);
+    if (w && peak.length) { cheapOre = Math.round(ore(w.avg)); peakOre = Math.round(ore(peak.reduce((a, h) => a + h.spot, 0) / peak.length)); cheapAt = localH(w.start); }
+  } catch {}
+  const rec = { day, solar, evKwh: Math.round(evs.reduce((a, e) => a + e.kwh, 0) * 10) / 10, evKr: Math.round(evs.reduce((a, e) => a + e.kr, 0)), cam, cheapOre, peakOre, cheapAt };
   await env.FNUG.put("week:log", JSON.stringify([rec, ...log.filter((d) => d.day !== day)].slice(0, 14)));
   return [];
 }
@@ -1019,6 +1030,14 @@ export async function weeklyReport(env, day) {
   if (steps.length) { const tot = sum(steps, (h) => h.steps); const best = steps.sort((a, b) => b.steps - a.steps)[0]; items.push({ line: `👟 Skridt: ${tot.toLocaleString("da-DK")} (${Math.round(tot / steps.length).toLocaleString("da-DK")} om dagen)`, sum: `Bedste dag: ${best.steps.toLocaleString("da-DK")}` }); }
   const sleep = health.filter((h) => h.sleepMin);
   if (sleep.length) { const avg = sum(sleep, (h) => h.sleepMin) / sleep.length; items.push({ line: `😴 Søvn: ${Math.floor(avg / 60)} t ${Math.round(avg % 60)} min i snit`, sum: `${sleep.length} nætter målt` }); }
+  const pr = wk.filter((d) => d.cheapOre != null && d.peakOre != null);
+  if (pr.length >= 3) { // 💡 spareråd: opvask/vask (ca. 1,2 kWh) i de billigste timer i stedet for kl. 17–20
+    const diff = sum(pr, (d) => d.peakOre - d.cheapOre) / pr.length;
+    const perLoad = (diff * 1.2) / 100;
+    const hours = pr.map((d) => d.cheapAt).filter((h) => h != null);
+    const common = hours.sort((a, b) => hours.filter((x) => x === b).length - hours.filter((x) => x === a).length)[0];
+    if (perLoad >= 0.5) items.push({ line: `💡 Spar ca. ${perLoad.toFixed(1).replace(".", ",")} kr pr. opvask/vask`, sum: `Start den omkring kl. ${String(common).padStart(2, "0")} i stedet for kl. 17–20 – 5 gange om ugen er ca. ${Math.round(perLoad * 5)} kr` });
+  }
   const cam = sum(wk, (d) => d.cam);
   if (cam) items.push({ line: `📷 Kameraer: ${cam} hændelser`, sum: "Spørg Fnug: 'hvad skete der i weekenden?'" });
   return {

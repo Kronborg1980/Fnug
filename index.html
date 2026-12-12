@@ -314,6 +314,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .mem .add{display:flex;gap:8px;margin-top:10px}.mem .add input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;font:700 15px Nunito,sans-serif}
 .mem .empty{text-align:center;color:var(--soft);font-weight:700;padding:24px 10px}
 .newsitem{padding:10px 0;border-top:1px solid var(--line)}.newsitem:first-of-type{border-top:0}.newsitem b{display:block;font-size:15px;line-height:1.3}.newsitem p{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--ink);opacity:.9}.newsitem a{display:inline-block;margin-top:5px;font-size:13px;font-weight:800;color:var(--peach-d,#e0815a);text-decoration:none}
+.chartc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:6px 0;max-width:420px}.chartc svg{width:100%;height:140px;display:block;margin-top:6px;overflow:visible}.chartc .cmeta{display:flex;gap:14px;font-size:12px;font-weight:800;opacity:.85;margin-top:2px}.chartc .cmeta small{opacity:.6;font-weight:700}.chartc .clab{position:relative;height:16px;font-size:10.5px;opacity:.65;font-weight:700}.chartc .clab span{position:absolute;transform:translateX(-50%);white-space:nowrap}.chartc .cnote{display:block;margin-top:6px;opacity:.75}.chartc .cb{transform-origin:bottom;transform-box:fill-box;animation:cgrow .6s cubic-bezier(.2,.9,.3,1.2) both}@keyframes cgrow{from{transform:scaleY(0)}}.chartc .cl{stroke-dasharray:900;stroke-dashoffset:900;animation:cdraw 1.1s ease-out forwards}@keyframes cdraw{to{stroke-dashoffset:0}}
 .seg{display:flex;gap:4px;margin-top:6px}.seg button{border:0;background:var(--line);color:var(--ink);font:inherit;font-size:12px;font-weight:800;padding:4px 10px;border-radius:99px;cursor:pointer}.seg button.on{background:var(--mint);color:#1d3b33}
 .msgrow{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 0;color:var(--ink);font:inherit;cursor:pointer}.msgrow:first-of-type{border-top:0}.msgrow b{display:block;font-size:14px}.msgrow span{display:block;font-size:13px;color:var(--ink);opacity:.85;margin-top:2px;line-height:1.3}.msgrow small{display:block;color:var(--soft);font-weight:700;font-size:12px;margin-top:2px}
 .newsrow{display:block;text-decoration:none;color:var(--ink);padding:8px 0;border-top:1px solid var(--line);font-weight:700;font-size:14px;line-height:1.3}.newsrow:first-of-type{border-top:0}.newsrow small{display:block;color:var(--soft);font-weight:700;font-size:12px;margin-top:2px}
@@ -1245,6 +1246,7 @@ function renderItem(v) {
   if (v.type === "browser") return browserCard(v);
   if (v.type === "shop") return shopCard(v);
   if (v.type === "reply") return replyCard(v);
+  if (v.type === "chart") return chartCard(v);
   if (v.type === "app") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>${esc(v.icon || "🧠")}</span><div class="t"><b>${esc(v.title)}</b><br><small>${esc(v.sub || "")}</small></div><button>Start</button>`; d.querySelector("button").onclick = () => openApp(v.uri); return d; }
   if (v.type === "speak") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>🔊</span><div class="t">${esc(v.text)}</div><button>Igen</button>`; d.querySelector("button").onclick = () => speak(v.text, true); return d; }
   if (v.type === "action") {
@@ -1265,6 +1267,35 @@ function renderItem(v) {
 }
 /* ✍️ Svar-kort: Fnug skriver, Lasse sender selv */
 const REPLY_APPS = { messenger: ["Messenger", "com.facebook.orca"], sms: ["Beskeder", ""], whatsapp: ["WhatsApp", "com.whatsapp"] };
+function chartCard(v) {
+  const d = document.createElement("div");
+  d.className = "chartc";
+  const W = 300, H = 140, P = 6, n = v.values.length;
+  const max = Math.max(...v.values, 0), min = Math.min(...v.values, 0), span = max - min || 1;
+  const y = (x) => P + (H - 2 * P) * (1 - (x - min) / span);
+  const fmt = (x) => (Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10).toLocaleString("da-DK");
+  const bw = (W - 2 * P) / n;
+  const hi = v.values.indexOf(max), lo = v.values.indexOf(Math.min(...v.values));
+  let body = "";
+  if (v.kind === "line") {
+    const pts = v.values.map((x, i) => `${(P + bw * (i + 0.5)).toFixed(1)},${y(x).toFixed(1)}`);
+    body = `<polyline points="${P + bw / 2},${H - P} ${pts.join(" ")} ${P + bw * (n - 0.5)},${H - P}" fill="url(#cg)" stroke="none"/>
+      <polyline class="cl" points="${pts.join(" ")}" fill="none" stroke="var(--mint)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      ${[hi, lo].map((i) => `<circle cx="${P + bw * (i + 0.5)}" cy="${y(v.values[i])}" r="4" fill="${i === hi ? "var(--peach)" : "var(--mint)"}"/>`).join("")}`;
+  } else {
+    body = v.values.map((x, i) => {
+      const top = y(Math.max(x, 0)), bot = y(Math.min(x, 0));
+      return `<rect class="cb" style="animation-delay:${i * 30}ms" x="${(P + bw * i + bw * 0.15).toFixed(1)}" y="${top.toFixed(1)}" width="${(bw * 0.7).toFixed(1)}" height="${Math.max(2, bot - top).toFixed(1)}" rx="${Math.min(6, bw * 0.3).toFixed(1)}" fill="${i === hi ? "var(--peach)" : i === lo ? "var(--mint)" : "rgba(127,127,160,.45)"}"/>`;
+    }).join("");
+  }
+  const step = Math.ceil(n / 8);
+  const labels = v.labels.map((l, i) => (i % step === 0 || i === n - 1 ? `<span style="left:${((i + 0.5) / n) * 100}%">${esc(l)}</span>` : "")).join("");
+  d.innerHTML = `<b>${esc(v.title)}</b>
+    <div class="cmeta"><span>▲ ${fmt(max)} ${esc(v.unit)} <small>${esc(v.labels[hi])}</small></span><span>▼ ${fmt(Math.min(...v.values))} ${esc(v.unit)} <small>${esc(v.labels[lo])}</small></span></div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="cg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--mint)" stop-opacity=".35"/><stop offset="1" stop-color="var(--mint)" stop-opacity="0"/></linearGradient></defs>${body}</svg>
+    <div class="clab">${labels}</div>${v.note ? `<small class="cnote">${esc(v.note)}</small>` : ""}`;
+  return d;
+}
 function replyCard(v) {
   const [label, pkg] = REPLY_APPS[v.app] || REPLY_APPS.messenger;
   const d = document.createElement("div");

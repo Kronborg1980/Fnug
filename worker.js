@@ -1258,6 +1258,18 @@ TOOLS.push(
     }, required: ["name"] },
   },
   {
+    name: "show_chart",
+    description: "Vis en lille graf i chatten. Brug når et svar handler om tal over tid eller sammenligning (strømpriser, sol, skridt, søvn, bilens opladning, forbrug). Hent ALTID tallene med de andre værktøjer først – opfind aldrig tal. Højst 24 punkter.",
+    input_schema: { type: "object", properties: {
+      title: { type: "string" },
+      kind: { type: "string", enum: ["bar", "line"] },
+      labels: { type: "array", items: { type: "string" } },
+      values: { type: "array", items: { type: "number" } },
+      unit: { type: "string", description: "fx 'øre', 'kWh', 'skridt'" },
+      note: { type: "string", description: "Én kort linje under grafen" },
+    }, required: ["title", "labels", "values"] },
+  },
+  {
     name: "get_parcels",
     description: "Lasses pakker lige nu: hvilke der er på vej, kommer i dag eller kan hentes (fundet i fragtmails fra PostNord, GLS, DAO, Bring, DHL, UPS osv.). Brug ved 'hvor er min pakke?', 'kommer der pakker i dag?'.",
     input_schema: { type: "object", properties: {} },
@@ -1461,6 +1473,13 @@ async function runTool(name, input, env, ctx) {
     case "show_devices": {
       ctx.cards.push({ type: "devices", query: String(input.query || "").slice(0, 40) });
       return { ok: true, note: "Appen viser nu et kort med enhederne og deres tænd/sluk-knapper. Svar med én kort sætning (fx 'Her er dine lys – tryk for at tænde/slukke')." };
+    }
+    case "show_chart": {
+      const labels = (Array.isArray(input.labels) ? input.labels : []).slice(0, 24).map((l) => String(l).slice(0, 12));
+      const values = (Array.isArray(input.values) ? input.values : []).slice(0, labels.length).map((v) => (isFinite(v) ? Number(v) : 0));
+      if (!labels.length || values.length !== labels.length) return { error: "labels og values skal være lige lange" };
+      ctx.cards.push({ type: "chart", title: String(input.title || "").slice(0, 60), kind: input.kind === "line" ? "line" : "bar", labels, values, unit: String(input.unit || "").slice(0, 12), note: String(input.note || "").slice(0, 120) });
+      return { shown: true, hint: "Grafen vises. Svar med 1-2 korte sætninger om det vigtigste." };
     }
     case "get_parcels": {
       const list = mergeParcels(await mailSearchAll(env, PARCEL_QUERY, 20));
@@ -2167,6 +2186,7 @@ Regler:
 - Alarmer: "væk mig", "sæt en alarm", "timer" → set_alarm med det samme (ingen godkendelse). "Kl. 9" om morgenen = 09:00; er klokken allerede forbi, er det i morgen – det klarer ur-appen selv.
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
+- Grafer: når svaret er tal over tid eller en sammenligning ("hvor meget har solcellerne lavet?", "hvornår er strømmen billigst?", "mine skridt i ugen"), hent tallene og vis dem med show_chart. Ét kort svar ved siden af.
 - Pakker: "hvor er min pakke?", "kommer der noget i dag?" → get_parcels. Svar kort: fragtfirma, butik og status.
 - Rutiner: "godnat", "jeg går i seng", "jeg tager hjemmefra", "jeg kommer hjem" eller navnet på en af hans egne rutiner → run_routine (Lasse trykker Ja). Nye rutiner og IFTTT-links laver han selv under Indstillinger → Rutiner.
 - Bilens ladning bagud: "har bilen ladet i nat?", "hvad kostede det?" → get_charge_log (get_car_status er kun lige nu).
