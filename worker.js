@@ -24,6 +24,7 @@ import { selfTest } from "./selftest.mjs";
 import { camAdd, camSummary } from "./cam.mjs";
 import { findRoutine, describeRoutine, runRoutine, getRoutines, saveRoutines, routineCron, routineHook, hookKey, stepText, STEP_TYPES } from "./routines.mjs";
 import { ecoConfigured, ecoStatus, ecoControl } from "./ecovacs.mjs";
+import { birthdayCron } from "./birthdays.mjs";
 import { parcelCron, parcelsNow, mergeParcels, parcelLine, PARCEL_QUERY, PARCEL_TEXT } from "./parcels.mjs";
 import { cleanDevice, getCalls, getSms, smsHookKey, smsIncoming, smsStored } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
@@ -53,6 +54,7 @@ export default {
         const tz = tzOf(env), now = fmtLocal(new Date(), tz);
         const day = now.slice(0, 10), hm = now.slice(11, 16), weekday = new Date(day + "T12:00:00Z").getUTCDay();
         const msgs = await routineCron(env, { day, hm, weekday }, routineDeps(env));
+        msgs.push(...((await guard(env, "ai", () => birthdayCron(env, { day, hm }, { listEvents: (f, t) => listAllEvents(env, f, t), ai: env.GEMINI_API_KEY ? (p) => liteText(env, p) : null }))) || []));
         if (everyMinutes(30)) msgs.push(...((await guard(env, "gmail", () => parcelCron(env, { hm }, { mailList: (q) => mailSearchAll(env, q, 15) }))) || []));
         if (msgs.length) await pushSend(env, msgs);
       });
@@ -131,6 +133,7 @@ export default {
           if (body.weekly !== undefined) await env.FNUG.put("set:weekly", body.weekly ? "on" : "off");
           if (body.move !== undefined) await env.FNUG.put("set:move", body.move ? "on" : "off");
           if (body.parcels !== undefined) await env.FNUG.put("set:parcels", body.parcels ? "on" : "off");
+          if (body.bdays !== undefined) await env.FNUG.put("set:bdays", body.bdays ? "on" : "off");
           if (body.brain !== undefined) await env.FNUG.put("set:brain", String(Math.max(0, Math.min(3, Number(body.brain) || 0))));
           return json({
             brain: Number((await env.FNUG.get("set:brain")) ?? 3),
@@ -138,6 +141,7 @@ export default {
             cheap: (await env.FNUG.get("set:cheap")) !== "off",
             move: (await env.FNUG.get("set:move")) !== "off",
             parcels: (await env.FNUG.get("set:parcels")) !== "off",
+            bdays: (await env.FNUG.get("set:bdays")) !== "off",
             newsAlerts: (await env.FNUG.get("set:newsAlerts")) !== "off",
             mailAlerts: (await env.FNUG.get("set:mailAlerts")) !== "off",
             energyAlerts: (await env.FNUG.get("set:energyAlerts")) !== "off",
@@ -1668,6 +1672,18 @@ function describeAction(name, a) {
       return { icon: "🗑️", title: "Slet aftale", lines: [a.title, a.when, `Kalender: ${acct}`].filter(Boolean), body: "" };
   }
   return { icon: "❔", title: name, lines: [], body: "" };
+}
+
+// Kort AI-svar som tekst (billig model) – til små ting som gaveidéer
+async function liteText(env, prompt) {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.LITE_MODEL || "gemini-3.1-flash-lite"}:generateContent`, {
+    method: "POST", headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 300 } }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!r.ok) throw new Error("AI HTTP " + r.status);
+  const d = await r.json();
+  return (d.candidates?.[0]?.content?.parts || []).filter((x) => x.text && !x.thought).map((x) => x.text).join("").trim();
 }
 
 // Søg i alle Gmail-konti (bruges af pakke-sporing)
