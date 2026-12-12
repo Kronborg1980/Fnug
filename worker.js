@@ -25,6 +25,8 @@ import { camAdd, camSummary } from "./cam.mjs";
 import { findRoutine, describeRoutine, runRoutine, getRoutines, saveRoutines, routineCron, routineHook, hookKey, stepText, STEP_TYPES, EVENTS, fireEvent, eventsCron } from "./routines.mjs";
 import { ecoConfigured, ecoStatus, ecoControl } from "./ecovacs.mjs";
 import { birthdayCron } from "./birthdays.mjs";
+import { melConfigured, melList, melText, melControl, describeMel } from "./melcloud.mjs";
+import { anthConfigured, anthStatus, anthText, anthControl, describeAnth } from "./anthbot.mjs";
 import { parcelCron, parcelsNow, mergeParcels, parcelLine, PARCEL_QUERY, PARCEL_TEXT } from "./parcels.mjs";
 import { cleanDevice, getCalls, getSms, smsHookKey, smsIncoming, smsStored } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
@@ -199,6 +201,12 @@ export default {
         }
         case "/cam/events":
           return json(await camSummary(env, { hours: Math.min(72, Number(body.hours) || 24) }, (t) => fmtLocal(new Date(t), tzOf(env))), 200, cors);
+        case "/melcloud/status":
+          if (!melConfigured(env)) return json({ configured: false }, 200, cors);
+          { const r = await melList(env).then((list) => ({ list })).catch((e) => ({ error: e.message, list: [] })); return json({ configured: true, error: r.error, text: r.list.map(melText).join(" · ") }, 200, cors); }
+        case "/anthbot/status":
+          if (!anthConfigured(env)) return json({ configured: false }, 200, cors);
+          { const r = await anthStatus(env).then((list) => ({ list })).catch((e) => ({ error: e.message, list: [] })); return json({ configured: true, error: r.error, text: r.list.map(anthText).join(" · ") }, 200, cors); }
         case "/ecovacs/status":
           if (!ecoConfigured(env)) return json({ configured: false }, 200, cors);
           { const r = await ecoStatus(env).catch((e) => ({ error: e.message, robots: [] })); return json({ configured: true, error: r.error, robots: r.robots.map(({ raw, ...x }) => x) }, 200, cors); }
@@ -223,7 +231,7 @@ export default {
           const groups = (await getGroups(env)).map((g) => g.name);
           let scenes = [];
           if (await env.FNUG.get("aqara:token")) try { scenes = (await aqaraScenes(env)).scenes || []; } catch {}
-          return json({ list: await getRoutines(env), hook: { base, key: await hookKey(env, !!body.rotate) }, ifttt: !!env.IFTTT_KEY, vacuum: ecoConfigured(env), car: !!env.GROWATT_APP_KEY, energy: !!env.GROWATT_API_TOKEN, home: !!(await env.FNUG.get("home:loc")), groups, scenes: scenes.slice(0, 30).map((x) => ({ id: x.id, name: x.name })), steps: STEP_TYPES, events: EVENTS }, 200, cors);
+          return json({ list: await getRoutines(env), hook: { base, key: await hookKey(env, !!body.rotate) }, ifttt: !!env.IFTTT_KEY, vacuum: ecoConfigured(env), heat: melConfigured(env), mower: anthConfigured(env), car: !!env.GROWATT_APP_KEY, energy: !!env.GROWATT_API_TOKEN, home: !!(await env.FNUG.get("home:loc")), groups, scenes: scenes.slice(0, 30).map((x) => ({ id: x.id, name: x.name })), steps: STEP_TYPES, events: EVENTS }, 200, cors);
         }
         case "/routines/event": { // 🏡 telefonen: kom hjem / tog afsted
           const ev = String(body.event || "");
@@ -1339,6 +1347,35 @@ TOOLS.push(
     }, required: ["action"] },
   },
   {
+    name: "get_heatpump",
+    description: "Lasses Mitsubishi-varmepumpe (MELCloud): tændt/slukket, tilstand, temperatur inde/ude og hvad den er sat til. Brug ved 'hvor varmt er der?', 'kører varmepumpen?'.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
+    name: "heatpump_control",
+    description: "Styr varmepumpen (MELCloud): on, off, temp (value = grader), warmer/cooler (value = antal grader, standard 1) eller mode (value = varme, køl, affugt, blæser, auto). Kræver Lasses Ja i appen.",
+    input_schema: { type: "object", properties: {
+      reason: { type: "string", description: "Kort begrundelse på dansk (én sætning). Vises på godkendelseskortet." },
+      action: { type: "string", enum: ["on", "off", "temp", "warmer", "cooler", "mode"] },
+      value: { type: ["number", "string"] },
+      name: { type: "string", description: "Varmepumpens navn, hvis der er flere" },
+    }, required: ["action"] },
+  },
+  {
+    name: "get_mower",
+    description: "Lasses Anthbot-robotplæneklippere: klipper/lader/kører hjem, batteri og fejl. Brug ved 'hvad laver plæneklipperen?'.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
+    name: "mower_control",
+    description: "Styr Anthbot-plæneklipperen: start (klip hele plænen), pause, continue (fortsæt) eller dock (kør hjem til laderen). name = klipperens navn, tom = alle. Kræver Lasses Ja i appen.",
+    input_schema: { type: "object", properties: {
+      reason: { type: "string", description: "Kort begrundelse på dansk (én sætning). Vises på godkendelseskortet." },
+      action: { type: "string", enum: ["start", "pause", "continue", "dock"] },
+      name: { type: "string" },
+    }, required: ["action"] },
+  },
+  {
     name: "aqara_control",
     description: "Styr Aqara: tænd/sluk et stik eller en kontakt (action on/off/toggle + device), eller kør en Aqara-scene (action scene + scene). Kræver Lasses Ja i appen.",
     input_schema: { type: "object", properties: {
@@ -1465,7 +1502,7 @@ TOOLS.push(
   }
 );
 
-const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car", "control_lights", "aqara_control", "vacuum_control", "run_routine", "build_feature"]);
+const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car", "control_lights", "aqara_control", "vacuum_control", "heatpump_control", "mower_control", "run_routine", "build_feature"]);
 
 async function runTool(name, input, env, ctx) {
   const tz = tzOf(env);
@@ -1526,6 +1563,14 @@ async function runTool(name, input, env, ctx) {
     }
     case "get_camera_events":
       return camSummary(env, { hours: Math.min(72, Number(input.hours) || 12) }, (t) => fmtLocal(new Date(t), tzOf(env)));
+    case "get_heatpump": {
+      const list = await melList(env);
+      return { heatpumps: list, text: list.map(melText).join("\n") };
+    }
+    case "get_mower": {
+      const list = await anthStatus(env);
+      return { mowers: list.map(({ sn, ...x }) => x), text: list.map(anthText).join("\n") };
+    }
     case "get_vacuum": {
       const r = await ecoStatus(env, input.robot);
       return { robots: r.robots.map(({ raw, ...x }) => x) };
@@ -1705,6 +1750,10 @@ function describeAction(name, a) {
     }
     case "run_routine":
       return a._routine ? describeRoutine(a._routine, a._env || {}) : { icon: "❓", title: "Ukendt rutine", lines: [String(a.name || ""), "Lav den under Indstillinger → Rutiner"], body: "" };
+    case "heatpump_control":
+      return describeMel(a);
+    case "mower_control":
+      return describeAnth(a);
     case "vacuum_control":
       return { icon: "🧹", title: "Robotstøvsuger", lines: [{ start: "Start rengøring", pause: "Pause", resume: "Fortsæt rengøring", stop: "Stop", home: "Kør hjem til laderen" }[a.action] || a.action, a.robot || "Ecovacs Deebot"], body: "" };
     case "aqara_control": {
@@ -1753,7 +1802,7 @@ function routineDeps(env) {
 
 async function queuePending(name, input, env, ctx) {
   const id = crypto.randomUUID().slice(0, 12);
-  if (!["charge_car", "control_lights", "aqara_control", "vacuum_control", "run_routine"].includes(name)) {
+  if (!["charge_car", "control_lights", "aqara_control", "vacuum_control", "heatpump_control", "mower_control", "run_routine"].includes(name)) {
     try { const acc = await oneAccount(env, input.account); input = { ...input, account: acc.id, _label: `${accName(acc)}${acc.email ? " · " + acc.email : ""}` }; } catch {}
   }
   if (name === "run_routine") { // kortet viser – og Ja kører – præcis den rutine, som den så ud nu
@@ -1791,7 +1840,7 @@ async function executePending({ name, input }, env) {
     await audit(env, { kind: "handling", what: `${card.title}: ${(card.lines || []).slice(0, 2).join(" · ")}`, why: input.reason || "", ok: true });
     return { ok: true, message };
   } catch (e) {
-    await logError(env, name.includes("event") ? "calendar" : name === "charge_car" ? "car" : name === "control_lights" ? "lights" : name === "aqara_control" ? "aqara" : name === "vacuum_control" ? "ecovacs" : "gmail", e);
+    await logError(env, name.includes("event") ? "calendar" : name === "charge_car" ? "car" : name === "control_lights" ? "lights" : name === "aqara_control" ? "aqara" : name === "vacuum_control" ? "ecovacs" : name === "heatpump_control" ? "melcloud" : name === "mower_control" ? "anthbot" : "gmail", e);
     await audit(env, { kind: "handling", what: `${card.title} (fejlede)`, why: input.reason || "", ok: false, err: String(e.message).slice(0, 160) });
     return { ok: false, message: e.message };
   }
@@ -1856,6 +1905,11 @@ async function runConfirmed(name, input, env) {
   } else if (name === "run_routine") {
     if (!input._routine) throw new Error("Ukendt rutine");
     message = await runRoutine(env, input._routine, routineDeps(env));
+  } else if (name === "heatpump_control") {
+    const r = await melControl(env, input);
+    message = `🌡️ ${r.name} ${r.did}`;
+  } else if (name === "mower_control") {
+    message = await anthControl(env, input);
   } else if (name === "vacuum_control") {
     const r = await ecoControl(env, input);
     message = `🧹 ${r.robot} ${r.did}`;
@@ -2227,6 +2281,8 @@ Regler:
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
 - Grafer: når svaret er tal over tid eller en sammenligning ("hvor meget har solcellerne lavet?", "hvornår er strømmen billigst?", "mine skridt i ugen"), hent tallene og vis dem med show_chart. Ét kort svar ved siden af.
+- Varmepumpe (MELCloud): get_heatpump til status, heatpump_control til at styre (Lasse trykker Ja). Strømmen er billig og koldt ude? Foreslå gerne at skrue lidt op.
+- Plæneklipper (Anthbot): get_mower til status, mower_control til start/pause/hjem (Lasse trykker Ja). Regn på vej? Foreslå at sende den hjem.
 - Pakker: "hvor er min pakke?", "kommer der noget i dag?" → get_parcels. Svar kort: fragtfirma, butik og status.
 - Rutiner: "godnat", "jeg går i seng", "jeg tager hjemmefra", "jeg kommer hjem" eller navnet på en af hans egne rutiner → run_routine (Lasse trykker Ja). Nye rutiner og IFTTT-links laver han selv under Indstillinger → Rutiner.
 - Bilens ladning bagud: "har bilen ladet i nat?", "hvad kostede det?" → get_charge_log (get_car_status er kun lige nu).

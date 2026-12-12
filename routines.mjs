@@ -4,6 +4,8 @@
 import { allDevices, setDevice, findGroup, groupSet } from "./groups.mjs";
 import { ecoConfigured, ecoControl } from "./ecovacs.mjs";
 import { aqaraRunScene } from "./aqara.mjs";
+import { melConfigured, melControl } from "./melcloud.mjs";
+import { anthConfigured, anthControl } from "./anthbot.mjs";
 
 // Hvis …: det Fnug selv kan opdage. cd = hvor ofte samme regel højst må køre ("day" = én gang pr. dag)
 export const EVENTS = {
@@ -24,7 +26,7 @@ export const EVENTS = {
   link: { icon: "🔗", label: "Link (IFTTT, MacroDroid, Google Home)", cd: 60e3 },
 };
 
-export const STEP_TYPES = ["lights_off", "group", "scene", "vacuum", "car_cheap", "ifttt", "notify", "tomorrow", "shop"];
+export const STEP_TYPES = ["lights_off", "group", "scene", "vacuum", "heat", "mower", "car_cheap", "ifttt", "notify", "tomorrow", "shop"];
 
 export const DEFAULT_ROUTINES = [
   { id: "godnat", icon: "🌙", name: "Godnat", words: "godnat, sove, i seng", mode: "ask", on: true,
@@ -47,6 +49,8 @@ function cleanStep(x) {
   if (t === "group") return s(x.group, 30) ? { t, group: s(x.group, 30), on: x.on !== false } : null;
   if (t === "scene") return s(x.id, 60) ? { t, id: s(x.id, 60), name: s(x.name, 40) } : null;
   if (t === "vacuum") return { t, action: x.action === "home" ? "home" : "start" };
+  if (t === "heat") { const action = ["on", "off", "temp", "warmer", "cooler"].includes(x.action) ? x.action : "on"; const value = Number(x.value); return { t, action, ...(action === "temp" ? { value: isFinite(value) ? Math.max(10, Math.min(31, value)) : 21 } : action === "warmer" || action === "cooler" ? { value: isFinite(value) && value > 0 ? Math.min(5, value) : 1 } : {}) }; }
+  if (t === "mower") return { t, action: ["start", "pause", "dock"].includes(x.action) ? x.action : "dock" };
   if (t === "car_cheap") return { t, until: HM.test(x.until) ? x.until : "07:00" };
   if (t === "ifttt") { const ev = s(x.event, 40).replace(/[^\w-]/g, ""); return ev ? { t, event: ev } : null; }
   if (t === "notify") return s(x.text, 160) ? { t, text: s(x.text, 160) } : null;
@@ -107,6 +111,8 @@ export function stepText(x, env = {}) {
     case "group": return `💡 ${x.on ? "Tænd" : "Sluk"} ${x.group}`;
     case "scene": return `✨ Aqara-scene: ${x.name || x.id}`;
     case "vacuum": return x.action === "home" ? "🧹 Send robotstøvsugeren hjem" : "🧹 Start robotstøvsugeren";
+    case "heat": return { on: "🌡️ Tænd varmepumpen", off: "🌡️ Sluk varmepumpen", temp: `🌡️ Varmepumpen til ${x.value}°`, warmer: `🌡️ Varmepumpen ${x.value || 1}° op`, cooler: `🌡️ Varmepumpen ${x.value || 1}° ned` }[x.action];
+    case "mower": return { start: "🌱 Start plæneklipperen", pause: "🌱 Pause plæneklipperen", dock: "🌱 Send plæneklipperen hjem" }[x.action];
     case "car_cheap": return `🚗 Bilen lader på den billigste strøm inden kl. ${x.until || "07:00"}`;
     case "ifttt": return `🔗 IFTTT: ${x.event}` + (env.IFTTT_KEY ? "" : " (mangler IFTTT-nøgle)");
     case "notify": return `💬 ${x.text}`;
@@ -120,6 +126,8 @@ export function stepText(x, env = {}) {
 function usable(x, env) {
   if (x.t === "vacuum") return ecoConfigured(env);
   if (x.t === "car_cheap") return !!env.GROWATT_APP_KEY;
+  if (x.t === "heat") return melConfigured(env);
+  if (x.t === "mower") return anthConfigured(env);
   return true;
 }
 
@@ -130,7 +138,7 @@ export function describeRoutine(r, env = {}) {
 // deps: { carStatus, carCommand, carUntilMs, listEvents, tz, shopGet, fetch, allDevices, setDevice, findGroup, groupSet, ecoControl, aqaraRunScene }
 export async function runRoutine(env, r, deps = {}) {
   if (!r || !Array.isArray(r.steps)) throw new Error("Ukendt rutine");
-  const d = { allDevices, setDevice, findGroup, groupSet, ecoControl, aqaraRunScene, fetch: (...a) => fetch(...a), ...deps };
+  const d = { allDevices, setDevice, findGroup, groupSet, ecoControl, aqaraRunScene, melControl, anthControl, fetch: (...a) => fetch(...a), ...deps };
   const done = [];
   for (const x of r.steps) {
     if (!usable(x, env)) continue;
@@ -151,6 +159,11 @@ export async function runRoutine(env, r, deps = {}) {
       } else if (x.t === "vacuum") {
         const v = await d.ecoControl(env, { action: x.action });
         done.push(`🧹 ${v.robot} ${v.did}`);
+      } else if (x.t === "heat") {
+        const h = await d.melControl(env, { action: x.action, value: x.value });
+        done.push(`🌡️ ${h.name} ${h.did}`);
+      } else if (x.t === "mower") {
+        done.push(await d.anthControl(env, { action: x.action }));
       } else if (x.t === "car_cheap" && d.carStatus) {
         const st = await d.carStatus(env, {});
         if (!st.linked) continue;

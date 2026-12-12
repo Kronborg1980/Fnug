@@ -74,6 +74,13 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - Bruger Ecovacs' officielle Open Platform med en Access Key (Secret ECOVACS_AK) – aldrig Lasses kodeord.
 - Start/stop/send hjem kræver Lasses Ja (vacuum_control er en WRITE_TOOL).
 
+## Varmepumpe (MELCloud) og plæneklipper (Anthbot)
+- Begge er uofficielle forbindelser (samme vej som producentens app). Login ligger kun som Secrets i Cloudflare: MELCLOUD_EMAIL/MELCLOUD_PASSWORD og ANTHBOT_USER/ANTHBOT_PASSWORD/ANTHBOT_AREA.
+- Sessionsnøglerne gemmes krypteret (seal) i KV mel:token / anth:token og skrives kun ved nyt login.
+- Anthbot: de midlertidige AWS-nøgler til klipperen holdes kun i hukommelsen (aldrig i KV). Ingen faste nøgler fra appen i koden.
+- heatpump_control og mower_control er WRITE_TOOLS: altid kort med Ja. Rutine-trin kører kun efter Kør eller en rutine Lasse selv har sat til "Kør selv".
+- Status hentes kun når der spørges (ingen polling), så kontoen ikke bliver låst.
+
 ## Kamera-vagt (Android)
 - Ingen NotificationListener i Fnug (Play Protect blokerer det). MacroDroid sender Eufy/Aqara-beskeder som en eksplicit intent til CamWatch$Receiver.
 - Intenten skal have en hemmelig nøgle (genereres på telefonen); uden den ignoreres den.

@@ -2223,6 +2223,8 @@ function openSettings() {
     ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald<small>Fnug kan svare på "hvem ringede?" og "har jeg missede opkald?"</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
     <div class="acct"><span class="ic">🏠</span><span class="nm">Aqara<small id="sAqaraTxt">Sensorer, stik og scener</small></span><button class="btn peach" id="sAqara">Forbind</button><button class="ok-pill" id="sAqaraOk" style="display:none;border:0">Forbundet ✓</button></div>
     ${WB ? `<div class="acct"><span class="ic">📷</span><span class="nm">Kamera-vagt<small id="sCamTxt">Besked fra Fnug når Eufy- eller Aqara-kameraet ser bevægelse</small><span class="seg" id="sCamMode" style="display:none">${[["off", "Fra"], ["always", "Altid"], ["night", "Kun nat"]].map(([k, l]) => `<button data-m="${k}">${l}</button>`).join("")}</span></span><button class="btn peach" id="sCam">Opsæt</button><span class="ok-pill" id="sCamOk" style="display:none">Forbundet ✓</span></div>` : ""}
+    <div class="acct"><span class="ic">🌡️</span><span class="nm">Varmepumpe<small id="sMelTxt">Mitsubishi via MELCloud – temperatur, tænd/sluk</small></span><button class="btn peach" id="sMel">Opsæt</button><span class="ok-pill" id="sMelOk" style="display:none">Forbundet ✓</span></div>
+    <div class="acct"><span class="ic">🌱</span><span class="nm">Plæneklipper<small id="sAnthTxt">Anthbot – status, start, pause, send hjem</small></span><button class="btn peach" id="sAnth">Opsæt</button><span class="ok-pill" id="sAnthOk" style="display:none">Forbundet ✓</span></div>
     <div class="acct"><span class="ic">🧹</span><span class="nm">Robotstøvsuger<small id="sEcoTxt">Ecovacs Deebot – start, pause, send hjem</small></span><button class="btn peach" id="sEco">Opsæt</button><span class="ok-pill" id="sEcoOk" style="display:none">Forbundet ✓</span></div>
     <div class="acct"><span class="ic">💬</span><span class="nm">SMS til Fnug<small id="sSmsTxt">Via MacroDroid fra Play Butik – nye SMS</small></span><button class="btn peach" id="sSms">Opsæt</button><button class="ok-pill" id="sSmsOk" style="display:none;border:0">Forbundet ✓</button></div>
     <div class="acct"><span class="ic">🔐</span><span class="nm">Gemte logins<small>Til når Fnug bruger hjemmesider for dig</small></span><button class="btn peach" id="sLogins">Se</button></div>
@@ -2313,6 +2315,17 @@ function openSettings() {
   $("#sEco").onclick = () => { openSheet(`<h3>🧹 Ecovacs Deebot</h3><p class="sub">Ecovacs har en officiel nøgle, så Fnug aldrig skal kende dit kodeord.</p>
     <ol class="sub" style="line-height:1.6;padding-left:18px"><li>Gå til <b>open.ecovacs.com</b> på computeren og log ind med din Ecovacs-konto</li><li>Åbn <b>Service overview</b> og lav en <b>AK</b> (Access Key)</li><li>Læg den i Cloudflare → Worker → Settings → Variables som <b>Secret</b> med navnet <b>ECOVACS_AK</b></li></ol>
     <p class="sub">Send ikke nøglen i chatten. Når den er lagt ind, står der "Forbundet ✓" her.</p><div class="rowb"><button class="btn yes" id="ecoC">OK</button></div>`); $("#ecoC").onclick = closeSheet; };
+  const secretSheet = (title, intro, names, note) => { openSheet(`<h3>${title}</h3><p class="sub">${intro}</p>
+    <ol class="sub" style="line-height:1.6;padding-left:18px"><li>Åbn Cloudflare → Workers → <b>fnug</b> → Settings → Variables</li><li>Tilføj som <b>Secret</b>: ${names.map((n) => `<b>${n}</b>`).join(", ")}</li><li>Gem – så står der "Forbundet ✓" her</li></ol>
+    <p class="sub">${note} Send aldrig kodeord i chatten.</p><div class="rowb"><button class="btn yes" id="secC">OK</button></div>`); $("#secC").onclick = closeSheet; };
+  $("#sMel").onclick = () => secretSheet("🌡️ Varmepumpe (MELCloud)", "Fnug logger ind på MELCloud ligesom appen.", ["MELCLOUD_EMAIL", "MELCLOUD_PASSWORD"], "Fnug spørger altid, før den ændrer noget på varmepumpen.");
+  $("#sAnth").onclick = () => secretSheet("🌱 Plæneklipper (Anthbot)", "Fnug logger ind hos Anthbot ligesom appen. Tip: lav en ekstra Anthbot-konto og del klipperen med den – så bliver din egen app ikke logget ud.", ["ANTHBOT_USER", "ANTHBOT_PASSWORD", "ANTHBOT_AREA"], "ANTHBOT_AREA er landekoden fra login (fx 45 for Danmark, 298 for Færøerne). Uofficiel forbindelse – den kan holde op med at virke, hvis Anthbot ændrer deres app.");
+  for (const [path, btn, ok, txt] of [["/melcloud/status", "#sMel", "#sMelOk", "#sMelTxt"], ["/anthbot/status", "#sAnth", "#sAnthOk", "#sAnthTxt"]]) call(path, {}).then((r) => {
+    if (!r.configured) return;
+    if (r.error) { $(txt).textContent = "⚠️ " + r.error; return; }
+    $(btn).style.display = "none"; $(ok).style.display = "";
+    $(txt).textContent = r.text || "Ingen enheder fundet";
+  }).catch(() => {});
   call("/ecovacs/status", {}).then((r) => {
     if (!r.configured) return;
     if (r.error) { $("#sEcoTxt").textContent = r.error; return; }
@@ -2644,13 +2657,17 @@ const RT_DAYS = [[1, "Ma"], [2, "Ti"], [3, "On"], [4, "To"], [5, "Fr"], [6, "Lø
 const RT_ACTIONS = [
   ["lights_off", "💡", "Sluk alle lys"], ["group_on", "💡", "Tænd en lys-gruppe", "group"], ["group_off", "🌑", "Sluk en lys-gruppe", "group"],
   ["scene", "✨", "Kør Aqara-scene", "scene"], ["vacuum_start", "🧹", "Start støvsugeren"], ["vacuum_home", "🏠", "Send støvsugeren hjem"],
+  ["heat_on", "🌡️", "Tænd varmepumpen"], ["heat_off", "❄️", "Sluk varmepumpen"], ["heat_temp", "🌡️", "Varmepumpe til … grader", "temp"],
+  ["mower_start", "🌱", "Start plæneklipperen"], ["mower_dock", "🏡", "Send plæneklipperen hjem"],
   ["car_cheap", "🚗", "Lad bilen billigt", "time"], ["notify", "💬", "Send mig en besked", "text"], ["tomorrow", "📅", "Vis morgendagens aftale"],
   ["shop", "🛒", "Vis indkøbslisten"], ["ifttt", "🔗", "Start noget i IFTTT", "event"],
 ];
 const HF = (() => { const C = window.Capacitor; return C && ((C.Plugins && C.Plugins.HomeFence) || (C.registerPlugin ? C.registerPlugin("HomeFence") : null)); })();
 function rtStepText(x) {
   return ({ lights_off: "💡 Sluk alle lys", group: `${x.on ? "💡 Tænd" : "🌑 Sluk"} ${x.group}`, scene: `✨ ${x.name || "Aqara-scene"}`,
-    vacuum: x.action === "home" ? "🏠 Send støvsugeren hjem" : "🧹 Start støvsugeren", car_cheap: `🚗 Lad bilen billigt (klar kl. ${x.until || "07:00"})`,
+    vacuum: x.action === "home" ? "🏠 Send støvsugeren hjem" : "🧹 Start støvsugeren",
+    heat: ({ on: "🌡️ Tænd varmepumpen", off: "❄️ Sluk varmepumpen", temp: `🌡️ Varmepumpen til ${x.value}°`, warmer: `🌡️ Varmepumpen ${x.value || 1}° op`, cooler: `🌡️ Varmepumpen ${x.value || 1}° ned` })[x.action],
+    mower: ({ start: "🌱 Start plæneklipperen", pause: "🌱 Pause plæneklipperen", dock: "🏡 Send plæneklipperen hjem" })[x.action], car_cheap: `🚗 Lad bilen billigt (klar kl. ${x.until || "07:00"})`,
     ifttt: `🔗 IFTTT: ${x.event}`, notify: `💬 ${x.text}`, tomorrow: "📅 Morgendagens første aftale", shop: "🛒 Vis indkøbslisten" })[x.t] || x.t;
 }
 function rtIfText(w) {
@@ -2747,12 +2764,12 @@ function editRoutine(idx) {
     }
     if (view === "then") {
       openSheet(`<h3><span class="itThen">Så</span> …</h3><p class="sub">Hvad skal Fnug gøre?</p>
-        <div class="itGrid">${RT_ACTIONS.map(([k, ic, l]) => tile(`data-do="${k}"`, ic, l, ((k === "vacuum_start" || k === "vacuum_home") && !RT.vacuum) || (k === "car_cheap" && !RT.car) || (k === "scene" && !(RT.scenes || []).length) || ((k === "group_on" || k === "group_off") && !(RT.groups || []).length))).join("")}</div>
+        <div class="itGrid">${RT_ACTIONS.map(([k, ic, l]) => tile(`data-do="${k}"`, ic, l, ((k === "vacuum_start" || k === "vacuum_home") && !RT.vacuum) || (k === "car_cheap" && !RT.car) || (/^heat_/.test(k) && !RT.heat) || (/^mower_/.test(k) && !RT.mower) || (k === "scene" && !(RT.scenes || []).length) || ((k === "group_on" || k === "group_off") && !(RT.groups || []).length))).join("")}</div>
         <div class="rowb"><button class="btn no" id="rtBack">Tilbage</button></div>`);
       $("#sheet").querySelectorAll("[data-do]").forEach((b) => (b.onclick = () => {
         const a = RT_ACTIONS.find((x) => x[0] === b.dataset.do);
         if (a[3]) { pending = a; view = "arg"; draw(); return; }
-        r.steps.push({ lights_off: { t: "lights_off" }, vacuum_start: { t: "vacuum", action: "start" }, vacuum_home: { t: "vacuum", action: "home" }, tomorrow: { t: "tomorrow" }, shop: { t: "shop" } }[a[0]]);
+        r.steps.push({ lights_off: { t: "lights_off" }, vacuum_start: { t: "vacuum", action: "start" }, vacuum_home: { t: "vacuum", action: "home" }, heat_on: { t: "heat", action: "on" }, heat_off: { t: "heat", action: "off" }, mower_start: { t: "mower", action: "start" }, mower_dock: { t: "mower", action: "dock" }, tomorrow: { t: "tomorrow" }, shop: { t: "shop" } }[a[0]]);
         view = "main"; draw();
       }));
       $("#rtBack").onclick = () => { view = r.when ? "main" : "if"; draw(); };
@@ -2764,6 +2781,7 @@ function editRoutine(idx) {
       const field = kind === "group" ? ((RT.groups || []).length ? sel(RT.groups.map((g) => `<option>${esc(g)}</option>`).join("")) : `<p class="sub">Lav først en lys-gruppe under Enheder → ✏️ Grupper</p>`)
         : kind === "scene" ? ((RT.scenes || []).length ? sel(RT.scenes.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")) : `<p class="sub">Ingen Aqara-scener fundet</p>`)
         : kind === "time" ? `<p class="sub">Bilen skal være klar kl.</p><input id="rtArg" type="time" value="07:00">`
+        : kind === "temp" ? `<p class="sub">Grader</p><input id="rtArg" type="number" inputmode="decimal" min="10" max="31" step="0.5" value="21">`
         : kind === "event" ? `<p class="sub">Navnet på eventet i IFTTT (Webhooks)</p><input id="rtArg" placeholder="fx fnug_hjem" maxlength="40">${RT.ifttt ? "" : `<p class="sub">⚠️ Kræver IFTTT-nøgle – se 🔗 Links</p>`}`
         : `<p class="sub">Hvad skal der stå?</p><input id="rtArg" placeholder="fx Husk at tage vasketøjet ind" maxlength="160">`;
       openSheet(`<h3><span class="itThen">Så</span> ${ic} ${esc(l)}</h3>${field}<div class="rowb"><button class="btn no" id="rtBack">Tilbage</button><button class="btn yes" id="rtOk">Tilføj</button></div>`);
@@ -2773,6 +2791,7 @@ function editRoutine(idx) {
         const v = el.value.trim();
         const step = k === "group_on" ? { t: "group", group: v, on: true } : k === "group_off" ? { t: "group", group: v, on: false }
           : k === "scene" ? { t: "scene", id: v, name: el.selectedOptions?.[0]?.textContent || "" } : k === "car_cheap" ? { t: "car_cheap", until: v || "07:00" }
+          : k === "heat_temp" ? { t: "heat", action: "temp", value: Number(v) || 21 }
           : k === "ifttt" ? { t: "ifttt", event: v.replace(/[^\w-]/g, "") } : { t: "notify", text: v };
         if ((step.t === "ifttt" && !step.event) || (step.t === "notify" && !step.text) || (step.t === "group" && !step.group)) return toast("Udfyld feltet");
         r.steps.push(step); view = "main"; draw();
