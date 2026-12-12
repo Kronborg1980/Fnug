@@ -1,6 +1,12 @@
-"""Skriver urskiven (Watch Face Format v1). Kør: python3 tools/make_watchface_xml.py"""
+"""Skriver urskiverne. Kør: python3 tools/make_watchface_xml.py
+
+  stabil – Watch Face Format v1, den udgave der er bekræftet virker på Lasses ur
+  fuld   – Watch Face Format v2 (tools/make_watchface_full.py): vejr, tøj efter vejret, jubel, tryk-genveje, parallakse
+"""
 import os
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/android/watchface/src/main/res/raw/watchface.xml")
+BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/android/watchface/src")
+OUT = os.path.join(BASE, "stabil/res/raw/watchface.xml")
+os.makedirs(os.path.dirname(OUT), exist_ok=True)
 P = "dk.kronborg.fnug/dk.kronborg.fnug.wear."
 TXT = lambda size, color, tmpl, params, w="MEDIUM": f'<Font family="SYNC_TO_DEVICE" size="{size}" weight="{w}" color="{color}"><Template>{tmpl}{"".join(f"<Parameter expression=\"{p}\" />" for p in params)}</Template></Font>'
 DIM = '<Variant mode="AMBIENT" target="alpha" value="0" />'
@@ -103,30 +109,6 @@ xml = f'''<?xml version="1.0" encoding="utf-8"?>
     </Scene>
 </WatchFace>
 '''
-open(OUT, "w").write(xml)
-
-# Test-urskive "Fnug Enkel": kun baggrund, tid, dato og et stillbillede – bruges til fejlfinding
-simple = f'''<?xml version="1.0" encoding="utf-8"?>
-<WatchFace width="450" height="450">
-    <Metadata key="CLOCK_TYPE" value="DIGITAL" />
-    <Metadata key="PREVIEW_TIME" value="10:08:32" />
-    <Scene backgroundColor="#ff07060d">
-        <PartImage x="0" y="0" width="450" height="450" name="bg"><Image resource="fnug_bg" /></PartImage>
-        <DigitalClock x="22" y="140" width="280" height="118">
-            <TimeText x="0" y="0" width="280" height="118" format="hh:mm" align="CENTER" hourFormat="SYNC_TO_DEVICE">
-                <Font family="SYNC_TO_DEVICE" size="100" weight="NORMAL" color="#ffffffff" />
-            </TimeText>
-        </DigitalClock>
-        <PartImage x="266" y="130" width="180" height="180" name="fnug"><Image resource="fnug_sleep" /></PartImage>
-    </Scene>
-</WatchFace>
-'''
-import re
-nofields = re.sub(r"\s*<ComplicationSlot.*?</ComplicationSlot>\n", "\n", xml, flags=re.S)
-NOF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/android/watchface/src/udenfelter/res/raw/watchface.xml")
-os.makedirs(os.path.dirname(NOF), exist_ok=True)
-open(NOF, "w").write(nofields)
-SIMPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/android/watchface/src/enkel/res/raw/watchface.xml")
-os.makedirs(os.path.dirname(SIMPLE), exist_ok=True)
-open(SIMPLE, "w").write(simple)
-print("skrevet", OUT)
+if __name__ == "__main__":
+    open(OUT, "w").write(xml)
+    print("skrevet", OUT)

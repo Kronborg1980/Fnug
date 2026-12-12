@@ -21,12 +21,21 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Tjek urskiven (Watch Face Format-skema)
+      - name: Tjek urskiverne (Watch Face Format-skema v1 og v2)
         run: |
           pip install --quiet xmlschema
           git clone --quiet --depth 1 https://github.com/google/watchface.git /tmp/wf
-          cd /tmp/wf/third_party/wff/specification/documents/1
-          python3 -c "import xmlschema,sys; s=xmlschema.XMLSchema11('watchface.xsd'); e=list(s.iter_errors(sys.argv[1])); [print(x) for x in e[:5]]; sys.exit(1 if e else 0)" "$GITHUB_WORKSPACE/app/android/watchface/src/main/res/raw/watchface.xml" && python3 -c "import xmlschema,sys; s=xmlschema.XMLSchema11('watchface.xsd'); e=list(s.iter_errors(sys.argv[1])); sys.exit(1 if e else 0)" "$GITHUB_WORKSPACE/app/android/watchface/src/enkel/res/raw/watchface.xml"
+          cd /tmp/wf/third_party/wff/specification/documents
+          python3 - <<'PY'
+          import xmlschema, sys, os
+          ws = os.environ["GITHUB_WORKSPACE"] + "/app/android/watchface/src/"
+          bad = 0
+          for ver, f in (("1", "stabil"), ("2", "fuld")):
+              errs = list(xmlschema.XMLSchema11(ver + "/watchface.xsd").iter_errors(ws + f + "/res/raw/watchface.xml"))
+              for e in errs[:5]: print(f, e)
+              bad += len(errs)
+          sys.exit(1 if bad else 0)
+          PY
       - run: npm install
       - run: npx cap sync android
       - name: Byg APK
@@ -34,9 +43,8 @@ jobs:
       - run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk Fnug.apk
           cp android/wear/build/outputs/apk/debug/wear-debug.apk FnugUr.apk
-          cp android/watchface/build/outputs/apk/fuld/debug/watchface-fuld-debug.apk FnugUrskive.apk
-          cp android/watchface/build/outputs/apk/enkel/debug/watchface-enkel-debug.apk FnugUrskiveTest.apk
-          cp android/watchface/build/outputs/apk/udenfelter/debug/watchface-udenfelter-debug.apk FnugUrskiveUdenFelter.apk
+          cp android/watchface/build/outputs/apk/stabil/debug/watchface-stabil-debug.apk FnugUrskive.apk
+          cp android/watchface/build/outputs/apk/fuld/debug/watchface-fuld-debug.apk FnugUrskivePlus.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Fnug-apk
@@ -44,17 +52,15 @@ jobs:
             app/Fnug.apk
             app/FnugUr.apk
             app/FnugUrskive.apk
-            app/FnugUrskiveTest.apk
-            app/FnugUrskiveUdenFelter.apk
+            app/FnugUrskivePlus.apk
       - name: Udgiv som release (nem download på telefonen)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Fnug v1.0.${{ github.run_number }}
-          body: "Hent **Fnug.apk** på telefonen og installér. Tryk længe på hjemmeskærmen → Widgets → Fnug. Til uret: FnugUr.apk (appen) og FnugUrskive.apk (urskiven)."
+          body: "Hent **Fnug.apk** på telefonen og installér. Tryk længe på hjemmeskærmen → Widgets → Fnug. Til uret: FnugUr.apk (appen), FnugUrskive.apk (Fnug) og FnugUrskivePlus.apk (Fnug Plus med vejr)."
           files: |
             app/Fnug.apk
             app/FnugUr.apk
             app/FnugUrskive.apk
-            app/FnugUrskiveTest.apk
-            app/FnugUrskiveUdenFelter.apk
+            app/FnugUrskivePlus.apk

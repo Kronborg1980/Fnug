@@ -28,12 +28,11 @@ android {
         }
     }
     buildFeatures { buildConfig false }
-    // "fuld" = Fnug-urskiven, "enkel" = en lille test-urskive til fejlfinding (kan ligge ved siden af)
+    // "stabil" = Fnug (v1, virker på Lasses ur), "fuld" = Fnug Plus (v2: vejr, tøj efter vejret, tryk-genveje, parallakse)
     flavorDimensions "udgave"
     productFlavors {
-        fuld { dimension "udgave" }
-        enkel { dimension "udgave"; applicationIdSuffix ".enkel" }
-        udenfelter { dimension "udgave"; applicationIdSuffix ".udenfelter" }
+        stabil { dimension "udgave"; manifestPlaceholders = [wffVersion: "1"] }
+        fuld { dimension "udgave"; applicationIdSuffix ".plus"; manifestPlaceholders = [wffVersion: "2"] }
     }
     // WebP-animationen må ikke blive "optimeret" til et stillbillede
     aaptOptions { cruncherEnabled = false }

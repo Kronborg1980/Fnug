@@ -18,8 +18,8 @@ BIN = "/tmp/fnug3d"
 WF = os.path.join(AND, "watchface/src/main/res/drawable-nodpi")
 subprocess.run(["gcc", "-O3", "-march=native", "-ffast-math", "-o", BIN, os.path.join(ROOT, "tools/fnug3d.c"), "-lm"], check=True)
 
-def render(W, H, yaw=0, x=0, y=0, sq=0, lean=0, blink=0, aL=0, aR=0, zoom=0.78, camY=1.08, ss=3):
-    raw = subprocess.run([BIN, str(W), str(H)] + [f"{v:.4f}" for v in (yaw, x, y, sq, lean, blink, aL, aR, zoom, camY)] + [str(ss)],
+def render(W, H, yaw=0, x=0, y=0, sq=0, lean=0, blink=0, aL=0, aR=0, zoom=0.78, camY=1.08, ss=3, outfit=0, eyes=0):
+    raw = subprocess.run([BIN, str(W), str(H)] + [f"{v:.4f}" for v in (yaw, x, y, sq, lean, blink, aL, aR, zoom, camY)] + [str(ss), str(outfit), str(eyes)],
                          capture_output=True, check=True).stdout
     return Image.frombytes("RGBA", (W, H), raw)
 
@@ -73,9 +73,30 @@ def notif_pose(t):
     return dict(x=x, yaw=0.3 * (1 if x > 0 else -1) * (1 - w), aL=1.9 * w + 0.4 * w * math.sin(2 * math.pi * u * 3),
                 blink=blink_at(u, 0.5, 0.08), sq=0.05 * math.sin(2 * math.pi * u))
 
-def make_anim(n, posefn, W, H, zoom, camY, ss=3):
+def make_anim(n, posefn, W, H, zoom, camY, ss=3, outfit=0):
+    def one(i):
+        p = posefn(i / n)
+        o = p.pop("outfit", outfit)
+        return render(W, H, zoom=zoom, camY=camY, ss=ss, outfit=o, **p)
     with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as ex:
-        return list(ex.map(lambda i: render(W, H, zoom=zoom, camY=camY, ss=ss, **posefn(i / n)), range(n)))
+        return list(ex.map(one, range(n)))
+
+def sleepy_pose(t):
+    return dict(sq=0.1 + 0.07 * math.sin(2 * math.pi * t), lean=0.07 + 0.02 * math.sin(2 * math.pi * t), eyes=2)
+
+def happy_pose(t):  # jubler: hop og vinker med begge arme
+    u = (t * 2) % 1
+    h = math.sin(math.pi * min(1, max(0, (u - 0.15) / 0.7)))
+    sq = 0.6 * (1 - u / 0.15) if u < 0.15 else (0.4 * (u - 0.85) / 0.15 if u > 0.85 else -0.35 * h)
+    return dict(y=0.3 * h, sq=sq, aL=1.8 + 0.5 * math.sin(6 * math.pi * t), aR=0.8 + 0.3 * math.sin(6 * math.pi * t + 1), eyes=1)
+
+def outfit_anims(ss):
+    """Urskiven (Fnug v2): én animation pr. vejr/tøj + nat + mål nået"""
+    for name, o in (("base", 0), ("winter", 1), ("rain", 2), ("sun", 3)):
+        zoom, camY = (0.92, 1.42) if o == 2 else (0.7, 1.24)
+        save_webp(make_anim(60, idle_pose, 160, 160, zoom, camY, ss, outfit=o), os.path.join(WF, f"fnug_o_{name}.webp"), 45)
+    save_webp(make_anim(40, sleepy_pose, 160, 160, 0.7, 1.24, ss, outfit=4), os.path.join(WF, "fnug_o_night.webp"), 80)
+    save_webp(make_anim(36, happy_pose, 160, 160, 0.7, 1.3, ss, outfit=0), os.path.join(WF, "fnug_o_happy.webp"), 40)
 
 def save_webp(frames, path, ms):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -91,6 +112,8 @@ if __name__ == "__main__":
     if only in ("", "hop"):
         hop = make_anim(108, notif_pose, 420, 300, 0.66, 1.45, ss)
         save_webp(hop, os.path.join(AND, "wear/src/main/res/raw/fnug_hop.webp"), 30)
+    if only == "outfits":
+        outfit_anims(ss)
     if only:
         print("ok", only); sys.exit(0)
 

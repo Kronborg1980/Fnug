@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fnug-urskiven (Watch Face Format v2). Genereret af tools/make_watchface_full.py – ret dér, ikke her. -->
+<WatchFace width="450" height="450">
+    <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+    <Metadata key="PREVIEW_TIME" value="10:08:32" />
+    <Scene backgroundColor="#ff07060d">
+        <!-- Baggrund med glød og nordlys -->
+        <PartImage x="0" y="0" width="450" height="450" name="bg">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Image resource="fnug_bg" />
+        </PartImage>
+        <Group name="stjerner" x="0" y="0" width="450" height="450">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Gyro x="clamp([ACCELEROMETER_ANGLE_Y], -30, 30) * 0.25" y="clamp([ACCELEROMETER_ANGLE_X], -30, 30) * 0.25" />
+            <PartImage x="0" y="0" width="450" height="450"><Image resource="stars" /></PartImage>
+        </Group>
+
+        <!-- Ring: skridt mod dagens mål -->
+        <PartDraw x="0" y="0" width="450" height="450" name="ring">
+            <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="360">
+                <Stroke color="#16ffffff" thickness="6" />
+            </Arc>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="450" height="450" name="skridt">
+            <Variant mode="AMBIENT" target="alpha" value="110" />
+            <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="0">
+                <Transform target="endAngle" value="clamp([STEP_PERCENT], 0, 100) * 3.6" />
+                <Stroke color="#ff8beab4" thickness="6" cap="ROUND">
+                    <SweepGradient centerX="225" centerY="225" startAngle="0" endAngle="360" colors="#ff7fe0b8 #ffffc09a #ffff9ab0" positions="0 0.5 1" />
+                </Stroke>
+            </Arc>
+        </PartDraw>
+        <!-- Sekunder: en lille glødende prik der løber rundt -->
+        <Group name="sekunder" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Transform target="angle" value="[SECOND] * 6" />
+            <PartImage x="211" y="-2" width="28" height="28"><Image resource="sec_dot" /></PartImage>
+        </Group>
+
+        <ComplicationSlot x="75" y="54" width="300" height="44" slotId="0" supportedTypes="LONG_TEXT SHORT_TEXT EMPTY" isCustomizable="TRUE" displayName="Fnug siger">
+            <DefaultProviderPolicy defaultSystemProvider="NEXT_EVENT" defaultSystemProviderType="LONG_TEXT" primaryProvider="dk.kronborg.fnug/dk.kronborg.fnug.wear.LineComplication" primaryProviderType="LONG_TEXT" />
+            <BoundingBox x="0" y="0" width="300" height="44" />
+            <Complication type="LONG_TEXT">
+                <PartImage x="0" y="0" width="300" height="44"><Image resource="pill_bg" /></PartImage>
+                <PartImage x="14" y="9" width="4" height="26"><Image resource="accent" /></PartImage>
+                <PartText x="24" y="0" width="260" height="44"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+            </Complication>
+            <Complication type="SHORT_TEXT">
+                <PartImage x="0" y="0" width="300" height="44"><Image resource="pill_bg" /></PartImage>
+                <PartText x="16" y="0" width="268" height="44"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#ffffffff"><Template>%s %s<Parameter expression="[COMPLICATION.TITLE]" /><Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+            </Complication>
+        </ComplicationSlot>
+
+        <Group name="tid" x="22" y="104" width="280" height="118">
+            <Launch target="ALARM" />
+            <DigitalClock x="0" y="0" width="280" height="118">
+            <TimeText x="0" y="0" width="280" height="118" format="hh:mm" align="CENTER" hourFormat="24">
+                <Font family="SYNC_TO_DEVICE" size="100" weight="MEDIUM" color="#ffffffff" />
+            </TimeText>
+            </DigitalClock>
+        </Group>
+        <PartText x="22" y="218" width="190" height="34" name="dato">
+            <Launch target="CALENDAR" />
+            <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="22" weight="MEDIUM" color="#ccffffff"><Template>%s %s. %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template></Font>
+            </Text>
+        </PartText>
+
+
+        <!-- Vejret (uret henter det selv) – tryk åbner kalenderen -->
+        <Group name="vejr" x="210" y="220" width="92" height="32">
+            <Launch target="CALENDAR" />
+            <Condition>
+                <Expressions><Expression name="ok">[WEATHER.IS_AVAILABLE]</Expression></Expressions>
+                <Compare expression="ok">
+                    <Group name="vejr_ikon" x="0" y="1" width="30" height="30">
+                        <Condition>
+                            <Expressions><Expression name="w_sun">[WEATHER.CONDITION] == 1 || [WEATHER.CONDITION] == 8</Expression><Expression name="w_partly">[WEATHER.CONDITION] == 14</Expression><Expression name="w_fog">[WEATHER.CONDITION] == 3 || [WEATHER.CONDITION] == 13</Expression><Expression name="w_rain">[WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 6 || [WEATHER.CONDITION] == 12</Expression><Expression name="w_snow">[WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 10 || [WEATHER.CONDITION] == 11</Expression><Expression name="w_thunder">[WEATHER.CONDITION] == 9</Expression></Expressions>
+                            <Compare expression="w_sun"><PartImage x="0" y="0" width="30" height="30" name="ikon_sun"><Image resource="wx_sun" /></PartImage></Compare><Compare expression="w_partly"><PartImage x="0" y="0" width="30" height="30" name="ikon_partly"><Image resource="wx_partly" /></PartImage></Compare><Compare expression="w_fog"><PartImage x="0" y="0" width="30" height="30" name="ikon_fog"><Image resource="wx_fog" /></PartImage></Compare><Compare expression="w_rain"><PartImage x="0" y="0" width="30" height="30" name="ikon_rain"><Image resource="wx_rain" /></PartImage></Compare><Compare expression="w_snow"><PartImage x="0" y="0" width="30" height="30" name="ikon_snow"><Image resource="wx_snow" /></PartImage></Compare><Compare expression="w_thunder"><PartImage x="0" y="0" width="30" height="30" name="ikon_thunder"><Image resource="wx_thunder" /></PartImage></Compare>
+                            <Default><PartImage x="0" y="0" width="30" height="30" name="ikon_sky"><Image resource="wx_cloud" /></PartImage></Default>
+                        </Condition>
+                    </Group>
+                    <PartText x="34" y="0" width="58" height="32" name="grader"><Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="22" weight="MEDIUM" color="#ccffffff"><Template>%s°<Parameter expression="[WEATHER.TEMPERATURE]" /></Template></Font></Text></PartText>
+                </Compare>
+                <Default><PartImage x="0" y="1" width="30" height="30" name="intet_vejr" alpha="90"><Image resource="wx_cloud" /></PartImage></Default>
+            </Condition>
+        </Group>
+        <!-- Fnug i 3D: tøj efter vejret, sover om natten, jubler ved skridt-mål. Tryk = Fnug-appen -->
+        <Group name="fnug" x="266" y="96" width="180" height="180" pivotX="0.5" pivotY="1">
+            <Launch target="dk.kronborg.fnug/dk.kronborg.fnug.wear.MainActivity" />
+            <Gyro x="clamp([ACCELEROMETER_ANGLE_Y], -30, 30) * -0.2" angle="clamp([ACCELEROMETER_ANGLE_Y], -30, 30) * 0.15" />
+            <Condition>
+                <Expressions>
+                    <Expression name="nat">[HOUR_0_23] &gt;= 22 || [HOUR_0_23] &lt; 6</Expression>
+                    <Expression name="maal">[STEP_PERCENT] &gt;= 100</Expression>
+                    <Expression name="sne">[WEATHER.IS_AVAILABLE] &amp;&amp; ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 10 || [WEATHER.CONDITION] == 11 || [WEATHER.TEMPERATURE] &lt;= 3)</Expression>
+                    <Expression name="regn">[WEATHER.IS_AVAILABLE] &amp;&amp; ([WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 6 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 12)</Expression>
+                    <Expression name="sol">[WEATHER.IS_AVAILABLE] &amp;&amp; ([WEATHER.CONDITION] == 1 || [WEATHER.CONDITION] == 8) &amp;&amp; [WEATHER.TEMPERATURE] &gt;= 13</Expression>
+                </Expressions>
+                <Compare expression="nat"><PartAnimatedImage x="0" y="0" width="180" height="180" name="fnug_night">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <AnimatedImage resource="fnug_o_night" format="WEBP" />
+                        <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" delayRepeat="4" />
+                    </PartAnimatedImage></Compare>
+                <Compare expression="maal"><PartAnimatedImage x="0" y="0" width="180" height="180" name="fnug_happy">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <AnimatedImage resource="fnug_o_happy" format="WEBP" />
+                        <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" delayRepeat="2" />
+                    </PartAnimatedImage></Compare>
+                <Compare expression="sne"><PartAnimatedImage x="0" y="0" width="180" height="180" name="fnug_winter">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <AnimatedImage resource="fnug_o_winter" format="WEBP" />
+                        <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" delayRepeat="4" />
+                    </PartAnimatedImage></Compare>
+                <Compare expression="regn"><PartAnimatedImage x="0" y="0" width="180" height="180" name="fnug_rain">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <AnimatedImage resource="fnug_o_rain" format="WEBP" />
+                        <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" delayRepeat="4" />
+                    </PartAnimatedImage></Compare>
+                <Compare expression="sol"><PartAnimatedImage x="0" y="0" width="180" height="180" name="fnug_sun">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <AnimatedImage resource="fnug_o_sun" format="WEBP" />
+                        <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" delayRepeat="4" />
+                    </PartAnimatedImage></Compare>
+                <Default><PartAnimatedImage x="0" y="0" width="180" height="180" name="fnug_base">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <AnimatedImage resource="fnug_o_base" format="WEBP" />
+                        <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" delayRepeat="4" />
+                    </PartAnimatedImage></Default>
+            </Condition>
+            <PartImage x="0" y="0" width="180" height="180" name="fnug_sover" alpha="0">
+                <Variant mode="AMBIENT" target="alpha" value="170" />
+                <Image resource="fnug_sleep" />
+            </PartImage>
+        </Group>
+
+        <ComplicationSlot x="54" y="270" width="92" height="92" slotId="1" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" isCustomizable="TRUE" displayName="Strøm">
+            <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="dk.kronborg.fnug/dk.kronborg.fnug.wear.PriceComplication" primaryProviderType="SHORT_TEXT" />
+            <BoundingOval x="0" y="0" width="92" height="92" />
+            <Complication type="SHORT_TEXT">
+                <PartImage x="0" y="0" width="92" height="92"><Image resource="slot_bg" /></PartImage>
+                <PartText x="4" y="15" width="84" height="24"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="15" weight="MEDIUM" color="#b3ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+                <PartText x="4" y="39" width="84" height="36"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartImage x="0" y="0" width="92" height="92"><Image resource="slot_bg" /></PartImage>
+                <PartText x="4" y="15" width="84" height="24"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="15" weight="MEDIUM" color="#b3ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+                <PartText x="4" y="39" width="84" height="36"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+            </Complication>
+        </ComplicationSlot>
+
+        <ComplicationSlot x="179" y="270" width="92" height="92" slotId="2" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" isCustomizable="TRUE" displayName="Husbatteri">
+            <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="dk.kronborg.fnug/dk.kronborg.fnug.wear.BatteryComplication" primaryProviderType="SHORT_TEXT" />
+            <BoundingOval x="0" y="0" width="92" height="92" />
+            <Complication type="SHORT_TEXT">
+                <PartImage x="0" y="0" width="92" height="92"><Image resource="slot_bg" /></PartImage>
+                <PartText x="4" y="15" width="84" height="24"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="15" weight="MEDIUM" color="#b3ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+                <PartText x="4" y="39" width="84" height="36"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartImage x="0" y="0" width="92" height="92"><Image resource="slot_bg" /></PartImage>
+                <PartText x="4" y="15" width="84" height="24"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="15" weight="MEDIUM" color="#b3ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+                <PartText x="4" y="39" width="84" height="36"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+            </Complication>
+        </ComplicationSlot>
+
+        <ComplicationSlot x="304" y="270" width="92" height="92" slotId="3" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" isCustomizable="TRUE" displayName="Skridt">
+            <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" />
+            <BoundingOval x="0" y="0" width="92" height="92" />
+            <Complication type="SHORT_TEXT">
+                <PartImage x="0" y="0" width="92" height="92"><Image resource="slot_bg" /></PartImage>
+                <PartText x="4" y="15" width="84" height="24"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="15" weight="MEDIUM" color="#b3ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+                <PartText x="4" y="39" width="84" height="36"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartImage x="0" y="0" width="92" height="92"><Image resource="slot_bg" /></PartImage>
+                <PartText x="4" y="15" width="84" height="24"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="15" weight="MEDIUM" color="#b3ffffff"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+                <PartText x="4" y="39" width="84" height="36"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+            </Complication>
+        </ComplicationSlot>
+
+        <ComplicationSlot x="95" y="374" width="260" height="38" slotId="4" supportedTypes="LONG_TEXT SHORT_TEXT EMPTY" isCustomizable="TRUE" displayName="Næste aftale">
+            <DefaultProviderPolicy defaultSystemProvider="NEXT_EVENT" defaultSystemProviderType="LONG_TEXT" primaryProvider="dk.kronborg.fnug/dk.kronborg.fnug.wear.NextComplication" primaryProviderType="LONG_TEXT" />
+            <BoundingBox x="0" y="0" width="260" height="38" />
+            <Complication type="LONG_TEXT">
+                <PartImage x="0" y="0" width="260" height="38"><Image resource="pill_bg" /></PartImage>
+                
+                <PartText x="24" y="0" width="220" height="38"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="16" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+            </Complication>
+            <Complication type="SHORT_TEXT">
+                <PartImage x="0" y="0" width="260" height="38"><Image resource="pill_bg" /></PartImage>
+                <PartText x="16" y="0" width="228" height="38"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="16" weight="MEDIUM" color="#ffffffff"><Template>%s %s<Parameter expression="[COMPLICATION.TITLE]" /><Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+            </Complication>
+        </ComplicationSlot>
+
+    </Scene>
+</WatchFace>

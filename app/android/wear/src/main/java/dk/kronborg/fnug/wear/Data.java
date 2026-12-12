@@ -13,9 +13,14 @@ final class Data {
 
     static void save(Context ctx, String json) {
         ctx.getSharedPreferences(PREFS, 0).edit().putString("widget", json).putLong("at", System.currentTimeMillis()).apply();
-        for (Class<?> c : new Class<?>[]{PriceComplication.class, BatteryComplication.class, HouseComplication.class, MailComplication.class, NextComplication.class, LineComplication.class}) {
+        for (Class<?> c : new Class<?>[]{PriceComplication.class, BatteryComplication.class, HouseComplication.class, MailComplication.class, NextComplication.class, LineComplication.class, WeatherComplication.class}) {
             try { ComplicationDataSourceUpdateRequester.create(ctx, new ComponentName(ctx, c)).requestUpdateAll(); } catch (Exception ignored) { }
         }
+        // Siderne (tiles) skal også tegnes igen
+        try {
+            androidx.wear.tiles.TileService.getUpdater(ctx).requestUpdate(EnergyTile.class);
+            androidx.wear.tiles.TileService.getUpdater(ctx).requestUpdate(DayTile.class);
+        } catch (Exception ignored) { }
     }
 
     static JSONObject get(Context ctx) {

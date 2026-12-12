@@ -1920,7 +1920,15 @@ async function widgetData(env, body = {}) {
   else chips.push({ k: "cal", t: "📅 Kalender" });
   try { const sl = JSON.parse((await env.FNUG.get("shop:list")) || "[]").filter((x) => !x.done).length; if (sl) chips.push({ k: "shop", t: `🛒 ${sl}`, v: `${sl} vare${sl === 1 ? "" : "r"}`, l: "🛒 Indkøb" }); } catch {}
   const outfit = outfitFor(w, Number(String(now).slice(11, 13)));
-  return { now, weather: w, outfit: outfit.o, line: line.slice(0, 90), line2: chips.map((c) => c.t).join("  ·  "), chips, mood, alerts: overdue.length };
+  // Ekstra til uret (felter + sider): dagens næste aftaler, husk og energi
+  const watch = {
+    events: evs.slice(0, 3).map((e) => ({ t: e.start.slice(0, 10) === day ? e.start.slice(11, 16) : "i morgen " + e.start.slice(11, 16), title: String(e.title || "").slice(0, 32) })),
+    todos: rem.slice(0, 3).map((r) => String(r.text || "").slice(0, 32)),
+    solar_kw: energy?.solar_kw ?? null, house_kw: energy?.house_kw ?? null, battery_pct: energy?.battery_pct ?? null,
+    cheap: prices?.cheapest_2h ? `${prices.cheapest_2h.start.slice(11)}–${prices.cheapest_2h.end}` : null,
+    ore: prices?.now ? Math.round(prices.now.ore) : null, level: prices?.now?.level || null,
+  };
+  return { now, weather: w, outfit: outfit.o, line: line.slice(0, 90), line2: chips.map((c) => c.t).join("  ·  "), chips, mood, alerts: overdue.length, watch };
 }
 
 /* ---------------- Mail-beskeder (som Muse) ---------------- */
