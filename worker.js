@@ -24,6 +24,7 @@ import { selfTest } from "./selftest.mjs";
 import { camAdd, camSummary } from "./cam.mjs";
 import { findRoutine, describeRoutine, runRoutine, getRoutines, saveRoutines, routineCron, routineHook, hookKey, stepText, STEP_TYPES } from "./routines.mjs";
 import { ecoConfigured, ecoStatus, ecoControl } from "./ecovacs.mjs";
+import { parcelCron, parcelsNow, mergeParcels, parcelLine, PARCEL_QUERY, PARCEL_TEXT } from "./parcels.mjs";
 import { cleanDevice, getCalls, getSms, smsHookKey, smsIncoming, smsStored } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
 import { addFeedback, detectMiss, logMiss, getIdeas, dropIdea } from "./learning.mjs";
@@ -52,6 +53,7 @@ export default {
         const tz = tzOf(env), now = fmtLocal(new Date(), tz);
         const day = now.slice(0, 10), hm = now.slice(11, 16), weekday = new Date(day + "T12:00:00Z").getUTCDay();
         const msgs = await routineCron(env, { day, hm, weekday }, routineDeps(env));
+        if (everyMinutes(30)) msgs.push(...((await guard(env, "gmail", () => parcelCron(env, { hm }, { mailList: (q) => mailSearchAll(env, q, 15) }))) || []));
         if (msgs.length) await pushSend(env, msgs);
       });
       // Er en integration gået i stykker (3 fejl i træk)? Giv én besked – ikke en hver 5. minut
@@ -128,12 +130,14 @@ export default {
           if (body.cheap !== undefined) await env.FNUG.put("set:cheap", body.cheap ? "on" : "off");
           if (body.weekly !== undefined) await env.FNUG.put("set:weekly", body.weekly ? "on" : "off");
           if (body.move !== undefined) await env.FNUG.put("set:move", body.move ? "on" : "off");
+          if (body.parcels !== undefined) await env.FNUG.put("set:parcels", body.parcels ? "on" : "off");
           if (body.brain !== undefined) await env.FNUG.put("set:brain", String(Math.max(0, Math.min(3, Number(body.brain) || 0))));
           return json({
             brain: Number((await env.FNUG.get("set:brain")) ?? 3),
             rain: (await env.FNUG.get("set:rain")) !== "off",
             cheap: (await env.FNUG.get("set:cheap")) !== "off",
             move: (await env.FNUG.get("set:move")) !== "off",
+            parcels: (await env.FNUG.get("set:parcels")) !== "off",
             newsAlerts: (await env.FNUG.get("set:newsAlerts")) !== "off",
             mailAlerts: (await env.FNUG.get("set:mailAlerts")) !== "off",
             energyAlerts: (await env.FNUG.get("set:energyAlerts")) !== "off",
@@ -1250,6 +1254,11 @@ TOOLS.push(
     }, required: ["name"] },
   },
   {
+    name: "get_parcels",
+    description: "Lasses pakker lige nu: hvilke der er på vej, kommer i dag eller kan hentes (fundet i fragtmails fra PostNord, GLS, DAO, Bring, DHL, UPS osv.). Brug ved 'hvor er min pakke?', 'kommer der pakker i dag?'.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
     name: "get_charge_log",
     description: "Bilens ladelog: hvornår den har ladet, hvor mange kWh og hvad det kostede (de seneste dage). Brug til 'har bilen ladet i nat?', 'hvad kostede opladningen?'.",
     input_schema: { type: "object", properties: { days: { type: "number" } } },
@@ -1448,6 +1457,10 @@ async function runTool(name, input, env, ctx) {
     case "show_devices": {
       ctx.cards.push({ type: "devices", query: String(input.query || "").slice(0, 40) });
       return { ok: true, note: "Appen viser nu et kort med enhederne og deres tænd/sluk-knapper. Svar med én kort sætning (fx 'Her er dine lys – tryk for at tænde/slukke')." };
+    }
+    case "get_parcels": {
+      const list = mergeParcels(await mailSearchAll(env, PARCEL_QUERY, 20));
+      return { parcels: list.slice(0, 10).map((p) => ({ status: PARCEL_TEXT[p.status], carrier: p.carrier, from: p.from, subject: p.subject, date: p.date })), note: list.length ? "" : "Ingen fragtmails de sidste 5 dage" };
     }
     case "get_charge_log":
       return evLogSummary(env, { days: Math.min(30, Number(input.days) || 7) });
@@ -1655,6 +1668,13 @@ function describeAction(name, a) {
       return { icon: "🗑️", title: "Slet aftale", lines: [a.title, a.when, `Kalender: ${acct}`].filter(Boolean), body: "" };
   }
   return { icon: "❔", title: name, lines: [], body: "" };
+}
+
+// Søg i alle Gmail-konti (bruges af pakke-sporing)
+async function mailSearchAll(env, query, max = 10) {
+  const out = [];
+  for (const acc of await accountsList(env)) if (acc.type === "google") out.push(...(await gmailList(env, acc, { query, max }).catch((e) => { logError(env, "gmail", e); return []; })));
+  return out;
 }
 
 function routineDeps(env) {
@@ -1958,6 +1978,11 @@ async function widgetData(env, body = {}) {
   const nextEv = evs.find((e) => String(e.start).length > 10);
   if (nextEv) chips.unshift({ k: "cal", t: `📅 ${nextEv.start.slice(0, 10) === day ? "" : "i morgen "}${nextEv.start.slice(11, 16)} ${String(nextEv.title || "").slice(0, 18)}`.replace("  ", " ") });
   else chips.push({ k: "cal", t: "📅 Kalender" });
+  try { // 📦 pakker fra fragtmails
+    const pl = (await parcelsNow(env)).list;
+    const hot = pl.filter((p) => p.status === "today" || p.status === "pickup");
+    if (pl.length) chips.push({ k: "parcel", t: `📦 ${hot.length ? hot.length + " " + (hot.some((p) => p.status === "pickup") ? "at hente" : "i dag") : pl.length + " på vej"}`, v: hot.length ? `${hot.length} ${hot.some((p) => p.status === "pickup") ? "at hente" : "i dag"}` : `${pl.length} på vej`, l: "📦 Pakker", tone: hot.length ? "accent" : "" });
+  } catch {}
   try { const sl = JSON.parse((await env.FNUG.get("shop:list")) || "[]").filter((x) => !x.done).length; if (sl) chips.push({ k: "shop", t: `🛒 ${sl}`, v: `${sl} vare${sl === 1 ? "" : "r"}`, l: "🛒 Indkøb" }); } catch {}
   const outfit = outfitFor(w, Number(String(now).slice(11, 13)));
   // Ekstra til uret (felter + sider): dagens næste aftaler, husk og energi
@@ -2126,6 +2151,7 @@ Regler:
 - Alarmer: "væk mig", "sæt en alarm", "timer" → set_alarm med det samme (ingen godkendelse). "Kl. 9" om morgenen = 09:00; er klokken allerede forbi, er det i morgen – det klarer ur-appen selv.
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
+- Pakker: "hvor er min pakke?", "kommer der noget i dag?" → get_parcels. Svar kort: fragtfirma, butik og status.
 - Rutiner: "godnat", "jeg går i seng", "jeg tager hjemmefra", "jeg kommer hjem" eller navnet på en af hans egne rutiner → run_routine (Lasse trykker Ja). Nye rutiner og IFTTT-links laver han selv under Indstillinger → Rutiner.
 - Bilens ladning bagud: "har bilen ladet i nat?", "hvad kostede det?" → get_charge_log (get_car_status er kun lige nu).
 - Svar på beskeder: "svar Maria at …" → reply_message. Find gerne beskeden med get_sms først (Messenger-beskeder ligger også der), hvis han ikke siger hvad der skal svares på.
