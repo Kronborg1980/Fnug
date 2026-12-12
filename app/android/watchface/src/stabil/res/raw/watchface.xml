@@ -63,7 +63,7 @@
         <PartAnimatedImage x="266" y="96" width="180" height="180" name="fnug_lever">
             <Launch target="dk.kronborg.fnug/dk.kronborg.fnug.wear.TalkActivity" />
             <AnimatedImage resource="fnug_idle" format="WEBP" />
-            <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" delayRepeat="4" />
+            <AnimationController play="ON_VISIBLE" repeat="TRUE" delayRepeat="4" />
         </PartAnimatedImage>
 
         <ComplicationSlot x="54" y="270" width="92" height="92" slotId="1" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" isCustomizable="TRUE" displayName="Strøm">

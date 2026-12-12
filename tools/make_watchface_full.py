@@ -19,9 +19,10 @@ LAUNCH_APP = '<Launch target="dk.kronborg.fnug/dk.kronborg.fnug.wear.TalkActivit
 
 def anim(name):
     return f'''<PartAnimatedImage x="0" y="0" width="180" height="180" name="fnug_{name}">
+                        {LAUNCH_APP}
                         {DIM}
                         <AnimatedImage resource="fnug_o_{name}" format="WEBP" />
-                        <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" delayRepeat="{2 if name == "happy" else 4}" />
+                        <AnimationController play="ON_VISIBLE" repeat="TRUE" delayRepeat="{2 if name == "happy" else 4}" />
                     </PartAnimatedImage>'''
 
 
@@ -95,7 +96,6 @@ a = full.index('        <!-- Fnug i 3D')
 b = full.index('</PartAnimatedImage>', a) + len('</PartAnimatedImage>')
 full = full[:a] + WEATHER + f'''        <!-- Fnug i 3D: tøj efter vejret, sover om natten, jubler ved skridt-mål. Tryk = snak med Fnug -->
         <Group name="fnug" x="266" y="96" width="180" height="180" pivotX="0.5" pivotY="1">
-            {LAUNCH_APP}
             <Gyro x="clamp([ACCELEROMETER_ANGLE_Y], -30, 30) * -0.2" angle="clamp([ACCELEROMETER_ANGLE_Y], -30, 30) * 0.15" />
             {FNUG_LOGIC}
             <PartImage x="0" y="0" width="180" height="180" name="fnug_sover" alpha="0">
