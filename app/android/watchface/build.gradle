@@ -19,7 +19,15 @@ android {
             keyPassword "android"
         }
     }
-    buildTypes { debug { signingConfig signingConfigs.debug } }
+    // Urskiver i Watch Face Format må ikke indeholde kode – R8 fjerner den lille kodefil, som Android ellers lægger med
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+            minifyEnabled true
+            shrinkResources false
+        }
+    }
+    buildFeatures { buildConfig false }
     // WebP-animationen må ikke blive "optimeret" til et stillbillede
     aaptOptions { cruncherEnabled = false }
 }
