@@ -43,7 +43,6 @@ jobs:
       - run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk Fnug.apk
           cp android/wear/build/outputs/apk/debug/wear-debug.apk FnugUr.apk
-          cp android/watchface/build/outputs/apk/stabil/debug/watchface-stabil-debug.apk FnugUrskive.apk
           cp android/watchface/build/outputs/apk/fuld/debug/watchface-fuld-debug.apk FnugUrskivePlus.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -51,16 +50,14 @@ jobs:
           path: |
             app/Fnug.apk
             app/FnugUr.apk
-            app/FnugUrskive.apk
             app/FnugUrskivePlus.apk
       - name: Udgiv som release (nem download på telefonen)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Fnug v1.0.${{ github.run_number }}
-          body: "Hent **Fnug.apk** på telefonen og installér. Tryk længe på hjemmeskærmen → Widgets → Fnug. Til uret: FnugUr.apk (appen), FnugUrskive.apk (Fnug) og FnugUrskivePlus.apk (Fnug Plus med vejr)."
+          body: "Hent **Fnug.apk** på telefonen og installér. Tryk længe på hjemmeskærmen → Widgets → Fnug. Til uret: FnugUr.apk (appen) og FnugUrskivePlus.apk (urskiven Fnug Plus)."
           files: |
             app/Fnug.apk
             app/FnugUr.apk
-            app/FnugUrskive.apk
             app/FnugUrskivePlus.apk
