@@ -11,7 +11,7 @@
 import {
   getReminders, addReminder, updateReminder, deleteReminder, openReminders,
   priceSummary, houseEnergy, pushKey, pushSubscribe, pushSend, runCron, githubOverview, youtubeSearch,
-  carStatus, carCommand, inboxGet, hasListeners, tideTimes, evLogSummary,
+  carStatus, carCommand, inboxGet, hasListeners, tideTimes, evLogSummary, weeklyReport,
 } from "./extras.mjs";
 import { fetchNews, newsBrief } from "./news.mjs";
 import { controlLights } from "./lights.mjs";
@@ -202,6 +202,8 @@ export default {
           return json({ list: await shopSave(env, body.list) }, 200, cors);
         case "/shop/area":
           return json(await setShopArea(env, body.area), 200, cors);
+        case "/week":
+          return json(await weeklyReport(env, fmtLocal(new Date(), tzOf(env)).slice(0, 10)), 200, cors);
         // 🏡 Rutiner
         case "/routines": {
           const base = `${new URL(req.url).origin}/r/`;
@@ -1987,9 +1989,16 @@ async function widgetData(env, body = {}) {
   const laterToday = rem.filter((r) => !r.overdue && r.due && r.due.slice(0, 10) === day);
   let line = "", mood = "normal";
   const night = hour >= 23 || hour < 6;
+  // 🐹 Fnugs humør: jubler ved skridt-mål, er lidt træt med dig efter en kort nat
+  let hl = null; try { hl = JSON.parse((await env.FNUG.get("health:" + day)) || "null"); } catch {}
+  const goal = Number(env.STEP_GOAL || 8000);
+  const goalHit = hl && hl.steps >= goal;
+  const shortNight = hl && hl.sleepMin && hl.sleepMin < 6 * 60 && hour < 13;
   if (overdue.length) { line = `Har du glemt: ${overdue[0].text}? 👀`; mood = "alert"; }
   else if (evs[0] && mins(evs[0].start) <= 180) { line = `${evs[0].title} om ${rel(mins(evs[0].start))}`; mood = "happy"; }
   else if (night) { line = `Godnat ${name} 🌙 Jeg passer på dagen i morgen`; mood = "sleepy"; }
+  else if (goalHit && hour >= 12) { line = `🎉 ${hl.steps.toLocaleString("da-DK")} skridt – du nåede målet!`; mood = "happy"; }
+  else if (shortNight) { line = `Kun ${Math.floor(hl.sleepMin / 60)} t ${hl.sleepMin % 60} min søvn – tag den med ro i dag 😴`; mood = "sleepy"; }
   else if (laterToday[0]) line = `Husk: ${laterToday[0].text} kl. ${laterToday[0].due.slice(11)}`;
   else if (energy && energy.solar_kw > 1.5) { line = `Solen giver ${energy.solar_kw} kW – godt tidspunkt at vaske ☀️`; mood = "happy"; }
   else if (prices?.now?.level === "billig") { line = `Billig strøm lige nu ⚡ ${prices.now.ore} øre`; mood = "happy"; }

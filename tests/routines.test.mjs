@@ -164,3 +164,8 @@ test("ugerapport: spareråd når de billige timer er tydeligt billigere end kl. 
   assert.match(tip.line, /1,8 kr/);
   assert.match(tip.sum, /kl\. 03/);
 });
+
+test("ugerapport: beskeden åbner ugens story", async () => {
+  const r = await weeklyReport({ FNUG: kv() }, "2026-12-13");
+  assert.equal(r.url, "./#uge");
+});

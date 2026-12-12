@@ -1043,7 +1043,7 @@ export async function weeklyReport(env, day) {
   return {
     title: "📊 Din uge med Fnug",
     body: items.length ? items.map((i) => i.line).join("\n") : "Ikke nok data endnu – næste søndag har jeg mere 🐹",
-    tag: "weekly", url: "./", items,
+    tag: "weekly", url: "./#uge", items,
   };
 }
 
