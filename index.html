@@ -2312,14 +2312,9 @@ function openSettings() {
     $("#sCamOk").onclick = openCam;
     camRefresh();
   }
-  $("#sEco").onclick = () => { openSheet(`<h3>🧹 Ecovacs Deebot</h3><p class="sub">Ecovacs har en officiel nøgle, så Fnug aldrig skal kende dit kodeord.</p>
-    <ol class="sub" style="line-height:1.6;padding-left:18px"><li>Gå til <b>open.ecovacs.com</b> på computeren og log ind med din Ecovacs-konto</li><li>Åbn <b>Service overview</b> og lav en <b>AK</b> (Access Key)</li><li>Læg den i Cloudflare → Worker → Settings → Variables som <b>Secret</b> med navnet <b>ECOVACS_AK</b></li></ol>
-    <p class="sub">Send ikke nøglen i chatten. Når den er lagt ind, står der "Forbundet ✓" her.</p><div class="rowb"><button class="btn yes" id="ecoC">OK</button></div>`); $("#ecoC").onclick = closeSheet; };
-  const secretSheet = (title, intro, names, note) => { openSheet(`<h3>${title}</h3><p class="sub">${intro}</p>
-    <ol class="sub" style="line-height:1.6;padding-left:18px"><li>Åbn Cloudflare → Workers → <b>fnug</b> → Settings → Variables</li><li>Tilføj som <b>Secret</b>: ${names.map((n) => `<b>${n}</b>`).join(", ")}</li><li>Gem – så står der "Forbundet ✓" her</li></ol>
-    <p class="sub">${note} Send aldrig kodeord i chatten.</p><div class="rowb"><button class="btn yes" id="secC">OK</button></div>`); $("#secC").onclick = closeSheet; };
-  $("#sMel").onclick = () => secretSheet("🌡️ Varmepumpe (MELCloud)", "Fnug logger ind på MELCloud ligesom appen.", ["MELCLOUD_EMAIL", "MELCLOUD_PASSWORD"], "Fnug spørger altid, før den ændrer noget på varmepumpen.");
-  $("#sAnth").onclick = () => secretSheet("🌱 Plæneklipper (Anthbot)", "Fnug logger ind hos Anthbot ligesom appen. Tip: lav en ekstra Anthbot-konto og del klipperen med den – så bliver din egen app ikke logget ud.", ["ANTHBOT_USER", "ANTHBOT_PASSWORD", "ANTHBOT_AREA"], "ANTHBOT_AREA er landekoden fra login (fx 45 for Danmark, 298 for Færøerne). Uofficiel forbindelse – den kan holde op med at virke, hvis Anthbot ændrer deres app.");
+  $("#sEco").onclick = () => openLogin("ecovacs", "/ecovacs/status", "Lav en <b>AK</b> (Access Key) på <b>open.ecovacs.com</b> → Service overview, og indsæt den her. Så skal Fnug aldrig kende dit Ecovacs-kodeord.");
+  $("#sMel").onclick = $("#sMelOk").onclick = () => openLogin("melcloud", "/melcloud/status", "Samme login som i MELCloud-appen. Fnug spørger altid, før den ændrer noget.");
+  $("#sAnth").onclick = $("#sAnthOk").onclick = () => openLogin("anthbot", "/anthbot/status", "Tip: lav en ekstra Anthbot-konto og del klipperne med den – så bliver din egen app ikke logget ud. Landekoden er den, du vælger ved login i Anthbot-appen.");
   for (const [path, btn, ok, txt] of [["/melcloud/status", "#sMel", "#sMelOk", "#sMelTxt"], ["/anthbot/status", "#sAnth", "#sAnthOk", "#sAnthTxt"]]) call(path, {}).then((r) => {
     if (!r.configured) return;
     if (r.error) { $(txt).textContent = "⚠️ " + r.error; return; }
@@ -2651,6 +2646,45 @@ setTimeout(checkAppUpdate, 1500);
 setInterval(checkAppUpdate, 3 * 3600e3);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkAppUpdate(); });
 
+/* ================= 🔐 Logins i appen ================= */
+// Skrives her, krypteres i Fnugs backend og vises aldrig igen. testPath = status-kald der viser om det virker.
+async function openLogin(service, testPath, intro = "") {
+  let st;
+  try { st = await call("/creds", {}); } catch (e) { return toast(e.message); }
+  const sv = st.services[service];
+  if (!sv) return toast("Ukendt");
+  const secret = (k) => /PASSWORD|_KEY|_AK$/.test(k);
+  openSheet(`<h3>🔐 ${esc(sv.label)}</h3>${intro ? `<p class="sub">${intro}</p>` : ""}
+    ${sv.set ? `<p class="sub">✅ Login er gemt${sv.user ? " (" + esc(sv.user) + ")" : ""}${sv.where === "cloudflare" ? " i Cloudflare" : ""}. Skriv nyt for at skifte.</p>` : ""}
+    ${Object.entries(sv.fields).map(([k, l]) => `<p class="sub" style="margin:10px 0 4px">${esc(l)}</p><input data-cf="${k}" type="${secret(k) ? "password" : k.endsWith("AREA") ? "number" : k.includes("EMAIL") || k.endsWith("USER") ? "email" : "text"}" autocomplete="off" autocapitalize="off" spellcheck="false"${k.endsWith("AREA") ? ' value="45"' : ""}>`).join("")}
+    <p class="sub" style="font-size:12px;margin-top:10px">🔒 Krypteres med det samme og kan ikke ses igen – heller ikke af Fnugs AI.</p>
+    <div id="lgOut"></div>
+    <div class="rowb">${sv.where === "app" ? `<button class="btn no" id="lgDel">Slet login</button>` : `<button class="btn no" id="lgNo">Luk</button>`}<button class="btn yes" id="lgSave">Gem og test</button></div>`);
+  if (!st.canSave) $("#lgOut").innerHTML = `<p class="sub">⚠️ Fnug mangler TOKEN_KEY i Cloudflare og kan ikke kryptere endnu.</p>`;
+  if ($("#lgNo")) $("#lgNo").onclick = closeSheet;
+  if ($("#lgDel")) $("#lgDel").onclick = async () => {
+    if (!confirm("Slette login'et fra Fnug?")) return;
+    try { await call("/creds/delete", { service }); toast("🗑️ Slettet"); closeSheet(); openSettings(); } catch (e) { toast(e.message); }
+  };
+  $("#lgSave").onclick = async () => {
+    const fields = {};
+    $("#sheet").querySelectorAll("[data-cf]").forEach((i) => { if (i.value.trim()) fields[i.dataset.cf] = i.value.trim(); });
+    if (!Object.keys(fields).length) return toast("Udfyld felterne");
+    $("#lgSave").disabled = true; $("#lgSave").textContent = "⏳";
+    try {
+      await call("/creds/save", { service, fields });
+      $("#sheet").querySelectorAll("[data-cf]").forEach((i) => (i.value = ""));
+      let msg = "✅ Gemt";
+      if (testPath) {
+        const r = await call(testPath, {}).catch((e) => ({ error: e.message }));
+        msg = r.error ? `⚠️ Gemt, men det virker ikke endnu: ${esc(r.error)}` : `✅ Forbundet! ${esc(r.text || "")}`;
+      }
+      $("#lgOut").innerHTML = `<p class="sub" style="margin-top:8px">${msg}</p>`;
+      $("#lgSave").textContent = "Færdig"; $("#lgSave").disabled = false; $("#lgSave").onclick = () => { closeSheet(); openSettings(); };
+    } catch (e) { toast(e.message); $("#lgSave").disabled = false; $("#lgSave").textContent = "Gem og test"; }
+  };
+}
+
 /* ================= 🏡 Rutiner: Fnugs egen Hvis → Så ================= */
 let RT = null; // { list, hook:{base,key}, ifttt, vacuum, car, energy, home, groups, scenes, events }
 const RT_DAYS = [[1, "Ma"], [2, "Ti"], [3, "On"], [4, "To"], [5, "Fr"], [6, "Lø"], [0, "Sø"]];
@@ -2887,8 +2921,10 @@ function rtGuide() {
       <li>Kopiér linket med 📋</li>
       <li>MacroDroid: <b>HTTP Request</b> (POST). IFTTT: <b>Webhooks → Make a web request</b> (POST)</li>
     </ol>
-    <p class="sub"><b>Vil du styre noget, Fnug ikke kender</b> (fx Hue, SmartThings)? Lav et IFTTT-applet "If Webhooks → Receive a web request" og læg din IFTTT-nøgle i Cloudflare som Secret <b>IFTTT_KEY</b> (aldrig i chatten). Så kan du vælge <b>🔗 Start noget i IFTTT</b> under Så. Nøgle fundet: ${RT && RT.ifttt ? "✅" : "❌"}</p>
-    <div class="rowb"><button class="btn no" id="rtRot">Nyt hemmeligt link</button><button class="btn yes" id="rtGb">Tilbage</button></div>`);
+    <p class="sub"><b>Vil du styre noget, Fnug ikke kender</b> (fx Hue, SmartThings)? Lav et IFTTT-applet "If Webhooks → Receive a web request", og skriv din Webhooks-nøgle ind her. Så kan du vælge <b>🔗 Start noget i IFTTT</b> under Så. Nøgle: ${RT && RT.ifttt ? "✅ gemt" : "❌ mangler"}</p>
+    <div class="rowb"><button class="btn no" id="rtRot">Nyt hemmeligt link</button><button class="btn peach" id="rtKey">🔐 IFTTT-nøgle</button></div>
+    <div class="rowb"><button class="btn yes" id="rtGb">Tilbage</button></div>`);
+  $("#rtKey").onclick = () => openLogin("ifttt", null, "Find nøglen på ifttt.com/maker_webhooks → Documentation.");
   $("#rtGb").onclick = openRoutines;
   $("#rtRot").onclick = async () => {
     if (!confirm("Lave nye links? De gamle holder op med at virke.")) return;

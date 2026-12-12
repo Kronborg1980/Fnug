@@ -75,7 +75,13 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - Start/stop/send hjem kræver Lasses Ja (vacuum_control er en WRITE_TOOL).
 
 ## Varmepumpe (MELCloud) og plæneklipper (Anthbot)
-- Begge er uofficielle forbindelser (samme vej som producentens app). Login ligger kun som Secrets i Cloudflare: MELCLOUD_EMAIL/MELCLOUD_PASSWORD og ANTHBOT_USER/ANTHBOT_PASSWORD/ANTHBOT_AREA.
+- Begge er uofficielle forbindelser (samme vej som producentens app). Login kan ligge som Secrets i Cloudflare (MELCLOUD_EMAIL/MELCLOUD_PASSWORD, ANTHBOT_USER/ANTHBOT_PASSWORD/ANTHBOT_AREA) eller skrives i appen (se nedenfor).
+
+## Logins skrevet i appen (creds.mjs)
+- Lasse kan skrive login/nøgler til MELCloud, Anthbot, Ecovacs og IFTTT i appen. De sendes over HTTPS med app-koden og gemmes KUN krypteret (seal, AES-GCM med TOKEN_KEY) i KV "creds". Uden TOKEN_KEY gemmes intet.
+- Værdierne sendes aldrig tilbage – /creds giver kun ja/nej og et maskeret brugernavn. AI'en ser dem aldrig.
+- Kun en fast liste af felter kan gemmes. En Secret i Cloudflare vinder altid over det, der er skrevet i appen.
+- Gem/slet logges i handlingsloggen (uden værdier). Nyt login sletter den gamle sessionsnøgle.
 - Sessionsnøglerne gemmes krypteret (seal) i KV mel:token / anth:token og skrives kun ved nyt login.
 - Anthbot: de midlertidige AWS-nøgler til klipperen holdes kun i hukommelsen (aldrig i KV). Ingen faste nøgler fra appen i koden.
 - heatpump_control og mower_control er WRITE_TOOLS: altid kort med Ja. Rutine-trin kører kun efter Kør eller en rutine Lasse selv har sat til "Kør selv".

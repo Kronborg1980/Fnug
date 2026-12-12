@@ -25,6 +25,7 @@ import { camAdd, camSummary } from "./cam.mjs";
 import { findRoutine, describeRoutine, runRoutine, getRoutines, saveRoutines, routineCron, routineHook, hookKey, stepText, STEP_TYPES, EVENTS, fireEvent, eventsCron } from "./routines.mjs";
 import { ecoConfigured, ecoStatus, ecoControl } from "./ecovacs.mjs";
 import { birthdayCron } from "./birthdays.mjs";
+import { withCreds, credStatus, credSave, credDelete } from "./creds.mjs";
 import { melConfigured, melList, melText, melControl, describeMel } from "./melcloud.mjs";
 import { anthConfigured, anthStatus, anthText, anthControl, describeAnth } from "./anthbot.mjs";
 import { parcelCron, parcelsNow, mergeParcels, parcelLine, PARCEL_QUERY, PARCEL_TEXT } from "./parcels.mjs";
@@ -48,6 +49,7 @@ const GRAPH = "https://graph.microsoft.com/v1.0/me";
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
+      env = await withCreds(env).catch(() => env); // logins skrevet i appen (krypteret)
       await heartbeat(env);
       await guard(env, "cron", () => runCron(env, { listEvents: (from, to) => listAllEvents(env, from, to), tools: TOOLS.map((t) => t.name) }));
       await guard(env, "mail", () => mailDigest(env));
@@ -76,6 +78,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
 
     try {
+      env = await withCreds(env).catch(() => env); // logins skrevet i appen (krypteret)
       // OAuth-callbacks kommer som browser-redirects (uden app-kode)
       if (url.pathname === "/auth/google/callback") return await googleCallback(url, env);
       if (url.pathname === "/auth/microsoft/callback") return await msCallback(url, env);
@@ -201,6 +204,19 @@ export default {
         }
         case "/cam/events":
           return json(await camSummary(env, { hours: Math.min(72, Number(body.hours) || 24) }, (t) => fmtLocal(new Date(t), tzOf(env))), 200, cors);
+        // 🔐 Logins skrevet i appen – gemmes krypteret og sendes aldrig tilbage
+        case "/creds":
+          return json(await credStatus(env), 200, cors);
+        case "/creds/save": {
+          const r = await credSave(env, String(body.service || ""), body.fields);
+          await audit(env, { kind: "handling", what: "Login gemt: " + String(body.service || ""), why: "Skrevet i appen", ok: true });
+          return json(r, 200, cors);
+        }
+        case "/creds/delete": {
+          const r = await credDelete(env, String(body.service || ""));
+          await audit(env, { kind: "handling", what: "Login slettet: " + String(body.service || ""), why: "Trykket i appen", ok: true });
+          return json(r, 200, cors);
+        }
         case "/melcloud/status":
           if (!melConfigured(env)) return json({ configured: false }, 200, cors);
           { const r = await melList(env).then((list) => ({ list })).catch((e) => ({ error: e.message, list: [] })); return json({ configured: true, error: r.error, text: r.list.map(melText).join(" · ") }, 200, cors); }
