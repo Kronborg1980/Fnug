@@ -39,6 +39,15 @@ header{position:relative;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;d
 .stage{width:118px;height:118px;flex:0 0 auto;perspective:520px;cursor:pointer;touch-action:manipulation}
 .tilt{width:100%;height:100%;transform-style:preserve-3d;transition:transform .12s ease-out;will-change:transform}
 .tilt svg{width:100%;height:100%;overflow:visible}
+/* 3D-Fnug: animeret billede under SVG'en; SVG'en viser kun effekter (vejr, prikker, ring, zz) */
+.tilt{position:relative}
+.tilt .f3d{position:absolute;inset:-6% -6% -2%;width:112%;height:108%;object-fit:contain;pointer-events:none;transform-origin:50% 92%;display:none}
+.tilt.is3d .f3d{display:block}
+.tilt.is3d .fnug .float,.tilt.is3d .fnug .gshadow{display:none}
+.tilt.is3d.thinking .f3d{animation:sway 1.1s ease-in-out infinite}
+.tilt.is3d.talking .f3d{animation:bob 1.2s ease-in-out infinite}
+.tilt.is3d.listening .f3d{animation:bob 2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.tilt .f3d{animation:none!important}}
 .hello{flex:1;min-width:0;padding-right:40px}
 .bubble{position:relative;background:var(--card);border-radius:20px 20px 20px 6px;padding:11px 14px;box-shadow:var(--shadow);
   font-weight:800;font-size:15px;line-height:1.35;animation:pop .35s ease-out}
@@ -372,6 +381,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
   <header>
     <div class="stage" id="stage" aria-label="Fnug">
       <div class="tilt" id="tilt">
+        <img class="f3d" id="f3d" alt="" decoding="async">
         <svg class="fnug" id="fnug" viewBox="0 0 200 200">
           <defs>
             <radialGradient id="gBody" cx="36%" cy="28%" r="82%">
@@ -596,6 +606,25 @@ function mood(m, ms) {
   clearTimeout(moodTimer);
   if (m) el.classList.add(m);
   if (m === "happy") moodTimer = setTimeout(() => mood(baseMood()), ms || 1500);
+  update3d();
+}
+/* 3D-Fnug: vælger den rigtige animation (tøj + stemning). Falder tilbage til tegningen, hvis billedet ikke kan hentes. */
+const F3D = { ok: true, cur: "" };
+function update3d() {
+  if (!F3D.ok) return;
+  const el = $("#fnug"), tilt = $("#tilt"), img = $("#f3d");
+  const o = ["winter", "rain", "sun", "night"].find((k) => el.classList.contains("o-" + k)) || "base";
+  let name = "idle_" + o;
+  if (el.classList.contains("sleepy")) name = "sleepy";
+  else if (el.classList.contains("happy")) name = "happy_" + o;
+  ["thinking", "talking", "listening"].forEach((c) => tilt.classList.toggle(c, el.classList.contains(c)));
+  if (F3D.cur === name) return;
+  F3D.cur = name;
+  const src = "fnug3d/" + name + ".webp";
+  const pre = new Image();
+  pre.onload = () => { if (F3D.cur === name) { img.src = src; tilt.classList.add("is3d"); } };
+  pre.onerror = () => { if (name.startsWith("idle_base")) { F3D.ok = false; tilt.classList.remove("is3d"); } };
+  pre.src = src;
 }
 function baseMood() { const h = new Date().getHours(); return h >= 23 || h < 6 ? "sleepy" : null; }
 
@@ -625,6 +654,7 @@ function applyOutfit(wx, srv) {
   el.classList.remove("o-rain", "o-winter", "o-sun", "o-night", "w-rain", "w-snow");
   if (f.o) el.classList.add("o-" + f.o);
   if (f.w) el.classList.add("w-" + f.w);
+  update3d();
   // Sig det én gang om dagen pr. tøj
   const k = new Date().toDateString() + f.o;
   if (f.o && OUTFIT_TIPS[f.o] && store.get("fnug.outfitTip", "") !== k && !busy) { store.set("fnug.outfitTip", k); setTimeout(() => say(OUTFIT_TIPS[f.o]), 1200); }
