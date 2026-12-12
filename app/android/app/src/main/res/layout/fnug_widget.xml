@@ -101,6 +101,9 @@
             </LinearLayout>
         </LinearLayout>
 
+        <FrameLayout
+            android:layout_width="92dp"
+            android:layout_height="92dp">
         <ViewFlipper
             android:id="@+id/fnug"
             android:layout_width="92dp"
@@ -119,6 +122,19 @@
             <ImageView android:id="@+id/f8" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/fnug_normal_8" />
             <ImageView android:id="@+id/f9" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/fnug_normal_9" />
         </ViewFlipper>
+        <!-- 🎤 lille knap: snak med Fnug (tryk på selve Fnug åbner bare appen) -->
+        <TextView
+            android:id="@+id/talk"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_gravity="bottom|end"
+            android:background="@drawable/widget_mic_bg"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="🎤"
+            android:textSize="14sp"
+            android:contentDescription="Snak med Fnug" />
+        </FrameLayout>
     </LinearLayout>
 
     <!-- Kortet: Fnugs besked + felter (tryk = Fnug spørger hvad du vil) -->

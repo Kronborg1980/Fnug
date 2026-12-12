@@ -296,7 +296,8 @@ public class FnugWidget extends AppWidgetProvider {
         Intent open = new Intent(ctx, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent openApp = PendingIntent.getActivity(ctx, 1, open, flags);
         Intent talk = new Intent(ctx, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("hash", "#snak");
-        v.setOnClickPendingIntent(R.id.fnug, PendingIntent.getActivity(ctx, 2, talk, flags)); // tryk på Fnug = snak med Fnug
+        v.setOnClickPendingIntent(R.id.fnug, openApp);                                     // tryk på Fnug = åbn appen
+        v.setOnClickPendingIntent(R.id.talk, PendingIntent.getActivity(ctx, 2, talk, flags)); // 🎤 = snak med Fnug
         v.setOnClickPendingIntent(R.id.bubble, openApp); // tryk på teksten = åbn appen
 
         int[] tIds = {R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5};
