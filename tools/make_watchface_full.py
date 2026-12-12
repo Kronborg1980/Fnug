@@ -30,7 +30,7 @@ FNUG_LOGIC = f'''<Condition>
                 <Expressions>
                     <Expression name="nat">[HOUR_0_23] &gt;= 22 || [HOUR_0_23] &lt; 6</Expression>
                     <Expression name="maal">[STEP_PERCENT] &gt;= 100</Expression>
-                    <Expression name="sne">[WEATHER.IS_AVAILABLE] &amp;&amp; ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 10 || [WEATHER.CONDITION] == 11 || [WEATHER.TEMPERATURE] &lt;= 3)</Expression>
+                    <Expression name="sne">([WEATHER.IS_AVAILABLE] &amp;&amp; ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 10 || [WEATHER.CONDITION] == 11 || [WEATHER.TEMPERATURE] &lt;= 3)) || (![WEATHER.IS_AVAILABLE] &amp;&amp; ([MONTH] == 12 || [MONTH] &lt;= 2))</Expression>
                     <Expression name="regn">[WEATHER.IS_AVAILABLE] &amp;&amp; ([WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 6 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 12)</Expression>
                     <Expression name="sol">[WEATHER.IS_AVAILABLE] &amp;&amp; ([WEATHER.CONDITION] == 1 || [WEATHER.CONDITION] == 8) &amp;&amp; [WEATHER.TEMPERATURE] &gt;= 13</Expression>
                 </Expressions>
@@ -49,25 +49,16 @@ WX_EXPR = "".join(f'<Expression name="w_{n}">{" || ".join(f"[WEATHER.CONDITION] 
 WX_CMP = "".join(f'<Compare expression="w_{n}"><PartImage x="0" y="0" width="30" height="30" name="ikon_{n}"><Image resource="wx_{n}" /></PartImage></Compare>' for n, _ in WX_ICONS)
 
 WEATHER = f'''
-        <!-- Vejret (uret henter det selv) – tryk åbner kalenderen -->
-        <Group name="vejr" x="210" y="220" width="92" height="32">
-            <Launch target="CALENDAR" />
-            <Condition>
-                <Expressions><Expression name="ok">[WEATHER.IS_AVAILABLE]</Expression></Expressions>
-                <Compare expression="ok">
-                    <Group name="vejr_ikon" x="0" y="1" width="30" height="30">
-                        <Condition>
-                            <Expressions>{WX_EXPR}</Expressions>
-                            {WX_CMP}
-                            <Default><PartImage x="0" y="0" width="30" height="30" name="ikon_sky"><Image resource="wx_cloud" /></PartImage></Default>
-                        </Condition>
-                    </Group>
-                    <PartText x="34" y="0" width="58" height="32" name="grader"><Text align="START" ellipsis="TRUE">{TXT(22, "#ccffffff", "%s°", ["[WEATHER.TEMPERATURE]"])}</Text></PartText>
-                </Compare>
-                <Default><PartImage x="0" y="1" width="30" height="30" name="intet_vejr" alpha="90"><Image resource="wx_cloud" /></PartImage></Default>
-            </Condition>
-        </Group>
+        <!-- Vejret fra Fnug (samme som telefonen) – uret har ikke altid sit eget vejr -->
+        <ComplicationSlot x="210" y="218" width="96" height="36" slotId="5" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="TRUE" displayName="Vejr">
+            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="dk.kronborg.fnug/dk.kronborg.fnug.wear.WeatherComplication" primaryProviderType="SHORT_TEXT" />
+            <BoundingBox x="0" y="0" width="96" height="36" />
+            <Complication type="SHORT_TEXT">
+                <PartText x="0" y="0" width="96" height="36" name="vejr_tekst"><Text align="START" ellipsis="TRUE">{TXT(22, "#e6ffffff", "%s %s", ["[COMPLICATION.TITLE]", "[COMPLICATION.TEXT]"])}</Text></PartText>
+            </Complication>
+        </ComplicationSlot>
 '''
+
 
 
 def must(old, new, s):
