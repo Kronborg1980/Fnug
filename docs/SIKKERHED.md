@@ -80,7 +80,14 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - Kun titel og tekst logges i Fnug (KV cam:events, 3 dage, max 80/døgn). Billeder forlader aldrig telefonen.
 
 ## Rutiner, ladelog og svar-hjælp
-- run_routine er en WRITE_TOOL: Lasse ser alle trin på ét kort og trykker Ja.
+- run_routine er en WRITE_TOOL: Lasse ser alle trin på ét kort og trykker Ja. Kortet gemmer et øjebliksbillede af rutinen, så Ja kører præcis det, der blev vist.
+- Egne rutiner (KV "routines", skrives kun når Lasse gemmer): trinene er en fast liste (lys, lys-grupper, Aqara-scene, støvsuger, billig bil-opladning, IFTTT-event, besked, morgendagens aftale, indkøbsliste). Ingen fri kode, ingen mails/køb/betaling.
+- "Spørg mig først" (standard): klokkeslæt/link giver kun en besked – intet sker før Lasse trykker Kør i appen.
+- "Kør selv" sker KUN for rutiner, hvor Lasse selv har valgt det i appen. Det er hans samtykke for netop den rutine. Standard-rutinen "Billig opladning om natten" står til Kør selv (kan slås fra).
+- Link til IFTTT/MacroDroid: /r/<id>?k=<nøgle>. Egen tilfældig nøgle (KV rthook:key, ikke app-koden), kan skiftes i appen ("Nyt hemmeligt link"). Højst én gang i minuttet pr. rutine. Hver kørsel logges i handlingsloggen.
+- Udgående IFTTT: nøglen ligger kun i Cloudflare som Secret IFTTT_KEY. Den sendes aldrig til appen eller AI'en.
+- Pakker: læser kun afsender, emne og uddrag af fragtmails. Gemmer kun fragtfirma, butik og status (KV parcel:now/parcel:seen).
+- Fødselsdage: gaveidéer laves ud fra Fnugs hukommelse – følsomme linjer (isSensitive) sendes aldrig med.
 - Ladelog: kun kWh/kr/tider i KV (ev:session, ev:log). Ingen data om bilen ud over det.
 - reply_message sender ALDRIG selv. Appen åbner Messenger/WhatsApp/Beskeder med teksten, og Lasse sender. shareText har allowlist på pakker.
 

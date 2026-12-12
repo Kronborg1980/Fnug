@@ -24,6 +24,12 @@ public class DayTile extends FnugTile {
         else for (int i = 0; i < Math.min(2, ev.length()); i++) { JSONObject e = ev.optJSONObject(i); out.add(new String[]{e.optString("t") + " " + e.optString("title")}); }
         JSONArray td = w == null ? null : w.optJSONArray("todos");
         if (td != null && td.length() > 0) out.add(new String[]{"📝 " + td.optString(0) + (td.length() > 1 ? " +" + (td.length() - 1) : ""), "warn"});
+        // Hurtigt tjek: ulæste mails og pakker på én linje
+        StringBuilder sb = new StringBuilder();
+        JSONObject mail = Data.chip(this, "mail"), parcel = Data.chip(this, "parcel");
+        if (mail != null) sb.append("📬 ").append(mail.optString("v"));
+        if (parcel != null) { if (sb.length() > 0) sb.append("  ·  "); sb.append("📦 ").append(parcel.optString("v")); }
+        if (sb.length() > 0) out.add(new String[]{sb.toString(), "accent"});
         return out;
     }
 }
