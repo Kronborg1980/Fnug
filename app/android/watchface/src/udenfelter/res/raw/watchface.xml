@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fnug-urskiven (Watch Face Format v1). Genereret af tools/make_watchface_xml.py – ret dér, ikke her. -->
+<WatchFace width="450" height="450">
+    <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+    <Metadata key="PREVIEW_TIME" value="10:08:32" />
+    <Scene backgroundColor="#ff07060d">
+        <!-- Baggrund med glød og nordlys -->
+        <PartImage x="0" y="0" width="450" height="450" name="bg">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Image resource="fnug_bg" />
+        </PartImage>
+        <PartImage x="0" y="0" width="450" height="450" name="stjerner">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Image resource="stars" />
+        </PartImage>
+
+        <!-- Ring: skridt mod dagens mål -->
+        <PartDraw x="0" y="0" width="450" height="450" name="ring">
+            <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="360">
+                <Stroke color="#16ffffff" thickness="6" />
+            </Arc>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="450" height="450" name="skridt">
+            <Variant mode="AMBIENT" target="alpha" value="110" />
+            <Arc centerX="225" centerY="225" width="426" height="426" startAngle="0" endAngle="0">
+                <Transform target="endAngle" value="clamp([STEP_PERCENT], 0, 100) * 3.6" />
+                <Stroke color="#ff8beab4" thickness="6" cap="ROUND" />
+            </Arc>
+        </PartDraw>
+        <!-- Sekunder: en lille glødende prik der løber rundt -->
+        <Group name="sekunder" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Transform target="angle" value="[SECOND] * 6" />
+            <PartImage x="211" y="-2" width="28" height="28"><Image resource="sec_dot" /></PartImage>
+        </Group>
+
+        <DigitalClock x="22" y="104" width="280" height="118">
+            <TimeText x="0" y="0" width="280" height="118" format="hh:mm" align="CENTER" hourFormat="24">
+                <Font family="SYNC_TO_DEVICE" size="100" weight="MEDIUM" color="#ffffffff" />
+            </TimeText>
+        </DigitalClock>
+        <PartText x="22" y="218" width="280" height="34" name="dato">
+            <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="22" weight="MEDIUM" color="#ccffffff"><Template>%s %s. %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template></Font>
+            </Text>
+        </PartText>
+
+        <!-- Fnug i 3D: lever (stille i dvale) -->
+        <PartAnimatedImage x="266" y="96" width="180" height="180" name="fnug_lever">
+            <AnimatedImage resource="fnug_idle" format="WEBP" />
+            <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" delayRepeat="4" />
+        </PartAnimatedImage>
+
+
+
+
+    </Scene>
+</WatchFace>

@@ -5,14 +5,15 @@ P = "dk.kronborg.fnug/dk.kronborg.fnug.wear."
 TXT = lambda size, color, tmpl, params, w="MEDIUM": f'<Font family="SYNC_TO_DEVICE" size="{size}" weight="{w}" color="{color}"><Template>{tmpl}{"".join(f"<Parameter expression=\"{p}\" />" for p in params)}</Template></Font>'
 DIM = '<Variant mode="AMBIENT" target="alpha" value="0" />'
 
-def mine(cls, t="SHORT_TEXT"):
-    return f'<DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="{P}{cls}" primaryProviderType="{t}" />'
+def mine(cls, t="SHORT_TEXT", sys_src="WATCH_BATTERY"):
+    # Fnugs egen kilde først; findes den ikke (appen ikke installeret), bruges en kilde der altid findes på uret
+    return f'<DefaultProviderPolicy defaultSystemProvider="{sys_src}" defaultSystemProviderType="{t}" primaryProvider="{P}{cls}" primaryProviderType="{t}" />'
 
 def round_slot(sid, x, y, default, name):
     inner = f'''<PartImage x="0" y="0" width="92" height="92"><Image resource="slot_bg" /></PartImage>
                 <PartText x="4" y="15" width="84" height="24"><Text align="CENTER" ellipsis="TRUE">{TXT(15, "#b3ffffff", "%s", ["[COMPLICATION.TITLE]"])}</Text></PartText>
                 <PartText x="4" y="39" width="84" height="36"><Text align="CENTER" ellipsis="TRUE">{TXT(23, "#ffffffff", "%s", ["[COMPLICATION.TEXT]"])}</Text></PartText>'''
-    return f'''        <ComplicationSlot x="{x}" y="{y}" width="92" height="92" slotId="{sid}" supportedTypes="SHORT_TEXT RANGED_VALUE" isCustomizable="TRUE" displayName="{name}">
+    return f'''        <ComplicationSlot x="{x}" y="{y}" width="92" height="92" slotId="{sid}" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" isCustomizable="TRUE" displayName="{name}">
             {default}
             <BoundingOval x="0" y="0" width="92" height="92" />
             <Complication type="SHORT_TEXT">
@@ -26,7 +27,7 @@ def round_slot(sid, x, y, default, name):
 
 def long_slot(sid, x, y, w, h, size, default, name, accent):
     acc = f'<PartImage x="14" y="{(h - 26) // 2}" width="4" height="26"><Image resource="accent" /></PartImage>' if accent else ""
-    return f'''        <ComplicationSlot x="{x}" y="{y}" width="{w}" height="{h}" slotId="{sid}" supportedTypes="LONG_TEXT SHORT_TEXT" isCustomizable="TRUE" displayName="{name}">
+    return f'''        <ComplicationSlot x="{x}" y="{y}" width="{w}" height="{h}" slotId="{sid}" supportedTypes="LONG_TEXT SHORT_TEXT EMPTY" isCustomizable="TRUE" displayName="{name}">
             {default}
             <BoundingBox x="0" y="0" width="{w}" height="{h}" />
             <Complication type="LONG_TEXT">
@@ -77,7 +78,7 @@ xml = f'''<?xml version="1.0" encoding="utf-8"?>
             <PartImage x="211" y="-2" width="28" height="28"><Image resource="sec_dot" /></PartImage>
         </Group>
 
-{long_slot(0, 75, 54, 300, 44, 18, mine("LineComplication", "LONG_TEXT"), "Fnug siger", True)}
+{long_slot(0, 75, 54, 300, 44, 18, mine("LineComplication", "LONG_TEXT", "NEXT_EVENT"), "Fnug siger", True)}
         <DigitalClock x="22" y="104" width="280" height="118">
             <TimeText x="0" y="0" width="280" height="118" format="hh:mm" align="CENTER" hourFormat="24">
                 <Font family="SYNC_TO_DEVICE" size="100" weight="MEDIUM" color="#ffffffff" />
@@ -98,7 +99,7 @@ xml = f'''<?xml version="1.0" encoding="utf-8"?>
 {round_slot(1, 54, 270, mine("PriceComplication"), "Strøm")}
 {round_slot(2, 179, 270, mine("BatteryComplication"), "Husbatteri")}
 {round_slot(3, 304, 270, '<DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" />', "Skridt")}
-{long_slot(4, 95, 374, 260, 38, 16, mine("NextComplication", "LONG_TEXT"), "Næste aftale", False)}
+{long_slot(4, 95, 374, 260, 38, 16, mine("NextComplication", "LONG_TEXT", "NEXT_EVENT"), "Næste aftale", False)}
     </Scene>
 </WatchFace>
 '''
@@ -120,6 +121,11 @@ simple = f'''<?xml version="1.0" encoding="utf-8"?>
     </Scene>
 </WatchFace>
 '''
+import re
+nofields = re.sub(r"\s*<ComplicationSlot.*?</ComplicationSlot>\n", "\n", xml, flags=re.S)
+NOF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/android/watchface/src/udenfelter/res/raw/watchface.xml")
+os.makedirs(os.path.dirname(NOF), exist_ok=True)
+open(NOF, "w").write(nofields)
 SIMPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/android/watchface/src/enkel/res/raw/watchface.xml")
 os.makedirs(os.path.dirname(SIMPLE), exist_ok=True)
 open(SIMPLE, "w").write(simple)

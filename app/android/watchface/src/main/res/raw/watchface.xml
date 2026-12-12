@@ -34,8 +34,8 @@
             <PartImage x="211" y="-2" width="28" height="28"><Image resource="sec_dot" /></PartImage>
         </Group>
 
-        <ComplicationSlot x="75" y="54" width="300" height="44" slotId="0" supportedTypes="LONG_TEXT SHORT_TEXT" isCustomizable="TRUE" displayName="Fnug siger">
-            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="dk.kronborg.fnug/dk.kronborg.fnug.wear.LineComplication" primaryProviderType="LONG_TEXT" />
+        <ComplicationSlot x="75" y="54" width="300" height="44" slotId="0" supportedTypes="LONG_TEXT SHORT_TEXT EMPTY" isCustomizable="TRUE" displayName="Fnug siger">
+            <DefaultProviderPolicy defaultSystemProvider="NEXT_EVENT" defaultSystemProviderType="LONG_TEXT" primaryProvider="dk.kronborg.fnug/dk.kronborg.fnug.wear.LineComplication" primaryProviderType="LONG_TEXT" />
             <BoundingBox x="0" y="0" width="300" height="44" />
             <Complication type="LONG_TEXT">
                 <PartImage x="0" y="0" width="300" height="44"><Image resource="pill_bg" /></PartImage>
@@ -65,8 +65,8 @@
             <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" delayRepeat="4" />
         </PartAnimatedImage>
 
-        <ComplicationSlot x="54" y="270" width="92" height="92" slotId="1" supportedTypes="SHORT_TEXT RANGED_VALUE" isCustomizable="TRUE" displayName="Strøm">
-            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="dk.kronborg.fnug/dk.kronborg.fnug.wear.PriceComplication" primaryProviderType="SHORT_TEXT" />
+        <ComplicationSlot x="54" y="270" width="92" height="92" slotId="1" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" isCustomizable="TRUE" displayName="Strøm">
+            <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="dk.kronborg.fnug/dk.kronborg.fnug.wear.PriceComplication" primaryProviderType="SHORT_TEXT" />
             <BoundingOval x="0" y="0" width="92" height="92" />
             <Complication type="SHORT_TEXT">
                 <PartImage x="0" y="0" width="92" height="92"><Image resource="slot_bg" /></PartImage>
@@ -80,8 +80,8 @@
             </Complication>
         </ComplicationSlot>
 
-        <ComplicationSlot x="179" y="270" width="92" height="92" slotId="2" supportedTypes="SHORT_TEXT RANGED_VALUE" isCustomizable="TRUE" displayName="Husbatteri">
-            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="dk.kronborg.fnug/dk.kronborg.fnug.wear.BatteryComplication" primaryProviderType="SHORT_TEXT" />
+        <ComplicationSlot x="179" y="270" width="92" height="92" slotId="2" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" isCustomizable="TRUE" displayName="Husbatteri">
+            <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="dk.kronborg.fnug/dk.kronborg.fnug.wear.BatteryComplication" primaryProviderType="SHORT_TEXT" />
             <BoundingOval x="0" y="0" width="92" height="92" />
             <Complication type="SHORT_TEXT">
                 <PartImage x="0" y="0" width="92" height="92"><Image resource="slot_bg" /></PartImage>
@@ -95,7 +95,7 @@
             </Complication>
         </ComplicationSlot>
 
-        <ComplicationSlot x="304" y="270" width="92" height="92" slotId="3" supportedTypes="SHORT_TEXT RANGED_VALUE" isCustomizable="TRUE" displayName="Skridt">
+        <ComplicationSlot x="304" y="270" width="92" height="92" slotId="3" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" isCustomizable="TRUE" displayName="Skridt">
             <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" />
             <BoundingOval x="0" y="0" width="92" height="92" />
             <Complication type="SHORT_TEXT">
@@ -110,8 +110,8 @@
             </Complication>
         </ComplicationSlot>
 
-        <ComplicationSlot x="95" y="374" width="260" height="38" slotId="4" supportedTypes="LONG_TEXT SHORT_TEXT" isCustomizable="TRUE" displayName="Næste aftale">
-            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="dk.kronborg.fnug/dk.kronborg.fnug.wear.NextComplication" primaryProviderType="LONG_TEXT" />
+        <ComplicationSlot x="95" y="374" width="260" height="38" slotId="4" supportedTypes="LONG_TEXT SHORT_TEXT EMPTY" isCustomizable="TRUE" displayName="Næste aftale">
+            <DefaultProviderPolicy defaultSystemProvider="NEXT_EVENT" defaultSystemProviderType="LONG_TEXT" primaryProvider="dk.kronborg.fnug/dk.kronborg.fnug.wear.NextComplication" primaryProviderType="LONG_TEXT" />
             <BoundingBox x="0" y="0" width="260" height="38" />
             <Complication type="LONG_TEXT">
                 <PartImage x="0" y="0" width="260" height="38"><Image resource="pill_bg" /></PartImage>

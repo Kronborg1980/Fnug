@@ -36,6 +36,7 @@ jobs:
           cp android/wear/build/outputs/apk/debug/wear-debug.apk FnugUr.apk
           cp android/watchface/build/outputs/apk/fuld/debug/watchface-fuld-debug.apk FnugUrskive.apk
           cp android/watchface/build/outputs/apk/enkel/debug/watchface-enkel-debug.apk FnugUrskiveTest.apk
+          cp android/watchface/build/outputs/apk/udenfelter/debug/watchface-udenfelter-debug.apk FnugUrskiveUdenFelter.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Fnug-apk
@@ -44,6 +45,7 @@ jobs:
             app/FnugUr.apk
             app/FnugUrskive.apk
             app/FnugUrskiveTest.apk
+            app/FnugUrskiveUdenFelter.apk
       - name: Udgiv som release (nem download på telefonen)
         uses: softprops/action-gh-release@v2
         with:
@@ -55,3 +57,4 @@ jobs:
             app/FnugUr.apk
             app/FnugUrskive.apk
             app/FnugUrskiveTest.apk
+            app/FnugUrskiveUdenFelter.apk

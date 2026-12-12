@@ -33,6 +33,7 @@ android {
     productFlavors {
         fuld { dimension "udgave" }
         enkel { dimension "udgave"; applicationIdSuffix ".enkel" }
+        udenfelter { dimension "udgave"; applicationIdSuffix ".udenfelter" }
     }
     // WebP-animationen må ikke blive "optimeret" til et stillbillede
     aaptOptions { cruncherEnabled = false }
