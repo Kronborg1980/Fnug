@@ -96,8 +96,9 @@ xml = f'''<?xml version="1.0" encoding="utf-8"?>
             </Text>
         </PartText>
 
-        <!-- Fnug i 3D: lever (stille i dvale) -->
+        <!-- Fnug i 3D: lever (stille i dvale). Tryk = snak med Fnug -->
         <PartAnimatedImage x="266" y="96" width="180" height="180" name="fnug_lever">
+            <Launch target="dk.kronborg.fnug/dk.kronborg.fnug.wear.TalkActivity" />
             <AnimatedImage resource="fnug_idle" format="WEBP" />
             <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" delayRepeat="4" />
         </PartAnimatedImage>
