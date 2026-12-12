@@ -314,6 +314,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .mem .add{display:flex;gap:8px;margin-top:10px}.mem .add input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;font:700 15px Nunito,sans-serif}
 .mem .empty{text-align:center;color:var(--soft);font-weight:700;padding:24px 10px}
 .newsitem{padding:10px 0;border-top:1px solid var(--line)}.newsitem:first-of-type{border-top:0}.newsitem b{display:block;font-size:15px;line-height:1.3}.newsitem p{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--ink);opacity:.9}.newsitem a{display:inline-block;margin-top:5px;font-size:13px;font-weight:800;color:var(--peach-d,#e0815a);text-decoration:none}
+.micbar{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%) scale(.9);z-index:120;display:flex;align-items:center;gap:10px;max-width:86vw;padding:8px 8px 8px 12px;border-radius:99px;background:rgba(30,26,46,.92);color:#fff;backdrop-filter:blur(10px);box-shadow:0 8px 28px rgba(0,0,0,.35);font:800 14px Nunito,sans-serif;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;touch-action:none;--lvl:0}.micbar.show{opacity:1;pointer-events:auto;transform:translateX(-50%) scale(1)}.micbar[style*="left"]{transform:none}.micbar .mdot{position:relative;width:22px;height:22px;flex:0 0 22px;border-radius:50%;background:#ff8a7a}.micbar .mdot i{position:absolute;inset:-4px;border-radius:50%;border:2px solid #ff8a7a;opacity:calc(.25 + var(--lvl) * .75);transform:scale(calc(1 + var(--lvl) * .6));transition:transform .08s,opacity .08s}.micbar .mtxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}.micbar .mx{border:0;background:rgba(255,255,255,.14);color:#fff;width:28px;height:28px;border-radius:50%;font-size:13px;flex:0 0 28px}
 .tvpad{display:grid;gap:14px;margin:14px auto 8px;max-width:300px}.tvrow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.tvb{border:0;border-radius:18px;background:var(--card);color:var(--ink);font:900 22px Nunito,sans-serif;height:56px;box-shadow:0 2px 0 var(--line),0 6px 14px rgba(0,0,0,.08);cursor:pointer;touch-action:manipulation}.tvb:active{transform:scale(.94);background:var(--mint3)}.tvb.pw{background:#ff8a7a;color:#fff}.tvdpad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px);gap:6px;justify-content:center}.tvdpad .u{grid-column:2;grid-row:1}.tvdpad .l{grid-column:1;grid-row:2}.tvdpad .ok{grid-column:2;grid-row:2;border-radius:50%;background:var(--mint);color:#13372e;font-size:18px}.tvdpad .r{grid-column:3;grid-row:2}.tvdpad .d{grid-column:2;grid-row:3}.tvdpad .tvb{height:64px}.tvrock{display:grid;grid-template-columns:1fr 1fr;gap:18px}.tvrock>div{display:grid;gap:4px;text-align:center}.tvrock small{font:900 10px Nunito,sans-serif;letter-spacing:.1em;opacity:.6}
 .itRow{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 12px;margin:8px 0;cursor:pointer}.itRow.off{opacity:.55}.itRow .itIc{font-size:28px}.itRow .itTx{flex:1;min-width:0;display:grid;gap:2px}.itRow .itTx small{font-size:12px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.itRow .itMode{opacity:.6!important}.itIf,.itThen{display:inline-block;font:900 10px Nunito,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:99px;margin-right:4px;vertical-align:1px}.itIf{background:#ffb38a;color:#4a2412}.itThen{background:#7fd6c2;color:#13372e}.itGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.itTile{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:12px 6px;font:800 12px Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;cursor:pointer;transition:transform .12s}.itTile span{font-size:26px}.itTile:active{transform:scale(.95)}.itTile.dim{opacity:.4}.itFlow{margin-top:12px}.itBlock{border-radius:18px;padding:12px;position:relative;border:1px solid var(--line);background:var(--card)}.itBlock.ifb{background:linear-gradient(135deg,rgba(255,179,138,.22),rgba(255,179,138,.06));border-color:rgba(255,179,138,.5)}.itBlock.thenb{background:linear-gradient(135deg,rgba(127,214,194,.22),rgba(127,214,194,.06));border-color:rgba(127,214,194,.5)}.itTag{display:inline-block;font:900 12px Nunito,sans-serif;letter-spacing:.1em;padding:3px 10px;border-radius:99px;background:var(--ink);color:var(--bg,#fff);margin-bottom:8px}.ifb .itTag{background:#ffb38a;color:#4a2412}.thenb .itTag{background:#7fd6c2;color:#13372e}.itPick{display:block;width:100%;text-align:left;border:0;background:rgba(255,255,255,.5);color:var(--ink);border-radius:14px;padding:12px;font:900 16px Nunito,sans-serif;cursor:pointer}html[data-theme=dark] .itPick{background:rgba(255,255,255,.08)}.itPick small{float:right;font-weight:700;opacity:.6;font-size:12px;margin-top:3px}.itVal{display:flex;align-items:center;gap:8px;margin-top:8px}.itVal input{width:110px!important}.itArrow{text-align:center;font-size:18px;opacity:.5;margin:4px 0}.itStep{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px dashed var(--line);font-weight:800}.itStep span{flex:1}.itAdd{width:100%;margin-top:8px;border:2px dashed rgba(127,214,194,.8);background:none;color:var(--ink);border-radius:14px;padding:10px;font:900 14px Nunito,sans-serif;cursor:pointer}.itSel{width:100%;border:2px solid var(--line);border-radius:14px;padding:11px;background:var(--card);color:var(--ink);font:700 15px Nunito,sans-serif}.itLink{margin-top:8px}
 .story{position:fixed;inset:0;z-index:100;--h:265;background:radial-gradient(120% 80% at 50% 20%,hsl(var(--h) 70% 38%),hsl(calc(var(--h) + 40) 60% 12%));color:#fff;display:flex;flex-direction:column;transition:background .6s,opacity .25s;animation:sIn .3s ease-out}.story.out{opacity:0}@keyframes sIn{from{opacity:0;transform:scale(1.04)}}.story .sbars{display:flex;gap:4px;padding:calc(12px + env(safe-area-inset-top)) 12px 0}.story .sbars i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.3);overflow:hidden}.story .sbars b{display:block;height:100%;width:0;background:#fff}.story .sbars i.done b{width:100%}.story .sbars i.on b{animation:sbar 4.5s linear forwards}@keyframes sbar{to{width:100%}}.story .sx{position:absolute;right:12px;top:calc(22px + env(safe-area-inset-top));background:none;border:0;color:#fff;font-size:22px}.story .sbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 28px;animation:sUp .45s cubic-bezier(.2,.9,.3,1.2)}.story .sbody img{width:190px;height:190px;object-fit:contain;filter:drop-shadow(0 12px 30px rgba(0,0,0,.35))}.story .sbig{font-size:96px;line-height:1;filter:drop-shadow(0 10px 24px rgba(0,0,0,.3));animation:sPop .6s cubic-bezier(.2,.9,.3,1.4)}.story h2{font:900 28px Nunito,sans-serif;margin:22px 0 10px}.story p{font:700 17px Nunito,sans-serif;opacity:.85;margin:0;max-width:320px}@keyframes sUp{from{opacity:0;transform:translateY(24px)}}@keyframes sPop{from{transform:scale(.3) rotate(-15deg)}}
@@ -1050,7 +1051,63 @@ function updateBadge() {
 /* ================= Tale (diktafon + chat) ================= */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
+// 🎤 Fnugs egen lille lytte-bjælke (i stedet for Googles store pop-up). Kan trækkes rundt; placeringen huskes.
+const SP = (() => { const C = window.Capacitor; return C && ((C.Plugins && C.Plugins.Speech) || (C.registerPlugin ? C.registerPlugin("Speech") : null)); })();
+let spBar = null, spSub = null;
+function micBar(show, text) {
+  if (!show) { if (spBar) spBar.classList.remove("show"); return; }
+  if (!spBar) {
+    spBar = document.createElement("div");
+    spBar.className = "micbar";
+    spBar.innerHTML = `<span class="mdot"><i></i></span><span class="mtxt">Jeg lytter…</span><button class="mx" aria-label="Stop">✕</button>`;
+    document.body.appendChild(spBar);
+    const pos = store.get("fnug.micpos", null);
+    if (pos) { spBar.style.left = pos.x + "px"; spBar.style.top = pos.y + "px"; spBar.style.bottom = "auto"; spBar.style.transform = "none"; }
+    spBar.querySelector(".mx").onclick = (e) => { e.stopPropagation(); try { SP.cancel(); } catch {} };
+    spBar.onclick = () => { try { SP.stop(); } catch {} }; // tryk = færdig med at tale
+    let drag = null;
+    spBar.addEventListener("pointerdown", (e) => { if (e.target.closest(".mx")) return; const r = spBar.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false }; spBar.setPointerCapture(e.pointerId); });
+    spBar.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const x = Math.max(6, Math.min(innerWidth - spBar.offsetWidth - 6, e.clientX - drag.dx)), y = Math.max(30, Math.min(innerHeight - spBar.offsetHeight - 6, e.clientY - drag.dy));
+      if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) drag.moved = true;
+      Object.assign(spBar.style, { left: x + "px", top: y + "px", bottom: "auto", transform: "none" });
+    });
+    spBar.addEventListener("pointerup", (e) => {
+      if (drag && drag.moved) { e.preventDefault(); store.set("fnug.micpos", { x: parseInt(spBar.style.left), y: parseInt(spBar.style.top) }); spBar._skip = true; setTimeout(() => (spBar._skip = false), 50); }
+      drag = null;
+    });
+    spBar.addEventListener("click", (e) => { if (spBar._skip) e.stopImmediatePropagation(); }, true);
+  }
+  spBar.querySelector(".mtxt").textContent = text || "Jeg lytter…";
+  spBar.classList.add("show");
+}
+// Lyt én gang uden pop-up. Giver teksten (eller "" ). Falder tilbage til Googles vindue hvis det ikke kan.
+async function nativeListen() {
+  if (!SP) return null;
+  if (!spSub) spSub = await SP.addListener("speech", (e) => {
+    if (e.partial) { micBar(true, "“" + e.partial + "”"); say("“" + e.partial + "”"); }
+    if (e.state === "thinking") micBar(true, "Et øjeblik…");
+    if (e.level != null && spBar) spBar.style.setProperty("--lvl", e.level.toFixed(2));
+  });
+  micBar(true, "Jeg lytter…");
+  try { const r = await SP.listen(); return ((r && r.text) || "").trim(); }
+  catch (err) { if (String(err.message || err).includes("perm")) toast("Giv Fnug lov til mikrofonen og prøv igen"); return null; }
+  finally { micBar(false); }
+}
 function listen(onText, btn) {
+  if (SP) {
+    btn.classList.add("rec"); mood("listening"); say("Jeg lytter… 👂");
+    nativeListen().then((t) => {
+      btn.classList.remove("rec"); mood(baseMood());
+      if (t === null && WB && WB.recognize) return listenDialog(onText, btn);
+      if (t) { say("“" + t + "”"); onText(t); }
+    });
+    return;
+  }
+  listenDialog(onText, btn);
+}
+function listenDialog(onText, btn) {
   if (WB && WB.recognize) {
     // Telefonens egen talegenkendelse (Google) – mere pålidelig end WebView
     btn.classList.add("rec"); mood("listening"); say("Jeg lytter… 👂");
@@ -1134,6 +1191,7 @@ async function speak(text, force) {
 /* ================= 🗣️ Samtale: snak frem og tilbage uden at trykke ================= */
 let talkMode = false;
 const listenOnce = () => new Promise((resolve) => {
+  if (SP) { mood("listening"); say("Jeg lytter… 👂"); nativeListen().then((t) => { if (t !== null) return resolve(t); if (WB && WB.recognize) WB.recognize({ prompt: "Snak med Fnug 🐹" }).then((r) => resolve(((r && r.text) || "").trim())).catch(() => resolve("")); else resolve(""); }); return; }
   if (WB && WB.recognize) { mood("listening"); say("Jeg lytter… 👂"); WB.recognize({ prompt: "Snak med Fnug 🐹 (sig \"stop\" for at slutte)" }).then((r) => resolve(((r && r.text) || "").trim())).catch(() => resolve("")); return; }
   if (!SR) return resolve("");
   const r = new SR(); r.lang = "da-DK"; r.interimResults = false; let t = "";
