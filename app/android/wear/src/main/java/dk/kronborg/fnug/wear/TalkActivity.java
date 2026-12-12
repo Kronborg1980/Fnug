@@ -46,6 +46,7 @@ public class TalkActivity extends Activity implements RecognitionListener {
     private TextToSpeech tts;
     private boolean ttsOk;
     private TextView status, you, reply, mic;
+    private LinearLayout approve;
     private JSONArray history = new JSONArray();
     private boolean busy;
     private float dp;
@@ -75,6 +76,10 @@ public class TalkActivity extends Activity implements RecognitionListener {
         you = text("", 12, 0x99FFFFFF, false);
         reply = text("", 15, 0xFFFFFFFF, true);
         col.addView(status); col.addView(you); col.addView(reply);
+        approve = new LinearLayout(this);
+        approve.setOrientation(LinearLayout.VERTICAL);
+        approve.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.addView(approve);
 
         mic = text("🎤  Hold for at snakke", 14, 0xFF1A1426, true);
         GradientDrawable bg = new GradientDrawable();
@@ -173,6 +178,72 @@ public class TalkActivity extends Activity implements RecognitionListener {
     }
     @Override public void onEvent(int t, Bundle b) { }
 
+    JSONObject post(String path, JSONObject body) throws Exception {
+        SharedPreferences p = getSharedPreferences(Data.PREFS, 0);
+        HttpURLConnection c = (HttpURLConnection) new URL(p.getString("url", "").replaceAll("/+$", "") + path).openConnection();
+        c.setRequestMethod("POST");
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(60000);
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("Authorization", "Bearer " + p.getString("token", ""));
+        try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+        int code = c.getResponseCode();
+        InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
+        JSONObject j = new JSONObject(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        if (code >= 400) throw new Exception(j.optString("error", "fejl " + code));
+        return j;
+    }
+
+    TextView button(String label, int bg, int fg) {
+        TextView b = text(label, 14, fg, true);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(bg);
+        g.setCornerRadius(22 * dp);
+        b.setBackground(g);
+        b.setPadding((int) (18 * dp), (int) (9 * dp), (int) (18 * dp), (int) (9 * dp));
+        return b;
+    }
+
+    // Godkendelse direkte på uret: kortet viser præcis hvad der sker, Lasse trykker Ja eller Nej
+    void showApproval(JSONObject a) {
+        approve.removeAllViews();
+        StringBuilder sb = new StringBuilder(a.optString("icon", "") + " " + a.optString("title", "Handling"));
+        JSONArray lines = a.optJSONArray("lines");
+        if (lines != null) for (int i = 0; i < lines.length(); i++) sb.append("\n").append(lines.optString(i));
+        TextView card = text(sb.toString(), 13, 0xFFFFFFFF, false);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0x26FFFFFF);
+        g.setCornerRadius(16 * dp);
+        card.setBackground(g);
+        card.setPadding((int) (12 * dp), (int) (8 * dp), (int) (12 * dp), (int) (10 * dp));
+        approve.addView(card);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER);
+        TextView no = button("Nej", 0x33FFFFFF, 0xFFFFFFFF), yes = button("Ja", 0xFF8BEAB4, 0xFF10261A);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins((int) (6 * dp), (int) (8 * dp), (int) (6 * dp), 0);
+        row.addView(no, lp); row.addView(yes, lp);
+        approve.addView(row);
+        String id = a.optString("id");
+        no.setOnClickListener(v -> act("/cancel", id, "Okay, jeg lader være 🐹"));
+        yes.setOnClickListener(v -> act("/confirm", id, null));
+    }
+
+    void act(String path, String id, String doneText) {
+        approve.removeAllViews();
+        status.setText("…");
+        new Thread(() -> {
+            String msg;
+            try {
+                JSONObject j = post(path, new JSONObject().put("id", id));
+                msg = doneText != null ? doneText : j.optString("message", j.optBoolean("ok") ? "Klaret ✅" : "Det gik ikke");
+            } catch (Exception e) { msg = "Fejl: " + e.getMessage(); }
+            final String m = msg;
+            h.post(() -> { status.setText(""); reply.setText(m); if (ttsOk) tts.speak(m.replaceAll("[\\p{So}\\p{Cn}]", ""), TextToSpeech.QUEUE_FLUSH, null, "fnug2"); });
+        }).start();
+    }
+
     void ask(String q) {
         busy = true;
         you.setText("“" + q + "”");
@@ -180,34 +251,22 @@ public class TalkActivity extends Activity implements RecognitionListener {
         reply.setText("");
         new Thread(() -> {
             String answer;
+            JSONArray pending = null;
             try {
                 history.put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text", q))));
-                SharedPreferences p = getSharedPreferences(Data.PREFS, 0);
-                JSONObject body = new JSONObject().put("messages", history).put("source", "watch");
-                URL u = new URL(p.getString("url", "").replaceAll("/+$", "") + "/chat");
-                HttpURLConnection c = (HttpURLConnection) u.openConnection();
-                c.setRequestMethod("POST");
-                c.setConnectTimeout(15000);
-                c.setReadTimeout(60000);
-                c.setDoOutput(true);
-                c.setRequestProperty("Content-Type", "application/json");
-                c.setRequestProperty("Authorization", "Bearer " + p.getString("token", ""));
-                try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
-                int code = c.getResponseCode();
-                InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
-                String txt = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-                JSONObject j = new JSONObject(txt);
-                if (code >= 400) throw new Exception(j.optString("error", "fejl " + code));
+                JSONObject j = post("/chat", new JSONObject().put("messages", history).put("source", "watch"));
                 answer = j.optString("reply", "");
                 if (j.has("messages")) history = j.getJSONArray("messages");
-                JSONArray pend = j.optJSONArray("pending");
-                if (pend != null && pend.length() > 0) answer += (answer.isEmpty() ? "" : "\n") + "📱 Godkend på telefonen";
+                pending = j.optJSONArray("pending");
                 if (answer.isEmpty()) answer = "Det er klaret 🐹";
             } catch (Exception e) {
                 answer = "Kunne ikke nå Fnug: " + e.getMessage();
             }
             final String a = answer;
+            final JSONArray pend = pending;
             h.post(() -> {
+                approve.removeAllViews();
+                if (pend != null && pend.length() > 0) showApproval(pend.optJSONObject(0));
                 busy = false;
                 status.setText("");
                 reply.setText(a);

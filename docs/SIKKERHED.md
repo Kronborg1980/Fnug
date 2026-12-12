@@ -92,4 +92,4 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 
 ## Snak med Fnug fra uret
 - Telefonen sender adresse + app-kode til ur-appen via Googles Data Layer (kun mellem Lasses egne parrede enheder). Uret kalder selv /chat med source "watch".
-- Handlinger der ændrer noget kan ikke godkendes på uret – de vises som "Godkend på telefonen".
+- Handlinger der ændrer noget vises på uret som samme godkendelseskort (hvad der sker) med Ja/Nej. Intet udføres uden Ja.
