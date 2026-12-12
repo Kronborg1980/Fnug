@@ -1808,10 +1808,26 @@ async function loadDevices(el, query) {
     const f = onlyGroup ? all.filter((d) => onlyGroup.members.includes(d.key)) : all.filter((d) => (d.name + " " + (d.room || "")).toLowerCase().includes(q));
     if (f.length) items = f; else onlyGroup = null;
   }
+  // Skift med det samme på skærmen; går det galt, skiftes tilbage. Ingen genindlæsning af alle lys (det gav timeouts).
+  const paint = (d) => {
+    const rowEl = list.querySelector(`.drow[data-k="${CSS.escape(d.key)}"]`);
+    if (rowEl) {
+      rowEl.querySelector(".sw").classList.toggle("on", !!d.on);
+      const sm = rowEl.querySelector(".dn small");
+      if (sm) sm.textContent = [d.room, d.kind === "aqara" ? "Aqara" : "Govee", d.online === false ? "offline" : d.on ? "tændt" : "slukket"].filter(Boolean).join(" · ");
+    }
+    list.querySelectorAll(".dgrp").forEach((g) => {
+      const rows = [...g.querySelectorAll(".drow")].map((r) => all.find((x) => x.key === r.dataset.k)).filter(Boolean);
+      const sp = g.querySelector(".dgh span"); if (sp && rows.length) sp.textContent = `${rows.filter((x) => x.on).length}/${rows.length} tændt`;
+      const gs = g.querySelector(".dgh .sw"); if (gs && rows.length) gs.classList.toggle("on", rows.some((x) => x.on));
+    });
+  };
   const set = async (d, patch, rowEl) => {
+    const before = { on: d.on, bri: d.bri };
+    Object.assign(d, patch); paint(d);
     rowEl && rowEl.classList.add("busy");
-    try { await call("/devices/set", { kind: d.kind, id: d.id, sku: d.sku, res: d.res, name: d.name, ...patch }); Object.assign(d, patch); }
-    catch (e) { toast(e.message); }
+    try { await call("/devices/set", { kind: d.kind, id: d.id, sku: d.sku, res: d.res, name: d.name, ...patch }); }
+    catch (e) { Object.assign(d, before); paint(d); toast(`${d.name}: ${/offline/i.test(e.message) ? "er offline (tjek Wi-Fi/strøm)" : /timeout|aborted/i.test(e.message) ? "svarer ikke – prøv igen" : e.message}`); }
     rowEl && rowEl.classList.remove("busy");
   };
   const row = (d) => `<div class="drow${d.online === false ? " off" : ""}" data-k="${esc(d.key)}">
@@ -1844,7 +1860,7 @@ async function loadDevices(el, query) {
   list.innerHTML = html;
   list.querySelectorAll(".drow").forEach((rowEl) => {
     const d = all.find((x) => x.key === rowEl.dataset.k);
-    rowEl.querySelector(".sw").onclick = async () => { await set(d, { on: !d.on }, rowEl); loadDevices(el, query); };
+    rowEl.querySelector(".sw").onclick = () => { if (rowEl.classList.contains("busy")) return; set(d, { on: !d.on }, rowEl); };
     const br = rowEl.querySelector(".dbri");
     if (br) br.onchange = () => set(d, { bri: Number(br.value) }, rowEl);
   });
@@ -1852,12 +1868,12 @@ async function loadDevices(el, query) {
     const m = sections[Number(b.dataset.g)] || [];
     const on = !m.some((d) => d.on); b.disabled = true;
     await Promise.all(m.filter((d) => d.online !== false).map((d) => set(d, { on })));
-    loadDevices(el, query);
+    b.disabled = false;
   }));
   list.querySelectorAll("[data-all]").forEach((b) => (b.onclick = async () => {
     const on = b.dataset.all === "1"; b.disabled = true;
     await Promise.all(items.filter((d) => d.online !== false && d.on !== on).map((d) => set(d, { on })));
-    toast(on ? "💡 Tændt" : "🌙 Slukket"); loadDevices(el, query);
+    toast(on ? "💡 Tændt" : "🌙 Slukket"); b.disabled = false;
   }));
   list.querySelectorAll("[data-scene]").forEach((b) => (b.onclick = async () => {
     const sc = r.scenes[Number(b.dataset.scene)]; b.disabled = true;

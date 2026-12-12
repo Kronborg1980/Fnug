@@ -76,7 +76,12 @@ export async function lightsPanel(env) {
   const all = (await govee(env, "/user/devices")).data || [];
   const list = all.filter((d) => (d.capabilities || []).some((c) => c.instance === "powerSwitch"));
   const hidden = all.filter((d) => !list.includes(d)).map((d) => ({ name: d.deviceName || d.sku, why: "kan ikke tændes/slukkes via Govee" }));
-  const states = await Promise.all(list.slice(0, 30).map((d) => stateOf(env, d)));
+  // Højst 5 ad gangen – Govee bremser (og giver timeouts), hvis vi spørger om alle lys på én gang
+  const todo = list.slice(0, 30), states = new Array(todo.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(5, todo.length) }, async () => {
+    while (next < todo.length) { const i = next++; states[i] = await stateOf(env, todo[i]); }
+  }));
   const items = list.slice(0, 30).map((d, i) => ({
     kind: "govee", id: d.device, sku: d.sku, name: d.deviceName || d.sku,
     dim: (d.capabilities || []).some((c) => c.instance === "brightness"), ...states[i],
