@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PhoneBridge.class);
         registerPlugin(StoreFence.class);
         registerPlugin(HomeFence.class);
+        registerPlugin(TvRemote.class);
         super.onCreate(savedInstanceState);
         // Placering (vejr i widgetten) og notifikationer
         ArrayList<String> ask = new ArrayList<>();

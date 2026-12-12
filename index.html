@@ -314,6 +314,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .mem .add{display:flex;gap:8px;margin-top:10px}.mem .add input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;font:700 15px Nunito,sans-serif}
 .mem .empty{text-align:center;color:var(--soft);font-weight:700;padding:24px 10px}
 .newsitem{padding:10px 0;border-top:1px solid var(--line)}.newsitem:first-of-type{border-top:0}.newsitem b{display:block;font-size:15px;line-height:1.3}.newsitem p{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--ink);opacity:.9}.newsitem a{display:inline-block;margin-top:5px;font-size:13px;font-weight:800;color:var(--peach-d,#e0815a);text-decoration:none}
+.tvpad{display:grid;gap:14px;margin:14px auto 8px;max-width:300px}.tvrow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.tvb{border:0;border-radius:18px;background:var(--card);color:var(--ink);font:900 22px Nunito,sans-serif;height:56px;box-shadow:0 2px 0 var(--line),0 6px 14px rgba(0,0,0,.08);cursor:pointer;touch-action:manipulation}.tvb:active{transform:scale(.94);background:var(--mint3)}.tvb.pw{background:#ff8a7a;color:#fff}.tvdpad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px);gap:6px;justify-content:center}.tvdpad .u{grid-column:2;grid-row:1}.tvdpad .l{grid-column:1;grid-row:2}.tvdpad .ok{grid-column:2;grid-row:2;border-radius:50%;background:var(--mint);color:#13372e;font-size:18px}.tvdpad .r{grid-column:3;grid-row:2}.tvdpad .d{grid-column:2;grid-row:3}.tvdpad .tvb{height:64px}.tvrock{display:grid;grid-template-columns:1fr 1fr;gap:18px}.tvrock>div{display:grid;gap:4px;text-align:center}.tvrock small{font:900 10px Nunito,sans-serif;letter-spacing:.1em;opacity:.6}
 .itRow{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 12px;margin:8px 0;cursor:pointer}.itRow.off{opacity:.55}.itRow .itIc{font-size:28px}.itRow .itTx{flex:1;min-width:0;display:grid;gap:2px}.itRow .itTx small{font-size:12px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.itRow .itMode{opacity:.6!important}.itIf,.itThen{display:inline-block;font:900 10px Nunito,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:99px;margin-right:4px;vertical-align:1px}.itIf{background:#ffb38a;color:#4a2412}.itThen{background:#7fd6c2;color:#13372e}.itGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.itTile{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:12px 6px;font:800 12px Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;cursor:pointer;transition:transform .12s}.itTile span{font-size:26px}.itTile:active{transform:scale(.95)}.itTile.dim{opacity:.4}.itFlow{margin-top:12px}.itBlock{border-radius:18px;padding:12px;position:relative;border:1px solid var(--line);background:var(--card)}.itBlock.ifb{background:linear-gradient(135deg,rgba(255,179,138,.22),rgba(255,179,138,.06));border-color:rgba(255,179,138,.5)}.itBlock.thenb{background:linear-gradient(135deg,rgba(127,214,194,.22),rgba(127,214,194,.06));border-color:rgba(127,214,194,.5)}.itTag{display:inline-block;font:900 12px Nunito,sans-serif;letter-spacing:.1em;padding:3px 10px;border-radius:99px;background:var(--ink);color:var(--bg,#fff);margin-bottom:8px}.ifb .itTag{background:#ffb38a;color:#4a2412}.thenb .itTag{background:#7fd6c2;color:#13372e}.itPick{display:block;width:100%;text-align:left;border:0;background:rgba(255,255,255,.5);color:var(--ink);border-radius:14px;padding:12px;font:900 16px Nunito,sans-serif;cursor:pointer}html[data-theme=dark] .itPick{background:rgba(255,255,255,.08)}.itPick small{float:right;font-weight:700;opacity:.6;font-size:12px;margin-top:3px}.itVal{display:flex;align-items:center;gap:8px;margin-top:8px}.itVal input{width:110px!important}.itArrow{text-align:center;font-size:18px;opacity:.5;margin:4px 0}.itStep{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px dashed var(--line);font-weight:800}.itStep span{flex:1}.itAdd{width:100%;margin-top:8px;border:2px dashed rgba(127,214,194,.8);background:none;color:var(--ink);border-radius:14px;padding:10px;font:900 14px Nunito,sans-serif;cursor:pointer}.itSel{width:100%;border:2px solid var(--line);border-radius:14px;padding:11px;background:var(--card);color:var(--ink);font:700 15px Nunito,sans-serif}.itLink{margin-top:8px}
 .story{position:fixed;inset:0;z-index:100;--h:265;background:radial-gradient(120% 80% at 50% 20%,hsl(var(--h) 70% 38%),hsl(calc(var(--h) + 40) 60% 12%));color:#fff;display:flex;flex-direction:column;transition:background .6s,opacity .25s;animation:sIn .3s ease-out}.story.out{opacity:0}@keyframes sIn{from{opacity:0;transform:scale(1.04)}}.story .sbars{display:flex;gap:4px;padding:calc(12px + env(safe-area-inset-top)) 12px 0}.story .sbars i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.3);overflow:hidden}.story .sbars b{display:block;height:100%;width:0;background:#fff}.story .sbars i.done b{width:100%}.story .sbars i.on b{animation:sbar 4.5s linear forwards}@keyframes sbar{to{width:100%}}.story .sx{position:absolute;right:12px;top:calc(22px + env(safe-area-inset-top));background:none;border:0;color:#fff;font-size:22px}.story .sbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 28px;animation:sUp .45s cubic-bezier(.2,.9,.3,1.2)}.story .sbody img{width:190px;height:190px;object-fit:contain;filter:drop-shadow(0 12px 30px rgba(0,0,0,.35))}.story .sbig{font-size:96px;line-height:1;filter:drop-shadow(0 10px 24px rgba(0,0,0,.3));animation:sPop .6s cubic-bezier(.2,.9,.3,1.4)}.story h2{font:900 28px Nunito,sans-serif;margin:22px 0 10px}.story p{font:700 17px Nunito,sans-serif;opacity:.85;margin:0;max-width:320px}@keyframes sUp{from{opacity:0;transform:translateY(24px)}}@keyframes sPop{from{transform:scale(.3) rotate(-15deg)}}
 .chartc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:6px 0;max-width:420px}.chartc svg{width:100%;height:140px;display:block;margin-top:6px;overflow:visible}.chartc .cmeta{display:flex;gap:14px;font-size:12px;font-weight:800;opacity:.85;margin-top:2px}.chartc .cmeta small{opacity:.6;font-weight:700}.chartc .clab{position:relative;height:16px;font-size:10.5px;opacity:.65;font-weight:700}.chartc .clab span{position:absolute;transform:translateX(-50%);white-space:nowrap}.chartc .cnote{display:block;margin-top:6px;opacity:.75}.chartc .cb{transform-origin:bottom;transform-box:fill-box;animation:cgrow .6s cubic-bezier(.2,.9,.3,1.2) both}@keyframes cgrow{from{transform:scaleY(0)}}.chartc .cl{stroke-dasharray:900;stroke-dashoffset:900;animation:cdraw 1.1s ease-out forwards}@keyframes cdraw{to{stroke-dashoffset:0}}
@@ -1249,6 +1250,7 @@ function renderItem(v) {
   if (v.type === "shop") return shopCard(v);
   if (v.type === "reply") return replyCard(v);
   if (v.type === "chart") return chartCard(v);
+  if (v.type === "tv") return tvCard(v);
   if (v.type === "app") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>${esc(v.icon || "🧠")}</span><div class="t"><b>${esc(v.title)}</b><br><small>${esc(v.sub || "")}</small></div><button>Start</button>`; d.querySelector("button").onclick = () => openApp(v.uri); return d; }
   if (v.type === "speak") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>🔊</span><div class="t">${esc(v.text)}</div><button>Igen</button>`; d.querySelector("button").onclick = () => speak(v.text, true); return d; }
   if (v.type === "action") {
@@ -2229,6 +2231,7 @@ function openSettings() {
     <div class="acct"><span class="ic">💬</span><span class="nm">SMS til Fnug<small id="sSmsTxt">Via MacroDroid fra Play Butik – nye SMS</small></span><button class="btn peach" id="sSms">Opsæt</button><button class="ok-pill" id="sSmsOk" style="display:none;border:0">Forbundet ✓</button></div>
     <div class="acct"><span class="ic">🔐</span><span class="nm">Gemte logins<small>Til når Fnug bruger hjemmesider for dig</small></span><button class="btn peach" id="sLogins">Se</button></div>
     <div class="shead">🔔 Beskeder fra Fnug</div>
+    ${WB ? `<div class="acct"><span class="ic">📺</span><span class="nm">Fjernbetjening<small>Telefonens IR-sender styrer tv'et – finder selv mærket</small></span><button class="btn peach" id="sTv">Åbn</button></div>` : ""}
     <div class="acct"><span class="ic">🏡</span><span class="nm">Rutiner<small>Godnat, kommer hjem, hjemmefra – og dine egne. Virker med IFTTT</small></span><button class="btn peach" id="sRoutines">Åbn</button></div>
     <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
     <div class="acct"><span class="ic">📬</span><span class="nm">Besked om vigtige mails<small>Fnug opsummerer nye mails (ikke kl. 22–7)</small></span><button class="sw ${prefs.mailAlerts !== false ? "on" : ""}" id="sMail"></button></div>
@@ -2348,6 +2351,7 @@ function openSettings() {
     try { await call("/settings", { brain: prefs.brain }); toast(prefs.brain ? `🧠 ${prefs.brain} gange om dagen` : "🧠 Påmindelser slået fra"); } catch (err) { toast(err.message); }
   }));
   $("#sRoutines").onclick = openRoutines;
+  if ($("#sTv")) $("#sTv").onclick = () => openRemote();
   $("#sWeekGo").onclick = () => { closeSheet(); openWeekStory(); };
   for (const [id, k] of [["#sRain", "rain"], ["#sCheap", "cheap"], ["#sWeekly", "weekly"], ["#sMove", "move"], ["#sParcels", "parcels"], ["#sBdays", "bdays"]]) $(id).onclick = async (e) => {
     prefs[k] = prefs[k] === false; store.set("fnug.prefs", prefs);
@@ -2645,6 +2649,135 @@ function updateBannerHtml() {
 setTimeout(checkAppUpdate, 1500);
 setInterval(checkAppUpdate, 3 * 3600e3);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkAppUpdate(); });
+
+/* ================= 📺 Fjernbetjening (IR) ================= */
+// Signaler laves her ud fra tv-mærkets protokol. Telefonens IR-sender sender dem (TvRemote-plugin).
+const TV = (() => { const C = window.Capacitor; return C && ((C.Plugins && C.Plugins.TvRemote) || (C.registerPlugin ? C.registerPlugin("TvRemote") : null)); })();
+const IR = {
+  bits(bytes, out, one, zero, mark) { for (const b of bytes) for (let i = 0; i < 8; i++) out.push(mark, (b >> i) & 1 ? one : zero); },
+  nec(a, c) { const o = [9000, 4500]; IR.bits([a, ~a & 255, c, ~c & 255], o, 1690, 560, 560); o.push(560, 40000, 9000, 2250, 560, 1000); return { freq: 38000, pattern: o }; },
+  samsung(a, c) { const o = [4500, 4500]; IR.bits([a, a, c, ~c & 255], o, 1690, 560, 560); o.push(560, 1000); return { freq: 38000, pattern: o }; },
+  sirc(a, c) { // Sony 12 bit: 7 bit kommando + 5 bit adresse, sendes 3 gange
+    const o = [];
+    for (let r = 0; r < 3; r++) {
+      const f = [2400, 600]; const v = c | (a << 7);
+      for (let i = 0; i < 12; i++) f.push((v >> i) & 1 ? 1200 : 600, 600);
+      const used = f.reduce((s, x) => s + x, 0);
+      f[f.length - 1] += Math.max(600, 45000 - used);
+      o.push(...f);
+    }
+    return { freq: 40000, pattern: o };
+  },
+  rc6t: 0,
+  rc6(a, c) { // Philips RC6 mode 0, 36 kHz
+    const t = 444, lv = [];
+    const add = (on, d) => { if (lv.length && lv[lv.length - 1][0] === on) lv[lv.length - 1][1] += d; else lv.push([on, d]); };
+    add(1, 6 * t); add(0, 2 * t);
+    add(1, t); add(0, t); // startbit 1
+    for (let i = 0; i < 3; i++) { add(0, t); add(1, t); } // mode 000
+    IR.rc6t ^= 1;
+    if (IR.rc6t) { add(1, 2 * t); add(0, 2 * t); } else { add(0, 2 * t); add(1, 2 * t); } // toggle (dobbelt bredde)
+    const v = (a << 8) | c;
+    for (let i = 15; i >= 0; i--) { if ((v >> i) & 1) { add(1, t); add(0, t); } else { add(0, t); add(1, t); } }
+    add(0, 2700);
+    if (!lv[0][0]) lv.shift();
+    return { freq: 36000, pattern: lv.map((x) => x[1]) };
+  },
+};
+const TV_BRANDS = {
+  samsung: { name: "Samsung", p: "samsung", a: 0x07, k: { power: 0x02, vol_up: 0x07, vol_down: 0x0b, mute: 0x0f, ch_up: 0x12, ch_down: 0x10, input: 0x01, up: 0x60, down: 0x61, left: 0x65, right: 0x62, ok: 0x68, back: 0x58, home: 0x79 }, re: /samsung|tizen/i },
+  lg: { name: "LG", p: "nec", a: 0x04, k: { power: 0x08, vol_up: 0x02, vol_down: 0x03, mute: 0x09, ch_up: 0x00, ch_down: 0x01, input: 0x0b, up: 0x40, down: 0x41, left: 0x07, right: 0x06, ok: 0x44, back: 0x28, home: 0x7c }, re: /webos|lge|lg electronics|lg smart/i },
+  sony: { name: "Sony", p: "sirc", a: 1, k: { power: 21, vol_up: 18, vol_down: 19, mute: 20, ch_up: 16, ch_down: 17, input: 37, up: 116, down: 117, left: 52, right: 51, ok: 101, home: 96 }, re: /sony|bravia/i },
+  philips: { name: "Philips", p: "rc6", a: 0, k: { power: 0x0c, vol_up: 0x10, vol_down: 0x11, mute: 0x0d, ch_up: 0x4c, ch_down: 0x4d, input: 0x38, up: 0x58, down: 0x59, left: 0x5a, right: 0x5b, ok: 0x5c, back: 0x0a, home: 0x54 }, re: /philips|tpvision|tp vision/i },
+};
+const TV_KEYS = { power: "⏻ Tænd/sluk", mute: "🔇 Lyd fra/til", vol_up: "🔊 Højere", vol_down: "🔉 Lavere", ch_up: "Kanal op", ch_down: "Kanal ned", input: "Kilde", home: "Hjem" };
+const tvSaved = () => store.get("fnug.tv", null);
+async function tvSend(brand, key) {
+  const b = TV_BRANDS[brand];
+  if (!b || b.k[key] == null) throw new Error("Den knap findes ikke på " + (b ? b.name : "dette tv"));
+  if (!TV) throw new Error("Hent nyeste Fnug-app");
+  try { navigator.vibrate && navigator.vibrate(12); } catch {}
+  await TV.sendIr(IR[b.p](b.a, b.k[key]));
+}
+
+async function openRemote(forceSetup = false) {
+  if (!TV) return toast("Fjernbetjeningen kræver Fnug-appen på telefonen");
+  let info; try { info = await TV.info(); } catch { return toast("Hent nyeste Fnug-app"); }
+  if (!info.ir) return openSheet(`<h3>📺 Fjernbetjening</h3><p class="sub">Den her telefon har ingen IR-sender, så den kan ikke styre tv'et som en fjernbetjening.</p><div class="rowb"><button class="btn yes" onclick="closeSheet()">OK</button></div>`);
+  const saved = tvSaved();
+  if (saved && !forceSetup) return tvPad(saved.brand);
+  tvSetup();
+}
+
+async function tvSetup() {
+  openSheet(`<h3>📺 Finder dit tv…</h3><p class="sub">Jeg kigger efter tv'et på dit Wi-Fi.</p><div class="empty">⏳</div>`);
+  let order = Object.keys(TV_BRANDS), found = [];
+  try {
+    const r = await TV.scan();
+    for (const d of r.devices || []) { const txt = `${d.server} ${d.st} ${d.usn}`; for (const [k, b] of Object.entries(TV_BRANDS)) if (b.re.test(txt) && !found.includes(k)) found.push(k); }
+  } catch {}
+  order = [...found, ...order.filter((k) => !found.includes(k))];
+  let i = 0;
+  const step = () => {
+    const k = order[i], b = TV_BRANDS[k];
+    if (!b) return openSheet(`<h3>📺 Hmm…</h3><p class="sub">Ingen af de mærker, jeg kender, svarede. Hvilket tv har du? Skriv det til Fnug, så lærer jeg det.</p><div class="rowb"><button class="btn no" id="tvAgain">Prøv igen</button><button class="btn yes" onclick="closeSheet()">Luk</button></div>`), ($("#tvAgain").onclick = tvSetup);
+    openSheet(`<h3>📺 ${found.includes(k) ? `Fandt et ${b.name}-tv!` : `Er det et ${b.name}?`}</h3>
+      <p class="sub">Peg telefonens top mod tv'et (tv'et skal være tændt) og tryk <b>Test</b>. Jeg slår lyden fra.</p>
+      <div class="rowb"><button class="btn peach" id="tvTest" style="flex:1">🔇 Test</button></div>
+      <p class="sub" style="text-align:center;margin-top:10px">Slog tv'et lyden fra?</p>
+      <div class="rowb"><button class="btn no" id="tvNo">Nej – prøv næste</button><button class="btn yes" id="tvYes">Ja! 🎉</button></div>
+      <p class="sub" style="font-size:12px;text-align:center">Mærke ${i + 1} af ${order.length}</p>`);
+    $("#tvTest").onclick = async () => { try { await tvSend(k, "mute"); } catch (e) { toast(e.message); } };
+    $("#tvNo").onclick = () => { i++; step(); };
+    $("#tvYes").onclick = async () => {
+      store.set("fnug.tv", { brand: k, at: Date.now() });
+      try { await tvSend(k, "mute"); } catch {} // lyden på igen
+      toast(`📺 ${b.name}-tv gemt`);
+      tvPad(k);
+    };
+  };
+  step();
+}
+
+function tvPad(brand) {
+  const b = TV_BRANDS[brand];
+  if (!b) return tvSetup();
+  const btn = (key, label, cls = "") => b.k[key] == null ? `<span></span>` : `<button class="tvb ${cls}" data-tk="${key}" aria-label="${esc(TV_KEYS[key] || key)}">${label}</button>`;
+  openSheet(`<h3>📺 ${esc(b.name)}-tv</h3>
+    <div class="tvpad">
+      <div class="tvrow">${btn("power", "⏻", "pw")}${btn("input", "⇄")}${btn("mute", "🔇")}</div>
+      <div class="tvdpad">${btn("up", "▲", "u")}${btn("left", "◀", "l")}${btn("ok", "OK", "ok")}${btn("right", "▶", "r")}${btn("down", "▼", "d")}</div>
+      <div class="tvrow">${btn("back", "↩")}${btn("home", "⌂")}<span></span></div>
+      <div class="tvrock"><div>${btn("vol_up", "＋")}<small>LYD</small>${btn("vol_down", "－")}</div><div>${btn("ch_up", "＋")}<small>KANAL</small>${btn("ch_down", "－")}</div></div>
+    </div>
+    <p class="sub" style="text-align:center;font-size:12px">Peg telefonens top mod tv'et · <button class="lnk" id="tvNew">Et andet tv?</button></p>`);
+  $("#sheet").querySelectorAll("[data-tk]").forEach((el) => {
+    let hold = null;
+    const go = async () => { try { await tvSend(brand, el.dataset.tk); } catch (e) { toast(e.message); } };
+    el.onclick = go;
+    if (/vol_|ch_/.test(el.dataset.tk)) { // hold for at skrue mere
+      el.addEventListener("touchstart", () => { hold = setTimeout(function rep() { go(); hold = setTimeout(rep, 180); }, 450); }, { passive: true });
+      el.addEventListener("touchend", () => clearTimeout(hold));
+      el.addEventListener("touchcancel", () => clearTimeout(hold));
+    }
+  });
+  $("#tvNew").onclick = () => tvSetup();
+}
+
+// Kort fra chatten ("sluk tv'et") – sender først når du trykker
+function tvCard(v) {
+  const d = document.createElement("div");
+  d.className = "memc";
+  const label = TV_KEYS[v.key] || v.key;
+  d.innerHTML = `<span>📺</span><div class="t"><b>${esc(label)}</b>${v.times > 1 ? ` ×${v.times}` : ""}<br><small>Peg telefonen mod tv'et</small></div><button>Send</button>`;
+  d.querySelector("button").onclick = async () => {
+    const s = tvSaved();
+    if (!s) return openRemote(true);
+    try { for (let i = 0; i < Math.min(10, v.times || 1); i++) { await tvSend(s.brand, v.key); if (v.times > 1) await new Promise((r) => setTimeout(r, 250)); } toast("📺 Sendt"); }
+    catch (e) { toast(e.message); }
+  };
+  return d;
+}
 
 /* ================= 🔐 Logins i appen ================= */
 // Skrives her, krypteres i Fnugs backend og vises aldrig igen. testPath = status-kald der viser om det virker.
@@ -2983,6 +3116,7 @@ function handleHash() {
   else if (hsh.startsWith("#besked=")) { const id = hsh.slice(8); history.replaceState(null, "", location.pathname); setTab("vToday"); setTimeout(() => openMessage(id), 400); }
   else if (hsh === "#beskeder") { history.replaceState(null, "", location.pathname); setTimeout(openMessages, 300); }
   else if (hsh.startsWith("#rutine=")) { const id = hsh.slice(8); history.replaceState(null, "", location.pathname); setTimeout(() => confirmRoutine(id), 400); }
+  else if (hsh === "#tv") { history.replaceState(null, "", location.pathname); setTimeout(() => openRemote(), 300); }
   else if (hsh === "#uge") { history.replaceState(null, "", location.pathname); setTimeout(openWeekStory, 300); }
   else if (hsh === "#rutiner") { history.replaceState(null, "", location.pathname); setTimeout(openRoutines, 300); }
   else if (hsh === "#diag") { history.replaceState(null, "", location.pathname); setTimeout(openDiag, 300); }

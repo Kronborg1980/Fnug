@@ -87,6 +87,11 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - heatpump_control og mower_control er WRITE_TOOLS: altid kort med Ja. Rutine-trin kører kun efter Kør eller en rutine Lasse selv har sat til "Kør selv".
 - Status hentes kun når der spørges (ingen polling), så kontoen ikke bliver låst.
 
+## Fjernbetjening (IR)
+- Telefonens IR-sender styrer tv'et. Signalerne laves i appen ud fra mærkets kendte koder. Intet går over internettet.
+- "Find tv" leder kun på det lokale Wi-Fi (SSDP) efter mærket. Intet gemmes i backend – valgt mærke ligger kun på telefonen.
+- tv_remote fra chatten sender intet selv: den viser en Send-knap, som Lasse trykker på.
+
 ## Kamera-vagt (Android)
 - Ingen NotificationListener i Fnug (Play Protect blokerer det). MacroDroid sender Eufy/Aqara-beskeder som en eksplicit intent til CamWatch$Receiver.
 - Intenten skal have en hemmelig nøgle (genereres på telefonen); uden den ignoreres den.

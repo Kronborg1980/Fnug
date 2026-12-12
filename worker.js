@@ -1363,6 +1363,14 @@ TOOLS.push(
     }, required: ["action"] },
   },
   {
+    name: "tv_remote",
+    description: "Fjernbetjening til tv'et via telefonens IR-sender. Viser en knap i appen, som Lasse trykker på (telefonen skal pege mod tv'et). key: power, mute, vol_up, vol_down, ch_up, ch_down, input, home. times = antal tryk (fx 5 for 'skru meget op').",
+    input_schema: { type: "object", properties: {
+      key: { type: "string", enum: ["power", "mute", "vol_up", "vol_down", "ch_up", "ch_down", "input", "home"] },
+      times: { type: "number" },
+    }, required: ["key"] },
+  },
+  {
     name: "get_heatpump",
     description: "Lasses Mitsubishi-varmepumpe (MELCloud): tændt/slukket, tilstand, temperatur inde/ude og hvad den er sat til. Brug ved 'hvor varmt er der?', 'kører varmepumpen?'.",
     input_schema: { type: "object", properties: {} },
@@ -1579,6 +1587,12 @@ async function runTool(name, input, env, ctx) {
     }
     case "get_camera_events":
       return camSummary(env, { hours: Math.min(72, Number(input.hours) || 12) }, (t) => fmtLocal(new Date(t), tzOf(env)));
+    case "tv_remote": {
+      const keys = ["power", "mute", "vol_up", "vol_down", "ch_up", "ch_down", "input", "home"];
+      if (!keys.includes(input.key)) return { error: "Ukendt knap" };
+      ctx.cards.push({ type: "tv", key: input.key, times: Math.max(1, Math.min(10, Math.round(Number(input.times) || 1))) });
+      return { shown: true, hint: "Knappen vises i appen. Svar kort, fx 'Peg telefonen mod tv'et og tryk Send 📺'." };
+    }
     case "get_heatpump": {
       const list = await melList(env);
       return { heatpumps: list, text: list.map(melText).join("\n") };
@@ -2297,6 +2311,7 @@ Regler:
 - Træning: tjek get_health først (skridt/træning i dag) og tilpas: lidt aktiv → mere kondition, meget aktiv → roligere styrke/stræk, sent på aftenen → roligt. Vis så passet med show_workout (MadBasen-øvelserne med animerede figurer) – ikke YouTube-links. Svar kort: 1-2 linjer om hvorfor passet passer til dagen. Ingen medicinske råd – ved smerter: tal med en fagperson.
 - Bil: brug get_car_status og charge_car (Lasses Tesla via hans Growatt-app; car='mor' = hans mors Kia). "Lad bilen billigst til kl. 7" = charge_car mode cheap, until "07:00". Fortæl kort hvad der sker, og at han skal trykke Ja. Mangler forbindelsen, så sig at han skal tilføje GROWATT_APP_KEY.
 - Grafer: når svaret er tal over tid eller en sammenligning ("hvor meget har solcellerne lavet?", "hvornår er strømmen billigst?", "mine skridt i ugen"), hent tallene og vis dem med show_chart. Ét kort svar ved siden af.
+- Tv: "sluk tv'et", "skru op for lyden", "lyd fra" → tv_remote (appen viser en Send-knap; telefonen bruges som fjernbetjening). Hele fjernbetjeningen: Indstillinger → 📺 Fjernbetjening.
 - Varmepumpe (MELCloud): get_heatpump til status, heatpump_control til at styre (Lasse trykker Ja). Strømmen er billig og koldt ude? Foreslå gerne at skrue lidt op.
 - Plæneklipper (Anthbot): get_mower til status, mower_control til start/pause/hjem (Lasse trykker Ja). Regn på vej? Foreslå at sende den hjem.
 - Pakker: "hvor er min pakke?", "kommer der noget i dag?" → get_parcels. Svar kort: fragtfirma, butik og status.
