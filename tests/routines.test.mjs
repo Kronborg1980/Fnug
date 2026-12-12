@@ -148,9 +148,19 @@ test("ugerapport: samler sol, bil, skridt og søvn", async () => {
 test("dagslog: én skrivning pr. dag, kun om aftenen", async () => {
   const FNUG = kv();
   const env = { FNUG };
-  await dayRecordCron(env, { day: "2026-12-11", hm: "12:00" }, { houseEnergy: async () => ({ solar_today_kwh: 2 }) });
+  await dayRecordCron(env, { day: "2026-12-11", hm: "12:00" }, { houseEnergy: async () => ({ solar_today_kwh: 2 }), fetchHourlyPrices: async () => [] });
   assert.equal(FNUG.writes(), 0);
-  await dayRecordCron(env, { day: "2026-12-11", hm: "23:05" }, { houseEnergy: async () => ({ solar_today_kwh: 2 }) });
-  await dayRecordCron(env, { day: "2026-12-11", hm: "23:15" }, { houseEnergy: async () => ({ solar_today_kwh: 2 }) });
+  await dayRecordCron(env, { day: "2026-12-11", hm: "23:05" }, { houseEnergy: async () => ({ solar_today_kwh: 2 }), fetchHourlyPrices: async () => [] });
+  await dayRecordCron(env, { day: "2026-12-11", hm: "23:15" }, { houseEnergy: async () => ({ solar_today_kwh: 2 }), fetchHourlyPrices: async () => [] });
   assert.equal(FNUG.writes(), 1);
+});
+
+test("ugerapport: spareråd når de billige timer er tydeligt billigere end kl. 17–20", async () => {
+  const days = ["2026-12-13", "2026-12-12", "2026-12-11", "2026-12-10"];
+  const FNUG = kv({ "week:log": JSON.stringify(days.map((day) => ({ day, cheapOre: 80, peakOre: 230, cheapAt: 3 }))) });
+  const r = await weeklyReport({ FNUG }, "2026-12-13");
+  const tip = r.items.find((i) => /Spar ca/.test(i.line));
+  assert.ok(tip);
+  assert.match(tip.line, /1,8 kr/);
+  assert.match(tip.sum, /kl\. 03/);
 });
