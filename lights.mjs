@@ -3,12 +3,12 @@ const BASE = "https://openapi.api.govee.com/router/api/v1";
 
 const norm = (s) => String(s || "").toLowerCase().trim();
 
-async function govee(env, path, init = {}) {
+async function govee(env, path, init = {}, ms = 12000) {
   if (!env.GOVEE_API_KEY) throw new Error("GOVEE_API_KEY mangler");
   const r = await fetch(BASE + path, {
     ...init,
     headers: { "Content-Type": "application/json", "Govee-API-Key": env.GOVEE_API_KEY },
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(ms),
   });
   if (!r.ok) throw new Error("Govee svarede " + r.status);
   return r.json();
@@ -66,7 +66,8 @@ export async function controlLights(env, input) {
 // ---- Panel: alle lys med nuværende tilstand (til kortet hvor Lasse selv trykker) ----
 async function stateOf(env, d) {
   try {
-    const j = await govee(env, "/device/state", { method: "POST", body: JSON.stringify({ requestId: crypto.randomUUID(), payload: { sku: d.sku, device: d.device } }) });
+    // Status må højst tage 4 sek. pr. lys – et offline lys skal ikke holde hele listen hen
+    const j = await govee(env, "/device/state", { method: "POST", body: JSON.stringify({ requestId: crypto.randomUUID(), payload: { sku: d.sku, device: d.device } }) }, 4000);
     const caps = (j.payload && j.payload.capabilities) || [];
     const get = (inst) => (caps.find((c) => c.instance === inst) || {}).state?.value;
     return { on: get("powerSwitch") === 1, bri: get("brightness") ?? null, online: get("online") !== false };
