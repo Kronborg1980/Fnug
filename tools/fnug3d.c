@@ -36,8 +36,11 @@ static inline v3 rotZ(v3 p, float a) { float c = cosf(a), s = sinf(a); return V(
 
 // ---- pose ----
 static float P_yaw, P_x, P_y, P_squash, P_lean, P_blink, P_armL, P_armR;
+// tøj: 0 kasket, 1 vinter (hue+halstørklæde), 2 regn (kasket+paraply), 3 sol (kasket+solbriller), 4 nat (nathue+pyjamas)
+// øjne: 0 åbne, 1 glade ∩, 2 sovende ∪
+static int P_outfit = 0, P_eyes = 0;
 
-enum { M_FUR, M_CAP, M_POM, M_EYE, M_NOSE, M_BAG, M_LETTER, M_FOOT, M_CLASP };
+enum { M_FUR, M_CAP, M_POM, M_EYE, M_NOSE, M_BAG, M_LETTER, M_FOOT, M_CLASP, M_BEANIE, M_BAND, M_SCARF, M_UMB, M_STICK, M_GLASS, M_NCAP, M_PJ };
 
 // verden → figurens eget rum (fødder i y=0)
 static v3 toObj(v3 p) {
@@ -72,15 +75,70 @@ static float map(v3 w, int *mat) {
     // næse
     float nose = ell(p, V(0, 0.9f, 0.8f), V(0.06f, 0.042f, 0.04f));
     if (nose < d) { d = nose; m = M_NOSE; }
-    // kasket: kuppel + skygge + pompon
-    float dome = ell(p, V(0, 1.5f, 0.0f), V(0.8f, 0.6f, 0.77f));
-    dome = fmaxf(dome, -(p.y - 1.5f + 0.02f * p.z));
-    float brim = ell(rotX(sub(p, V(0, 1.5f, 0.42f)), -0.12f), V(0, 0, 0), V(0.8f, 0.055f, 0.5f));
-    brim = fmaxf(brim, -(p.z - 0.05f));
-    float cap = smin(dome, brim, 0.04f);
-    if (cap < d) { d = cap; m = M_CAP; }
-    float pom = sph(p, V(0, 2.14f, 0.02f), 0.11f);
-    if (pom < d) { d = pom; m = M_POM; }
+    if (P_outfit == 1) {
+        // strikhue med hvid kant og pompon
+        float dome = ell(p, V(0, 1.52f, 0.0f), V(0.84f, 0.72f, 0.8f));
+        dome = fmaxf(dome, -(p.y - 1.46f));
+        if (dome < d) { d = dome; m = M_BEANIE; }
+        float band = ell(p, V(0, 1.47f, 0.0f), V(0.88f, 0.13f, 0.84f));
+        if (band < d) { d = band; m = M_BAND; }
+        float pom = sph(p, V(0, 2.28f, 0.0f), 0.17f);
+        if (pom < d) { d = pom; m = M_BAND; }
+        // halstørklæde rundt om "halsen" + en snip der hænger ned
+        v3 q = sub(p, V(0, 0.74f, 0));
+        float sc = len(V(len(V(q.x, 0, q.z * 1.08f)) - 0.86f, q.y * 1.25f, 0)) - 0.1f;
+        float tail = rbox(rotZ(sub(p, V(0.5f, 0.48f, 0.66f)), -0.15f), V(0.09f, 0.22f, 0.04f), 0.03f);
+        sc = smin(sc, tail, 0.05f);
+        if (sc < d) { d = sc; m = M_SCARF; }
+    } else if (P_outfit == 4) {
+        // nathue: blå, hvid kant, slasket spids med pompon ud til højre
+        float dome = ell(p, V(0, 1.52f, 0.0f), V(0.82f, 0.62f, 0.78f));
+        dome = fmaxf(dome, -(p.y - 1.46f));
+        float t1 = ell(p, V(0.35f, 1.98f, -0.05f), V(0.38f, 0.26f, 0.32f));
+        float t2 = ell(p, V(0.72f, 1.86f, -0.05f), V(0.24f, 0.16f, 0.2f));
+        float t3 = ell(p, V(0.92f, 1.64f, 0.0f), V(0.13f, 0.12f, 0.12f));
+        float nc = smin(smin(dome, t1, 0.15f), smin(t2, t3, 0.08f), 0.1f);
+        if (nc < d) { d = nc; m = M_NCAP; }
+        float band = ell(p, V(0, 1.47f, 0.0f), V(0.86f, 0.1f, 0.82f));
+        if (band < d) { d = band; m = M_BAND; }
+        float pom = sph(p, V(0.98f, 1.48f, 0.04f), 0.12f);
+        if (pom < d) { d = pom; m = M_BAND; }
+    } else {
+        // kasket: kuppel + skygge + pompon
+        float dome = ell(p, V(0, 1.5f, 0.0f), V(0.8f, 0.6f, 0.77f));
+        dome = fmaxf(dome, -(p.y - 1.5f + 0.02f * p.z));
+        float brim = ell(rotX(sub(p, V(0, 1.5f, 0.42f)), -0.12f), V(0, 0, 0), V(0.8f, 0.055f, 0.5f));
+        brim = fmaxf(brim, -(p.z - 0.05f));
+        float cap = smin(dome, brim, 0.04f);
+        if (cap < d) { d = cap; m = M_CAP; }
+        float pom = sph(p, V(0, 2.14f, 0.02f), 0.11f);
+        if (pom < d) { d = pom; m = M_POM; }
+    }
+    if (P_outfit == 3) {
+        // solbriller
+        float gl = fminf(rbox(sub(p, V(-0.29f, 1.07f, 0.8f)), V(0.15f, 0.085f, 0.02f), 0.035f),
+                         rbox(sub(p, V(0.29f, 1.07f, 0.8f)), V(0.15f, 0.085f, 0.02f), 0.035f));
+        gl = fminf(gl, rbox(sub(p, V(0, 1.1f, 0.84f)), V(0.08f, 0.012f, 0.012f), 0.008f));
+        gl = fminf(gl, fminf(rbox(sub(p, V(-0.5f, 1.1f, 0.55f)), V(0.012f, 0.012f, 0.25f), 0.008f), rbox(sub(p, V(0.5f, 1.1f, 0.55f)), V(0.012f, 0.012f, 0.25f), 0.008f)));
+        if (gl < d) { d = gl; m = M_GLASS; }
+    }
+    if (P_outfit == 2) {
+        // paraply i venstre hånd: skærm med ribber + stang
+        v3 c = V(-0.3f, 1.36f, 0.05f);
+        v3 q = sub(p, c);
+        float ang = atan2f(q.z, q.x);
+        float R = 1.42f + 0.035f * cosf(8 * ang);
+        float shell = fabsf(len(q) - R) - 0.022f;
+        shell = fmaxf(shell, -(q.y - R * 0.62f));
+        if (shell < d) { d = shell; m = M_UMB; }
+        v3 a = V(-0.3f, 1.36f + R, 0.05f), b = V(-0.92f, 0.62f, 0.3f);
+        v3 ab = sub(b, a), ap = sub(p, a);
+        float h = cl(dot(ap, ab) / dot(ab, ab), 0, 1);
+        float stick = len(sub(ap, mul(ab, h))) - 0.028f;
+        float tip = sph(p, add(a, V(0, 0.04f, 0)), 0.045f);
+        stick = fminf(stick, tip);
+        if (stick < d) { d = stick; m = M_STICK; }
+    }
     // taske i højre hånd
     v3 hand = add(V(0.82f, 0.84f, 0.2f), rotZ(V(0, -0.38f, 0), 0.3f + P_armR));
     v3 qbag = sub(p, add(hand, V(0.02f, -0.3f, 0.12f)));
@@ -134,6 +192,27 @@ static v3 paint(int m, v3 p, float *gloss, float *sheen) {
         return c;
     }
     if (m == M_POM) { *gloss = 0.2f; return V(1.0f, 0.55f, 0.66f); }
+    if (m == M_BEANIE) { // rød strik med hvide striber
+        float st = fmodf(p.y * 9.0f + 20, 1.f);
+        v3 c = V(0.9f, 0.27f, 0.33f);
+        if (p.y > 1.62f && p.y < 1.98f && st > 0.78f) c = V(0.98f, 0.94f, 0.92f);
+        float rib = 0.92f + 0.08f * cosf(atan2f(p.z, p.x) * 22);
+        return mul(c, rib);
+    }
+    if (m == M_BAND) { float rib = 0.93f + 0.07f * cosf(atan2f(p.z, p.x) * 30); return mul(V(0.99f, 0.96f, 0.93f), rib); }
+    if (m == M_SCARF) {
+        float st = fmodf(fabsf(atan2f(p.z, p.x)) * 3.0f + p.y * 6, 1.f);
+        return st > 0.8f ? V(0.98f, 0.94f, 0.92f) : V(0.88f, 0.24f, 0.32f);
+    }
+    if (m == M_NCAP) { // blå med gule stjerner
+        v3 c = V(0.32f, 0.38f, 0.82f);
+        float sx = fmodf(p.x * 4.3f + 10.3f, 1.f) - 0.5f, sy = fmodf(p.y * 4.3f + 10.7f, 1.f) - 0.5f;
+        if (p.z > -0.2f && len(V(sx, sy, 0)) < 0.11f) c = V(1.0f, 0.86f, 0.35f);
+        return c;
+    }
+    if (m == M_UMB) { *gloss = 0.4f; *sheen = 0.1f; return V(1.0f, 0.58f, 0.36f); }
+    if (m == M_STICK) { *gloss = 0.5f; return V(0.55f, 0.32f, 0.2f); }
+    if (m == M_GLASS) { *gloss = 1.6f; *sheen = 0; return V(0.04f, 0.04f, 0.07f); }
     if (m == M_EYE) {
         *gloss = 1;
         // mørk lilla-blå med lys nederst, to hvide glimt
@@ -163,6 +242,15 @@ static v3 paint(int m, v3 p, float *gloss, float *sheen) {
     float muzzle = 1 - sstep(0.8f, 1.0f, len(V(p.x / 0.2f, (p.y - 0.86f) / 0.12f, 0)));
     muzzle *= sstep(0.5f, 0.7f, p.z);
     c = mix3(c, CREAM, fmaxf(belly, muzzle * 0.8f));
+    if (P_outfit == 4 && p.y < 0.74f && m != M_FOOT) {
+        // stribet pyjamas med hvid krave og knapper
+        float stripe = fmodf(atan2f(p.z, p.x) * 6.0f + 50, 1.f);
+        v3 pj = stripe > 0.75f ? V(0.98f, 0.98f, 1.0f) : V(0.72f, 0.8f, 0.98f);
+        if (p.z > 0.3f && fabsf(p.x) < 0.32f && p.y > 0.74f - 0.9f * fabsf(p.x) - 0.05f) pj = V(0.97f, 0.97f, 1.0f); // krave
+        if (p.z > 0.5f && fabsf(p.x) < 0.035f && fmodf(p.y * 6.5f, 1.f) < 0.3f && p.y < 0.6f) pj = V(0.3f, 0.36f, 0.75f); // knapper
+        float edge = sstep(0.74f, 0.7f, p.y);
+        c = mix3(c, pj, edge);
+    }
     // kinder
     float ch = fmaxf(1 - sstep(0.6f, 1.0f, len(V((p.x + 0.5f) / 0.13f, (p.y - 0.86f) / 0.08f, 0))),
                      1 - sstep(0.6f, 1.0f, len(V((p.x - 0.5f) / 0.13f, (p.y - 0.86f) / 0.08f, 0))));
@@ -179,8 +267,8 @@ static v3 paint(int m, v3 p, float *gloss, float *sheen) {
     if (p.z > 0.4f) {
         for (int s = -1; s <= 1; s += 2) {
             float ex = p.x - s * 0.29f, ey = p.y - 1.06f;
-            if (P_blink > 0.6f) { // lukket øje: en glad bue ∩
-                float arc = ey - (0.02f - 3.2f * ex * ex);
+            if (P_blink > 0.6f || P_eyes) { // lukket øje: glad bue ∩, eller sovende bue ∪
+                float arc = P_eyes == 2 ? ey - (-0.04f + 2.6f * ex * ex) : ey - (0.02f - 3.2f * ex * ex);
                 if (fabsf(ex) < 0.14f && fabsf(arc) < 0.022f) return V(0.3f, 0.15f, 0.14f);
                 continue;
             }
@@ -214,6 +302,8 @@ int main(int argc, char **argv) {
     P_blink = atof(argv[8]); P_armL = atof(argv[9]); P_armR = atof(argv[10]);
     float zoom = atof(argv[11]), camY = atof(argv[12]);
     int SS = atoi(argv[13]);
+    if (argc > 14) P_outfit = atoi(argv[14]);
+    if (argc > 15) P_eyes = atoi(argv[15]);
 
     v3 ro = V(0, camY + 0.35f, 6.0f), ta = V(0, camY, 0);
     v3 fw = nrm(sub(ta, ro)), rt = nrm(V(-fw.z, 0, fw.x));
