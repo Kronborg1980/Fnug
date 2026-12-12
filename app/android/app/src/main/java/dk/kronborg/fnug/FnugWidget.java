@@ -95,7 +95,7 @@ public class FnugWidget extends AppWidgetProvider {
                 String s = http("POST", url.replaceAll("/+$", "") + "/widget", "Bearer " + token, body.toString());
                 if (s != null) {
                     if (!s.equals(p.getString("last", null))) WatchBridge.widget(ctx, s); // urskiven får de samme tal
-                    String cfgKey = Integer.toHexString((url + "|" + token).hashCode());
+                    String cfgKey = Integer.toHexString((url + "|" + token).hashCode()) + "-" + (System.currentTimeMillis() / 86400000L); // også én gang i døgnet, så et nyt ur får den
                     if (!cfgKey.equals(p.getString("watchCfg", ""))) { // uret skal kunne snakke med Fnug
                         WatchBridge.cfg(ctx, url, token);
                         p.edit().putString("watchCfg", cfgKey).apply();

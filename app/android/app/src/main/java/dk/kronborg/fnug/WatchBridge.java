@@ -35,7 +35,8 @@ public final class WatchBridge {
                 PutDataMapRequest r = PutDataMapRequest.create("/fnug/cfg");
                 r.getDataMap().putString("url", url);
                 r.getDataMap().putString("token", token);
-                Tasks.await(Wearable.getDataClient(app).putDataItem(r.asPutDataRequest()), 8, TimeUnit.SECONDS);
+                r.getDataMap().putLong("t", System.currentTimeMillis()); // tvinger en ændring, så uret altid får den
+                Tasks.await(Wearable.getDataClient(app).putDataItem(r.asPutDataRequest().setUrgent()), 8, TimeUnit.SECONDS);
             } catch (Exception ignored) { }
         }).start();
     }

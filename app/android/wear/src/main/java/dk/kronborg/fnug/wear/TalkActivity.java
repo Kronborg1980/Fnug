@@ -102,7 +102,33 @@ public class TalkActivity extends Activity implements RecognitionListener {
             if (st == TextToSpeech.SUCCESS) ttsOk = tts.setLanguage(new Locale("da", "DK")) >= TextToSpeech.LANG_AVAILABLE;
         });
 
-        if (cfgUrl().isEmpty()) { status.setText("Åbn Fnug på telefonen én gang, så uret kan snakke med Fnug"); return; }
+        if (cfgUrl().isEmpty()) { status.setText("Henter forbindelse fra telefonen…"); fetchCfg(); return; }
+        begin();
+    }
+
+    /** Henter adresse + app-kode direkte fra Data Layer, hvis lytteren ikke nåede at gemme dem */
+    void fetchCfg() {
+        com.google.android.gms.wearable.Wearable.getDataClient(this)
+            .getDataItems(android.net.Uri.parse("wear://*/fnug/cfg"), com.google.android.gms.wearable.DataClient.FILTER_LITERAL)
+            .addOnCompleteListener(t -> {
+                boolean ok = false;
+                if (t.isSuccessful() && t.getResult() != null) {
+                    for (com.google.android.gms.wearable.DataItem it : t.getResult()) {
+                        com.google.android.gms.wearable.DataMap m = com.google.android.gms.wearable.DataMapItem.fromDataItem(it).getDataMap();
+                        String u = m.getString("url", "");
+                        if (!u.isEmpty()) {
+                            getSharedPreferences(Data.PREFS, 0).edit().putString("url", u).putString("token", m.getString("token", "")).apply();
+                            ok = true;
+                        }
+                    }
+                    t.getResult().release();
+                }
+                if (ok) { status.setText("Klar"); begin(); }
+                else status.setText("Åbn Fnug-appen på telefonen, og prøv igen om lidt");
+            });
+    }
+
+    void begin() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
         } else startListening();

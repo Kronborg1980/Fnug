@@ -36,6 +36,9 @@ public class WidgetBridge extends Plugin {
             e.putLong("wxAt", 0); // hent vejret igen med det samme
         }
         e.apply();
+        SharedPreferences sp = getContext().getSharedPreferences(FnugWidget.PREFS, 0);
+        String u = sp.getString("url", ""), tk = sp.getString("token", "");
+        if (!u.isEmpty() && !tk.isEmpty()) WatchBridge.cfg(getContext(), u, tk); // uret får forbindelsen, hver gang appen åbnes
         FnugWidget.refresh(getContext(), null);
         FnugWorker.schedule(getContext());
         call.resolve();
