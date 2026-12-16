@@ -33,7 +33,7 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - Fnug kan kun *bede om* en funktion (et issue) – og kun efter dit *Ja*.
 - Workflowet kører kun på issues med label `fnug-byg`, oprettet af repo-ejeren.
 - Claude må kun læse/skrive filer, køre tests og git – og arbejder på en separat gren.
-- **Sikre ændringer går live automatisk**: kun hvis `scripts/safe-change.mjs` (kørt fra main, så Claude ikke kan ændre tjekket) siger, at ændringen kun rører app-/læse-filer og hverken tilføjer eller fjerner noget følsomt (godkendelser, login, nøgler, afsendelse, sletning, bil, POST-kald, workflows), OG testene er grønne.
+- **Intet selvbygget går live af sig selv** (ændret dec. 2026): Lasse ser altid ændringen igennem og merger selv. `scripts/safe-change.mjs` bruges kun som info på issuet. Byg-workflowet kører ikke grenens kode med skrive-adgang.
 - Alt andet venter på, at **du** merger pull requesten. Du får en push: "🛠️ Fnug venter på dit OK".
 - `CLAUDE.md` forbyder at fjerne sikkerhedslag og tests.
 
@@ -121,3 +121,13 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 ## Snak med Fnug fra uret
 - Telefonen sender adresse + app-kode til ur-appen via Googles Data Layer (kun mellem Lasses egne parrede enheder). Uret kalder selv /chat med source "watch".
 - Handlinger der ændrer noget vises på uret som samme godkendelseskort (hvad der sker) med Ja/Nej. Intet udføres uden Ja.
+
+## Sikkerhedsgennemgang (16. dec. 2026)
+- **Prompt injection:** efter Fnug har læst noget udefra i et svar (mails, SMS, web, nyheder, pakker, kamera), er `browse`, `remember` og `find_youtube_videos` spærret i resten af det svar. Så kan en ondsindet mail ikke få Fnug til at sende data ud via en hjemmeside eller gemme skjulte ordrer i hukommelsen.
+- **Kryptering i KV:** hukommelse, mail-oversigt, sundhed, placering, påmindelser, indkøbsliste, ugelog, kamera-hændelser og browser-sessioner krypteres automatisk (sealedKV). Gamle ukrypterede værdier læses stadig og krypteres ved næste gem.
+- **Hooks** (SMS, rutine-links): nøgler sammenlignes i konstant tid, 10 forkerte pr. IP pr. 15 min giver blokering. Rutine-links kun med POST.
+- **CORS** kun fra kronborg1980.github.io. API-svar har CSP, X-Frame-Options og HSTS.
+- **Web-appen** har en streng Content-Security-Policy (kun Fnug-workeren, GitHub og få kendte steder). Opdaterings- og login-links tjekkes før de åbnes.
+- **Android:** appen og ur-appen er ikke længere fejlsøgbare via USB, WebView-fejlsøgning er slået fra, og app-data kommer ikke med i backup. Kamera-nøglen sammenlignes i konstant tid.
+- **Byggeri:** selvbygget kode går aldrig live af sig selv. GitHub-handlinger er låst til faste versioner (commit-SHA).
+- **Åbent punkt:** signeringsnøglen til appen (`fnug-debug.keystore`) ligger i det offentlige repo. Skift til en privat nøgle i GitHub Secrets kræver, at appen, ur-appen og urskiven afinstalleres og installeres igen én gang.

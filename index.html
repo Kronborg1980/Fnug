@@ -2,6 +2,9 @@
 <html lang="da">
 <head>
 <meta charset="UTF-8">
+<!-- 🔐 Sikkerhedspolitik: appen må kun hente fra Fnug selv og nogle få kendte steder. Begrænser skaden, hvis noget ondsindet slipper ind. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com; media-src 'self' blob: data:; connect-src 'self' https://*.workers.dev https://geocoding-api.open-meteo.com https://api.github.com; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF3E6">
 <script>
@@ -941,7 +944,8 @@ function renderToday() {
   html += `<button class="refresh" id="refreshBtn">↻ Opdatér · ${esc(String(d.now).slice(11))}</button>`;
   v.innerHTML = html;
   const ug = v.querySelector("#updGo");
-  if (ug) ug.onclick = () => window.open(appUpdate.url, "_system");
+  // Kun Fnugs egne udgivelser på GitHub må åbnes som opdatering
+  if (ug) ug.onclick = () => { if (/^https:\/\/github\.com\/Kronborg1980\/Fnug\/releases\/download\//.test(appUpdate.url)) window.open(appUpdate.url, "_system"); else toast("Ukendt opdateringsadresse – åbner ikke"); };
   bindTodos(v);
   v.querySelectorAll("[data-ask]").forEach((el) => (el.onclick = () => { setTab("vChat"); send(el.dataset.ask); }));
   v.querySelectorAll("[data-sc]").forEach((el) => (el.onclick = () => {
@@ -1923,7 +1927,7 @@ function browserCard(v) {
     const head = { done: "✅ Færdig", confirm: "✋ Skal jeg?", ask: "❓ Jeg mangler noget", login: "🔐 Login mangler", paused: "⏸️ Holder pause", error: "⚠️ Noget gik galt", running: "⏳ Arbejder…", stopped: "⏹️ Stoppet" }[st] || st;
     el.innerHTML = `<div class="brh"><b>🌐 Fnug på nettet</b><span class="brs ${st}">${head}</span></div>
       <div class="brt">${esc(v.task || "")}</div>
-      ${v.shot ? `<img class="brimg" src="data:image/jpeg;base64,${v.shot}" alt="Skærmbillede af siden">` : v.url ? `<div class="sub" style="font-size:12px">${esc(v.url.replace(/^https?:\/\//, "").slice(0, 60))}</div>` : ""}
+      ${v.shot ? `<img class="brimg" src="data:image/jpeg;base64,${String(v.shot).replace(/[^A-Za-z0-9+/=]/g, "")}" alt="Skærmbillede af siden">` : v.url ? `<div class="sub" style="font-size:12px">${esc(v.url.replace(/^https?:\/\//, "").slice(0, 60))}</div>` : ""}
       ${v.say && st !== "done" ? `<div class="brsay">${esc(v.say)}</div>` : ""}
       ${st === "done" || st === "error" ? `<div class="bra">${esc(v.answer)}</div>` : ""}
       ${st === "confirm" ? `<div class="brq"><b>Fnug vil: ${esc(v.confirmText)}</b>${v.reason ? `<small>${esc(v.reason)}</small>` : ""}</div><div class="rowb"><button class="btn no" data-b="no">✋ Nej</button><button class="btn yes" data-b="yes">✅ Ja, gør det</button></div>` : ""}
@@ -2459,7 +2463,7 @@ function openSettings() {
 }
 async function connect(provider) {
   if (isDemo()) { demo.accounts[provider] = { email: "demo-konto" }; await loadToday(true); openSettings(); return; }
-  try { const r = await call("/auth/start", { provider }); location.href = r.url; } catch (e) { toast(e.message); }
+  try { const r = await call("/auth/start", { provider }); if (/^https:\/\/(accounts\.google\.com|login\.microsoftonline\.com)\//.test(r.url)) location.href = r.url; else toast("Ukendt login-adresse"); } catch (e) { toast(e.message); }
 }
 $("#gear").onclick = () => (cfg.url ? openSettings() : openSetup());
 
@@ -2580,7 +2584,7 @@ function sleepHrHtml(hl) {
   if (hl.sleepMin) {
     const s = hl.sleep || {}, tot = STAGES.reduce((a, [k]) => a + (s[k] || 0), 0);
     const st = STAGES.filter(([k]) => s[k]);
-    tiles.push(`<div class="htile"><div class="hh">😴 Søvn</div><div class="hv">${hm(hl.sleepMin)}</div>${s.start ? `<div class="hs">${s.start}–${s.end}</div>` : ""}
+    tiles.push(`<div class="htile"><div class="hh">😴 Søvn</div><div class="hv">${hm(hl.sleepMin)}</div>${s.start ? `<div class="hs">${esc(s.start)}–${esc(s.end)}</div>` : ""}
       ${tot ? `<div class="stages">${st.map(([k, l, c]) => `<i style="flex:${s[k]};background:${c}"></i>`).join("")}</div>
       <div class="legend">${st.map(([k, l, c]) => `<span><b style="background:${c}"></b>${l} <em>${Math.floor(s[k] / 60)}:${String(s[k] % 60).padStart(2, "0")}</em></span>`).join("")}</div>` : ""}</div>`);
   }

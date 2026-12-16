@@ -65,7 +65,7 @@ public class CamWatch {
         public void onReceive(Context c, Intent in) {
             Context ctx = c.getApplicationContext();
             String k = in.getStringExtra("k");
-            if (k == null || !k.equals(key(ctx))) return; // forkert/manglende nøgle → ignorér
+            if (k == null || !java.security.MessageDigest.isEqual(k.getBytes(java.nio.charset.StandardCharsets.UTF_8), key(ctx).getBytes(java.nio.charset.StandardCharsets.UTF_8))) return; // forkert/manglende nøgle → ignorér
             String app = camApp(in.getStringExtra("app"));
             String title = String.valueOf(in.getStringExtra("title") == null ? "" : in.getStringExtra("title")).trim();
             String text = String.valueOf(in.getStringExtra("text") == null ? "" : in.getStringExtra("text")).trim();

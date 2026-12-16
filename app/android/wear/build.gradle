@@ -24,7 +24,8 @@ android {
             keyPassword "android"
         }
     }
-    buildTypes { debug { signingConfig signingConfigs.debug } }
+    // 🔐 ikke fejlsøgbar via USB (app-koden kan ellers læses ud)
+    buildTypes { debug { signingConfig signingConfigs.debug; debuggable false } }
     aaptOptions { cruncherEnabled = false }
 }
 

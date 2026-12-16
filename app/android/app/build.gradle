@@ -32,6 +32,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // 🔐 Ikke fejlsøgbar: ellers kan app-koden læses ud via USB (adb run-as) og WebView'en inspiceres
+            debuggable false
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

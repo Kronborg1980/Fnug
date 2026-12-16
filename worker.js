@@ -1497,7 +1497,7 @@ TOOLS.push(
   },
   {
     name: "build_feature",
-    description: "Når Lasse beder om noget, Fnug IKKE kan (intet værktøj passer), så tilbyd at bygge det. Dette lægger et godkendelseskort frem; ved Ja oprettes en byggeopgave på GitHub, som Claude bygger. Sikre ændringer går selv live; følsomme kræver Lasses OK. Brug kun når han siger ja til at få det bygget, eller beder direkte om en ny funktion.",
+    description: "Når Lasse beder om noget, Fnug IKKE kan (intet værktøj passer), så tilbyd at bygge det. Dette lægger et godkendelseskort frem; ved Ja oprettes en byggeopgave på GitHub, som Claude bygger. Intet går live, før Lasse selv har godkendt ændringen på GitHub. Brug kun når han siger ja til at få det bygget, eller beder direkte om en ny funktion.",
     input_schema: { type: "object", properties: {
       reason: { type: "string", description: "Kort begrundelse (én sætning) – vises på kortet" },
       title: { type: "string", description: "Kort titel på funktionen, fx 'Sæt alarmer på telefonen'" },

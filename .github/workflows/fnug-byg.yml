@@ -8,7 +8,7 @@ on:
     types: [opened]
 
 permissions:
-  contents: write
+  contents: write   # Claude skal kunne skubbe sin egen gren (ikke main – det gør Lasse ved merge)
   pull-requests: write
   issues: write
   id-token: write
@@ -26,14 +26,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: Claude bygger
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
           # Brug ÉN af dem: abonnement (claude setup-token) eller API-nøgle
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -57,11 +57,9 @@ jobs:
             --max-turns 60
             --allowedTools "Read,Write,Edit,Glob,Grep,Bash(npm test),Bash(npm test:*),Bash(node:*),Bash(git:*),Bash(gh issue comment:*),Bash(ls:*)"
 
-      # Claude skubber sin gren – her laves forslaget (pull request) automatisk, så Lasse kan godkende det
-      # GitHub tillader ikke at Actions laver pull requests i dette repo, så Fnug merger selv
-      # sikre ændringer direkte til main, og beder om Lasses OK på issuet for resten.
-      # Status vises som label på issuet (fnug-live / fnug-venter / fnug-fejl), som Fnug-workeren læser.
-      - name: Live hvis sikker – ellers bed om OK
+      # Claude skubber sin gren. Lasse godkender altid selv (compare-link → PR → merge).
+      # Status vises som label på issuet (fnug-venter / fnug-fejl), som Fnug-workeren læser.
+      - name: Bed om Lasses OK
         if: success()
         env:
           GH_TOKEN: ${{ github.token }}
@@ -78,22 +76,17 @@ jobs:
           git config user.name "Fnug (Claude)"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch -q origin main "$BR"
           git checkout -q "origin/$BR"
-          if node /tmp/safe-change.mjs origin/main HEAD > /tmp/safe.txt && npm test; then
-            git checkout -q -B main origin/main
-            git merge --squash "origin/$BR"
-            git commit -q -m "🛠️ ${TITLE} (Fnug byggede selv, #${ISSUE})"
-            git push origin main
-            git push origin --delete "$BR" || true
-            gh issue edit "$ISSUE" --add-label fnug-live
-            gh issue close "$ISSUE" --comment "✨ Sikker ændring og grønne tests – den er gået live automatisk. Fnug kan nu noget nyt 🐹"
-          else
-            gh issue edit "$ISSUE" --add-label fnug-venter
-            gh issue comment "$ISSUE" --body "🔒 **Venter på din godkendelse**, fordi ændringen rører noget følsomt (eller en test fejler):
+          # 🔐 Selvbygget kode går ALDRIG live af sig selv – Lasse ser og godkender altid ændringen.
+          # (Koden kører med adgang til Gmail, kalender og huset, og en ordliste kan ikke fange alt.)
+          # Grenens kode køres IKKE her (dette trin har skrive-adgang) – testene kører i "Tests"-workflowet uden adgang.
+          node /tmp/safe-change.mjs origin/main HEAD > /tmp/safe.txt || true
+          TESTS="Testene kører automatisk, når du laver pull requesten"
+          gh issue edit "$ISSUE" --add-label fnug-venter
+          gh issue comment "$ISSUE" --body "🔒 **Klar – venter på din godkendelse.** ${TESTS}.
           $(sed 's/^/> /' /tmp/safe.txt)
 
-          1. Åbn https://github.com/${REPO}/compare/main...${BR}
+          1. Åbn https://github.com/${REPO}/compare/main...${BR} og se ændringen igennem
           2. Tryk **Create pull request** og derefter **Merge pull request**, hvis den ser rigtig ud."
-          fi
 
       - name: Marker fejl
         if: failure()
