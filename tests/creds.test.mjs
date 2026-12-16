@@ -42,3 +42,19 @@ test("logins: uden TOKEN_KEY gemmes intet, ukendt tjeneste afvises, slet virker"
   await credDelete(env, "ifttt");
   assert.equal((await withCreds(env)).IFTTT_KEY, undefined);
 });
+
+import { sealedKV } from "../core.mjs";
+test("KV: personlige data krypteres automatisk – gamle ukrypterede kan stadig læses", async () => {
+  const raw = kv({ memory: '[{"text":"gammel"}]' });
+  const k = sealedKV(raw, { TOKEN_KEY: "x" });
+  assert.equal(await k.get("memory"), '[{"text":"gammel"}]');
+  await k.put("memory", '[{"text":"Bjørk elsker lakrids"}]');
+  assert.match(raw.m.get("memory"), /^enc1:/);
+  assert.ok(!raw.m.get("memory").includes("lakrids"));
+  assert.equal(await k.get("memory"), '[{"text":"Bjørk elsker lakrids"}]');
+  await k.put("health:2026-12-16", '{"steps":5000}');
+  assert.match(raw.m.get("health:2026-12-16"), /^enc1:/);
+  await k.put("set:rain", "on");
+  assert.equal(raw.m.get("set:rain"), "on"); // indstillinger er ikke følsomme
+  assert.equal(sealedKV(raw, {}), raw); // uden TOKEN_KEY: uændret
+});

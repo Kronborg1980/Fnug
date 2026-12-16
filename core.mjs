@@ -106,8 +106,30 @@ export function httpError(status, message) {
   return e;
 }
 
+// 🔐 Personlige data krypteres automatisk i KV (hukommelse, mails, sundhed, placering, lister).
+// Gamle ukrypterede værdier læses stadig – de krypteres næste gang de gemmes.
+export const SEALED_PREFIXES = ["memory", "inbox", "health:", "loc:last", "home:loc", "reminders", "shop:list", "week:log", "cam:", "browse:"];
+const sealedKey = (k) => SEALED_PREFIXES.some((p) => k === p || (p.endsWith(":") && k.startsWith(p)));
+export function sealedKV(kv, env) {
+  if (!kv || !env.TOKEN_KEY || kv.__sealed) return kv;
+  return {
+    __sealed: true,
+    async get(key, opt) {
+      const v = await kv.get(key, opt);
+      if (v == null || !sealedKey(key) || typeof v !== "string") return v;
+      try { return await unseal(env, v); } catch { return null; }
+    },
+    async put(key, value, opt) { return kv.put(key, sealedKey(key) && typeof value === "string" ? await seal(env, value) : value, opt); },
+    delete: (key) => kv.delete(key),
+    list: (o) => kv.list(o),
+  };
+}
+
 export const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+  "Strict-Transport-Security": "max-age=31536000",
   "Referrer-Policy": "no-referrer",
   "Cache-Control": "no-store",
 };

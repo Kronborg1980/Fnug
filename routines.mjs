@@ -6,6 +6,7 @@ import { ecoConfigured, ecoControl } from "./ecovacs.mjs";
 import { aqaraRunScene } from "./aqara.mjs";
 import { melConfigured, melControl } from "./melcloud.mjs";
 import { anthConfigured, anthControl } from "./anthbot.mjs";
+import { safeEqual } from "./core.mjs";
 
 // Hvis …: det Fnug selv kan opdage. cd = hvor ofte samme regel højst må køre ("day" = én gang pr. dag)
 export const EVENTS = {
@@ -336,7 +337,7 @@ export async function hookKey(env, rotate = false) {
 }
 export async function routineHook(env, id, key, deps) {
   const want = await env.FNUG.get("rthook:key");
-  if (!want || !key || key.length !== want.length || key !== want) return { status: 403, text: "nej" };
+  if (!want || !key || !safeEqual(key, want)) return { status: 403, text: "nej" };
   const r = (await getRoutines(env)).find((x) => x.id === id);
   if (!r) return { status: 404, text: "ukendt rutine" };
   if (!r.on) return { status: 200, text: "rutinen er slået fra" };

@@ -32,7 +32,7 @@ import { parcelCron, parcelsNow, mergeParcels, parcelLine, PARCEL_QUERY, PARCEL_
 import { cleanDevice, getCalls, getSms, smsHookKey, smsIncoming, smsStored } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
 import { addFeedback, detectMiss, logMiss, getIdeas, dropIdea } from "./learning.mjs";
-import { checkAuth, readBody, SECURITY_HEADERS, seal, unseal, isSealed, logError, markHealth, guard, heartbeat, brokenToAlert, audit, diagnose, everyMinutes } from "./core.mjs";
+import { checkAuth, authBlocked, authFailed, readBody, SECURITY_HEADERS, sealedKV, seal, unseal, isSealed, logError, markHealth, guard, heartbeat, brokenToAlert, audit, diagnose, everyMinutes } from "./core.mjs";
 
 const GOOGLE_SCOPES = [
   "openid",
@@ -50,6 +50,7 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
       env = await withCreds(env).catch(() => env); // logins skrevet i appen (krypteret)
+      env = { ...env, FNUG: sealedKV(env.FNUG, env) };
       await heartbeat(env);
       await guard(env, "cron", () => runCron(env, { listEvents: (from, to) => listAllEvents(env, from, to), tools: TOOLS.map((t) => t.name) }));
       await guard(env, "mail", () => mailDigest(env));
@@ -79,11 +80,16 @@ export default {
 
     try {
       env = await withCreds(env).catch(() => env); // logins skrevet i appen (krypteret)
+      env = { ...env, FNUG: sealedKV(env.FNUG, env) }; // personlige data krypteres automatisk
       // OAuth-callbacks kommer som browser-redirects (uden app-kode)
       if (url.pathname === "/auth/google/callback") return await googleCallback(url, env);
       if (url.pathname === "/auth/microsoft/callback") return await msCallback(url, env);
       if (url.pathname === "/") return new Response("Fnug er vågen 🐹", { headers: cors });
       // Indgående SMS fra MacroDroid på telefonen – egen hemmelig nøgle i adressen (ikke app-koden)
+      // Hooks med hemmelig nøgle: samme brute-force-værn som app-koden (10 forkerte pr. IP pr. 15 min)
+      const ip = req.headers.get("CF-Connecting-IP") || "ukendt";
+      const isHook = url.pathname === "/sms/in" || /^\/r\//.test(url.pathname);
+      if (isHook && (await authBlocked(env, ip))) return new Response("vent", { status: 429 });
       if (url.pathname === "/sms/in" && req.method === "POST") {
         const rawBody = (await req.text()).slice(0, 4000);
         let b = {}; try { b = JSON.parse(rawBody); } catch {
@@ -92,13 +98,17 @@ export default {
           if (m) b = { from: m[1], text: m[2] };
         }
         const r = await smsIncoming(env, { seal, unseal }, url.searchParams.get("k"), b);
+        if (r.status === 403) await authFailed(env, ip);
         return new Response(r.ok ? "ok" : "nej", { status: r.status });
       }
 
       // 🏡 Rutine via link (IFTTT, MacroDroid, Google Home …) – egen hemmelig nøgle i adressen, ikke app-koden
       const rm = /^\/r\/([a-z0-9_-]{1,40})$/.exec(url.pathname);
-      if (rm && (req.method === "POST" || req.method === "GET")) {
+      if (rm) {
+        // Kun POST: en link-forhåndsvisning (Messenger, Slack …) må ikke kunne starte en rutine ved et uheld
+        if (req.method !== "POST") return new Response("Brug POST", { status: 405, headers: { Allow: "POST" } });
         const r = await routineHook(env, rm[1], url.searchParams.get("k"), routineDeps(env));
+        if (r.status === 403) await authFailed(env, ip);
         if (r.msg) { await pushSend(env, [r.msg]).catch((e) => logError(env, "push", e)); await audit(env, { kind: "handling", what: "Rutine via link: " + rm[1], why: r.msg.title, ok: true }); }
         return new Response(r.text, { status: r.status, headers: cors });
       }
@@ -409,7 +419,9 @@ async function liveChecks(env) {
 
 function corsHeaders(env) {
   return {
-    "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
+    // Kun Fnugs egen app må kalde fra en browser (appen, uret og MacroDroid sender ingen Origin)
+    "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "https://kronborg1980.github.io",
+    "Vary": "Origin",
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   };
@@ -1528,7 +1540,20 @@ TOOLS.push(
 
 const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car", "control_lights", "aqara_control", "vacuum_control", "heatpump_control", "mower_control", "run_routine", "build_feature"]);
 
-async function runTool(name, input, env, ctx) {
+// 🛡️ Prompt injection-værn: værktøjer der henter tekst UDEFRA (mails, SMS, web, nyheder …)
+export const UNTRUSTED_TOOLS = new Set(["search_emails", "read_email", "get_sms", "get_calls", "get_news", "get_parcels", "get_camera_events", "browse", "find_youtube_videos", "get_github_overview"]);
+// … og værktøjer der kan sende data ud eller gemme instruktioner. Efter udefra-tekst i samme svar er de spærret.
+export const BLOCKED_AFTER_UNTRUSTED = new Set(["browse", "remember", "find_youtube_videos"]);
+export async function runTool(name, input, env, ctx) {
+  if (ctx.tainted && BLOCKED_AFTER_UNTRUSTED.has(name)) {
+    return { blocked: true, note: "Af sikkerhed gør jeg ikke det her automatisk lige efter at have læst mails/SMS/web (de kan indeholde skjulte ordrer). Spørg Lasse om han selv vil bede om det i en ny besked." };
+  }
+  const out = await runToolInner(name, input, env, ctx);
+  if (UNTRUSTED_TOOLS.has(name)) ctx.tainted = true;
+  return out;
+}
+
+async function runToolInner(name, input, env, ctx) {
   const tz = tzOf(env);
   if (WRITE_TOOLS.has(name)) return queuePending(name, input, env, ctx);
 

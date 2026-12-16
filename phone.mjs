@@ -1,3 +1,4 @@
+import { safeEqual } from "./core.mjs";
 // Opkald og SMS fra telefonen – kommer med den enkelte chat-besked og gemmes ALDRIG på serveren.
 const CODE = /(kode|code|mitid|nemid|otp|engangs|verif|bekræft|confirm|password|adgangs|\bpin\b|login|2fa|sikkerhed|security)/i;
 const clip = (s, n) => String(s ?? "").slice(0, n);
@@ -43,7 +44,7 @@ export async function smsHookKey(env, rotate = false) {
 }
 export async function smsIncoming(env, { seal, unseal }, key, body) {
   const want = await env.FNUG.get("smshook:key");
-  if (!want || !key || key !== want) return { ok: false, status: 403 };
+  if (!want || !key || !safeEqual(key, want)) return { ok: false, status: 403 };
   const m = cleanDevice({ sms: [{ from: body.from || body.sender || body.number, text: body.text || body.message || body.body, at: Date.now(), read: false }] }).sms[0];
   if (!m.text && !m.from) return { ok: false, status: 400 };
   let list = [];
