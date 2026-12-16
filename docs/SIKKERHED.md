@@ -130,4 +130,4 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - **Web-appen** har en streng Content-Security-Policy (kun Fnug-workeren, GitHub og få kendte steder). Opdaterings- og login-links tjekkes før de åbnes.
 - **Android:** appen og ur-appen er ikke længere fejlsøgbare via USB, WebView-fejlsøgning er slået fra, og app-data kommer ikke med i backup. Kamera-nøglen sammenlignes i konstant tid.
 - **Byggeri:** selvbygget kode går aldrig live af sig selv. GitHub-handlinger er låst til faste versioner (commit-SHA).
-- **Åbent punkt:** signeringsnøglen til appen (`fnug-debug.keystore`) ligger i det offentlige repo. Skift til en privat nøgle i GitHub Secrets kræver, at appen, ur-appen og urskiven afinstalleres og installeres igen én gang.
+- **Signeringsnøgle (løst 16. dec. 2026):** den gamle offentlige `fnug-debug.keystore` er fjernet. Byggeriet laver nu nøglen ud fra GitHub-secret `FNUG_SIGNING_SEED` (`tools/make_signing_key.py`). Samme secret giver altid samme nøgle. Secret'en skal også gemmes i en password-manager – mistes den, skal appen geninstalleres med en ny nøgle.

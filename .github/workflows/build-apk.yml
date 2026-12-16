@@ -38,6 +38,13 @@ jobs:
           PY
       - run: npm install
       - run: npx cap sync android
+      - name: Signeringsnøgle (fra secret FNUG_SIGNING_SEED – aldrig i repoet)
+        env:
+          FNUG_SIGNING_SEED: ${{ secrets.FNUG_SIGNING_SEED }}
+        run: |
+          if [ -z "$FNUG_SIGNING_SEED" ]; then echo "::error::Mangler GitHub-secret FNUG_SIGNING_SEED (Settings → Secrets and variables → Actions)"; exit 1; fi
+          python3 -c 'import cryptography' 2>/dev/null || python3 -m pip install -q --break-system-packages cryptography
+          python3 ../tools/make_signing_key.py "$RUNNER_TEMP/fnug.p12"
       - name: Byg APK
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
       - run: |

@@ -24,11 +24,13 @@ android {
     kotlinOptions { jvmTarget = '21' }
     signingConfigs {
         debug {
-            // Fast nøgle, så nye versioner kan installeres oven på den gamle
-            storeFile file("fnug-debug.keystore")
-            storePassword "android"
-            keyAlias "androiddebugkey"
-            keyPassword "android"
+            // 🔐 Hemmelig nøgle, som byggeriet laver ud fra GitHub-secret FNUG_SIGNING_SEED (tools/make_signing_key.py).
+            // Den ligger aldrig i repoet. Samme secret = samme nøgle, så nye versioner kan installeres oven på de gamle.
+            storeFile file(System.getenv("FNUG_KEYSTORE") ?: "/mangler/FNUG_SIGNING_SEED")
+            storeType "pkcs12"
+            storePassword System.getenv("FNUG_KEYSTORE_PASS") ?: ""
+            keyAlias "fnug"
+            keyPassword System.getenv("FNUG_KEYSTORE_PASS") ?: ""
         }
     }
     buildTypes {
