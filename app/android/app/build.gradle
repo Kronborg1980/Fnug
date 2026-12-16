@@ -1,3 +1,4 @@
+// Signeres med privat nøgle fra GitHub-secret FNUG_SIGNING_SEED (se tools/make_signing_key.py)
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 
