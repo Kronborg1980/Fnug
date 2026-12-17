@@ -83,6 +83,8 @@ header{position:relative;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;d
 .next .nt{flex:1;min-width:0}
 .next .ttl{font-size:18px;font-weight:900;line-height:1.25;overflow-wrap:anywhere;hyphens:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .next .sub{margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tgl{display:flex;gap:12px;align-items:flex-start;padding:9px 0;font-weight:700;font-size:15px;border-bottom:1px dashed var(--line)}.tgl input{width:20px;height:20px;margin-top:1px;accent-color:#7FD6C2;flex:0 0 auto}.tgl small{display:block;color:var(--soft);font-size:12px}
+.tgb{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#2E5C52,#244A43)!important;color:#fff}.tgb>span{font-size:28px}.tgb>div{flex:1;min-width:0}.tgb small{display:block;opacity:.8;font-weight:700;font-size:12.5px}
 .calico{display:inline-grid;vertical-align:top;width:26px;height:27px;margin:1px 0 1px;border-radius:7px;overflow:hidden;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.25);grid-template-rows:9px 1fr;line-height:1}
 .calico i{background:#FF6B5E;color:#fff;font:900 7px/9px Nunito,sans-serif;font-style:normal;letter-spacing:.04em}
 .calico b{color:#2B2233;font:900 13px/17px Nunito,sans-serif}
@@ -832,6 +834,7 @@ function renderToday() {
   const evToday = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) <= todayStr && String(e.end || e.start).slice(0, 10) >= todayStr);
   const evTom = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) === tomStr);
   let html = updateBannerHtml();
+  if (d.tryg) html += `<div class="card tgb"><span>🛡️</span><div><b>Tryghedstilstand er slået til</b><small>Jeg passer på huset, mens I er væk</small></div><button class="btn no" data-tryg>Åbn</button></div>`;
   html += `<div class="shortcuts">
     <button data-sc="shop"><span>🛒</span>Indkøb</button>
     <button data-sc="lights"><span>💡</span>Lys</button>
@@ -961,6 +964,7 @@ function renderToday() {
   if (ug) ug.onclick = () => { if (/^https:\/\/github\.com\/Kronborg1980\/Fnug\/releases\/download\//.test(appUpdate.url)) window.open(appUpdate.url, "_system"); else toast("Ukendt opdateringsadresse – åbner ikke"); };
   bindTodos(v);
   v.querySelectorAll("[data-ask]").forEach((el) => (el.onclick = () => { setTab("vChat"); send(el.dataset.ask); }));
+  v.querySelectorAll("[data-tryg]").forEach((el) => (el.onclick = openTryg));
   v.querySelectorAll("[data-sc]").forEach((el) => (el.onclick = () => {
     const k = el.dataset.sc;
     if (k === "shop") openShop();
@@ -2316,6 +2320,7 @@ function openSettings() {
     ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald<small>Fnug kan svare på "hvem ringede?" og "har jeg missede opkald?"</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
     <div class="acct"><span class="ic">🏠</span><span class="nm">Aqara<small id="sAqaraTxt">Sensorer, stik og scener</small></span><button class="btn peach" id="sAqara">Forbind</button><button class="ok-pill" id="sAqaraOk" style="display:none;border:0">Forbundet ✓</button></div>
     ${WB ? `<div class="acct"><span class="ic">📷</span><span class="nm">Kamera-vagt<small id="sCamTxt">Besked fra Fnug når Eufy- eller Aqara-kameraet ser bevægelse</small><span class="seg" id="sCamMode" style="display:none">${[["off", "Fra"], ["always", "Altid"], ["night", "Kun nat"]].map(([k, l]) => `<button data-m="${k}">${l}</button>`).join("")}</span></span><button class="btn peach" id="sCam">Opsæt</button><span class="ok-pill" id="sCamOk" style="display:none">Forbundet ✓</span></div>` : ""}
+    <div class="acct"><span class="ic">🛡️</span><span class="nm">Tryghedstilstand<small>Når I er væk: kamera-alarm, lys der tænder og slukker, "Alt roligt" om aftenen</small></span><button class="btn peach" id="sTryg">Åbn</button></div>
     <div class="acct"><span class="ic">🌡️</span><span class="nm">Varmepumpe<small id="sMelTxt">Mitsubishi via MELCloud – temperatur, tænd/sluk</small></span><button class="btn peach" id="sMel">Opsæt</button><span class="ok-pill" id="sMelOk" style="display:none">Forbundet ✓</span></div>
     <div class="acct"><span class="ic">🌱</span><span class="nm">Plæneklipper<small id="sAnthTxt">Anthbot – status, start, pause, send hjem</small></span><button class="btn peach" id="sAnth">Opsæt</button><span class="ok-pill" id="sAnthOk" style="display:none">Forbundet ✓</span></div>
     <div class="acct"><span class="ic">🧹</span><span class="nm">Robotstøvsuger<small id="sEcoTxt">Ecovacs Deebot – start, pause, send hjem</small></span><button class="btn peach" id="sEco">Opsæt</button><span class="ok-pill" id="sEcoOk" style="display:none">Forbundet ✓</span></div>
@@ -2391,6 +2396,7 @@ function openSettings() {
   $("#sLogins").onclick = openLogins;
   $("#sSms").onclick = openSmsSetup;
   $("#sSmsOk").onclick = openSmsSetup;
+  if ($("#sTryg")) $("#sTryg").onclick = openTryg;
   if ($("#sCam")) {
     const camRefresh = async () => {
       try {
@@ -2733,6 +2739,33 @@ async function checkAppUpdate() {
     renderToday();
   } catch (e) { console.warn("[fnug] opdateringstjek", e && e.message); }
 }
+// 🛡️ Tryghedstilstand
+async function openTryg() {
+  openSheet(`<h3>🛡️ Tryghedstilstand</h3><p class="sub">Når I er væk: besked med det samme, hvis kameraet ser noget, lys der tænder og slukker om aftenen som om I er hjemme, og "Alt roligt" kl. 21:30.</p><div id="tgBody"><div class="sub">⏳ Henter…</div></div>`);
+  let t;
+  try { t = await call("/tryg", { withLights: true }); } catch (e) { $("#tgBody").innerHTML = `<div class="sub">${esc(e.message)}</div>`; return; }
+  const save = async (patch) => {
+    try { const r = await call("/tryg/set", patch); Object.assign(t, r); draw(); } catch (e) { toast(e.message); }
+  };
+  const draw = () => {
+    const sel = new Set((t.lights || []).map((l) => l.id));
+    $("#tgBody").innerHTML = `
+      <button class="btn ${t.on ? "no" : "peach"}" id="tgOn" style="width:100%;margin:4px 0 12px;padding:14px;font-size:16px">${t.on ? "Slå fra – vi er hjemme 🏡" : "Slå til – vi er væk 🛡️"}</button>
+      <label class="tgl"><input type="checkbox" id="tgAuto" ${t.auto ? "checked" : ""}><span>Automatisk, når jeg tager hjemmefra – og fra igen, når jeg kommer hjem${t.home ? "" : `<small>Kræver at "Mit hjem" er sat under Rutiner</small>`}</span></label>
+      ${t.hasCam ? "" : `<p class="sub">📷 Kamera-vagt er ikke sat op endnu, så der kommer ingen kamera-alarmer.</p>`}
+      <div class="shead">💡 Lys der tænder og slukker (højst 6)</div>
+      ${(t.allLights || []).length ? t.allLights.map((l) => `<label class="tgl"><input type="checkbox" data-l="${esc(l.id)}" ${sel.has(l.id) ? "checked" : ""}><span>${esc(l.name)}</span></label>`).join("") : `<div class="sub">Ingen Govee-lys fundet.</div>`}`;
+    $("#tgOn").onclick = () => save({ on: !t.on }).then(() => toast(t.on ? "🛡️ Jeg passer på huset" : "Velkommen hjem 🏡"));
+    $("#tgAuto").onchange = (e) => save({ auto: e.target.checked });
+    $("#tgBody").querySelectorAll("[data-l]").forEach((el) => (el.onchange = () => {
+      const ids = [...$("#tgBody").querySelectorAll("[data-l]:checked")].map((x) => x.dataset.l);
+      if (ids.length > 6) { el.checked = false; return toast("Højst 6 lys"); }
+      save({ lights: t.allLights.filter((l) => ids.includes(l.id)) });
+    }));
+  };
+  draw();
+}
+
 function updateBannerHtml() {
   if (!appUpdate) return "";
   return `<div class="card" id="updBar" style="background:linear-gradient(135deg,var(--mint3),var(--card));border:2px solid var(--mint)"><div style="display:flex;align-items:center;gap:10px"><span style="font-size:26px">🎁</span><div style="flex:1"><b>Ny Fnug-version (v1.0.${appUpdate.latest})</b><div class="sub">Installér oven på den gamle – intet skal slettes</div></div><button class="btn yes" style="flex:0 0 auto" id="updGo">Hent</button></div></div>`;
