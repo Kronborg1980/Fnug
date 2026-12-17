@@ -218,6 +218,30 @@ public class FnugWidget extends AppWidgetProvider {
     }
 
     static void render(Context ctx, AppWidgetManager mgr, ComponentName cn, JSONObject d, JSONObject wx, boolean notSetUp) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            // Android vælger selv den udgave der passer til widgettens rigtige størrelse (ingen gæt, intet der bliver klippet)
+            java.util.Map<android.util.SizeF, RemoteViews> sizes = new java.util.HashMap<>();
+            sizes.put(new android.util.SizeF(180f, 120f), build(ctx, mgr, cn, d, wx, notSetUp, 3, 1));
+            sizes.put(new android.util.SizeF(180f, 262f), build(ctx, mgr, cn, d, wx, notSetUp, 6, 1));
+            sizes.put(new android.util.SizeF(180f, 320f), build(ctx, mgr, cn, d, wx, notSetUp, 6, 2));
+            mgr.updateAppWidget(cn, new RemoteViews(sizes));
+            return;
+        }
+        int maxTiles = 6, bubbleLines = 2;
+        try {
+            int[] wids = mgr.getAppWidgetIds(cn);
+            if (wids.length > 0) {
+                android.os.Bundle o = mgr.getAppWidgetOptions(wids[0]);
+                int hMax = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0), hMin = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+                int h = hMin > 0 && hMax > 0 ? Math.min(hMin, hMax) : Math.max(hMin, hMax);
+                if (h > 0 && h < 262) maxTiles = 3;
+                if (h > 0 && h < 320) bubbleLines = 1;
+            }
+        } catch (Exception ignored) { }
+        mgr.updateAppWidget(cn, build(ctx, mgr, cn, d, wx, notSetUp, maxTiles, bubbleLines));
+    }
+
+    static RemoteViews build(Context ctx, AppWidgetManager mgr, ComponentName cn, JSONObject d, JSONObject wx, boolean notSetUp, int maxTiles, int bubbleLines) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.fnug_widget);
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         String mood = d != null ? d.optString("mood", "normal") : ((hour >= 23 || hour < 6) ? "sleepy" : "normal");
@@ -293,16 +317,6 @@ public class FnugWidget extends AppWidgetProvider {
         }
         // Rækkefølge: strøm, batteri, huset, skridt, mail, … (højst 6)
         String[] order = {"price", "battery", "house", "health", "mail", "calls", "todo", "shop"};
-        int maxTiles = 6, bubbleLines = 2;
-        try {
-            int[] wids = mgr.getAppWidgetIds(cn);
-            if (wids.length > 0) {
-                android.os.Bundle o = mgr.getAppWidgetOptions(wids[0]);
-                int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0); // højden i stående format (dp)
-                if (h > 0 && h < 255) maxTiles = 3;     // lav widget → én række felter
-                if (h > 0 && h < 300) bubbleLines = 1;  // og beskeden på én linje
-            }
-        } catch (Exception ignored) { }
         v.setInt(R.id.bubble, "setMaxLines", bubbleLines);
         if (missed > 0) server.add(new String[]{"calls", "📞 Opkald", missed + " mistet", "bad"});
         if (stepsTile != null) server.add(stepsTile);
@@ -325,7 +339,8 @@ public class FnugWidget extends AppWidgetProvider {
         int perRow = tiles.size() == 4 ? 2 : 3;
         v.setViewVisibility(R.id.trow0, tiles.isEmpty() ? View.GONE : View.VISIBLE);
         v.setViewVisibility(R.id.trow1, tiles.size() > perRow ? View.VISIBLE : View.GONE);
-        for (int i = 0; i < 6; i++) v.setViewVisibility(tIds[i], View.GONE);
+        // Tomme pladser i en række er usynlige (ikke væk), så felterne står i samme gitter
+        for (int i = 0; i < 6; i++) v.setViewVisibility(tIds[i], perRow == 2 && i % 3 == 2 ? View.GONE : View.INVISIBLE);
         for (int i = 0; i < tiles.size(); i++) {
             int row = i / perRow, col = i % perRow, slot = row * 3 + col;
             String[] t = tiles.get(i);
@@ -354,6 +369,6 @@ public class FnugWidget extends AppWidgetProvider {
         }
         Intent clock = new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.clockbox, PendingIntent.getActivity(ctx, 3, clock, flags));
-        mgr.updateAppWidget(cn, v);
+        return v;
     }
 }
