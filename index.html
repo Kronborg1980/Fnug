@@ -1333,6 +1333,11 @@ function renderItem(v) {
   if (v.type === "devices") return devicesCard(v);
   if (v.type === "browser") return browserCard(v);
   if (v.type === "shop") return shopCard(v);
+  if (v.type === "parcels") {
+    const d = document.createElement("div"); d.className = "card"; d.style.padding = "12px 14px";
+    d.innerHTML = `<h3>📦 Pakker jeg følger</h3>` + (v.list || []).map((p) => `<div class="blr" style="align-items:flex-start"><span style="white-space:normal"><b>${esc(p.carrier)}</b>${p.from ? " · " + esc(p.from) : ""}<br><small style="color:var(--soft)">${esc(p.status)}${p.latest ? " – " + esc(p.latest) : ""}</small></span>${/^https:\/\/[\w.-]+\//.test(p.link || "") ? `<a class="btn no" style="padding:7px 12px;font-size:13px" href="${esc(p.link)}" target="_blank" rel="noopener">Spor</a>` : ""}</div>`).join("");
+    return d;
+  }
   if (v.type === "bills") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>💳</span><div class="t"><b>Regnings-vagt</b><br><small>Se alle faste udgifter</small></div>`; d.style.cursor = "pointer"; d.onclick = () => openBills(); return d; }
   if (v.type === "reply") return replyCard(v);
   if (v.type === "chart") return chartCard(v);
@@ -2381,7 +2386,7 @@ function openSettings() {
     <div class="acct"><span class="ic">☔</span><span class="nm">Regn-varsel<small>Besked lige før det begynder at regne, hvor du er</small></span><button class="sw ${prefs.rain !== false ? "on" : ""}" id="sRain"></button></div>
     <div class="acct"><span class="ic">⚡</span><span class="nm">Billig strøm<small>Én besked når dagens billigste timer starter – start opvaskeren</small></span><button class="sw ${prefs.cheap !== false ? "on" : ""}" id="sCheap"></button></div>
     <div class="acct"><span class="ic">👟</span><span class="nm">Rør dig<small>Påmindelse hvis det ser ud til, at du ikke når dit skridtmål (højst 2 om dagen)</small></span><button class="sw ${prefs.move !== false ? "on" : ""}" id="sMove"></button></div>
-    <div class="acct"><span class="ic">📦</span><span class="nm">Pakker<small>Besked når en pakke kommer i dag eller kan hentes (fra fragtmails i Gmail)</small></span><button class="sw ${prefs.parcels !== false ? "on" : ""}" id="sParcels"></button></div>
+    <div class="acct"><span class="ic">📦</span><span class="nm">Pakker<small>Fnug følger pakker med trackingnummer, til de er leveret – og siger til ved hver ændring</small></span><button class="sw ${prefs.parcels !== false ? "on" : ""}" id="sParcels"></button></div>
     <div class="acct"><span class="ic">🎂</span><span class="nm">Fødselsdage<small>5 dage før med 3 gaveidéer – fra kalenderen og det Fnug husker</small></span><button class="sw ${prefs.bdays !== false ? "on" : ""}" id="sBdays"></button></div>
     <div class="acct"><span class="ic">📊</span><span class="nm">Ugerapport<small>Søndag kl. 19: strøm, sol, bil, skridt, søvn og kameraer</small></span><button class="btn peach" id="sWeekGo" style="margin-right:6px">Se nu</button><button class="sw ${prefs.weekly !== false ? "on" : ""}" id="sWeekly"></button></div>
     <div class="acct"><span class="ic">🧠</span><span class="nm">Hjernegymnastik<small>Påmindelse der åbner NeuroMatrix med 3 hurtige opgaver</small><span class="seg" id="sBrain">${[0, 1, 2, 3].map((n) => `<button data-n="${n}" class="${(prefs.brain ?? 3) === n ? "on" : ""}">${n ? n + "×" : "Fra"}</button>`).join("")}</span></span><button class="btn peach" id="sBrainGo">Start</button></div>

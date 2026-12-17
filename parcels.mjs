@@ -2,6 +2,8 @@
 // når en pakke kommer i dag eller kan hentes. Læser kun emne/afsender/uddrag – gemmer kun en kort status.
 // KV: "parcel:now" (det widget/ur viser) og "parcel:seen" (hvad der allerede er sagt) – skrives kun ved ændringer.
 
+import { trackList, addParcels, trackCron, TRACK_KEY } from "./track.mjs";
+
 export const PARCEL_QUERY = 'newer_than:5d -category:promotions (from:(postnord OR gls OR dao OR bring OR dhl OR ups OR fedex OR instabox OR budbee OR airmee OR helthjem OR swipbox) OR subject:(pakke OR forsendelse OR levering OR afhentning OR "på vej" OR "out for delivery" OR "your order has shipped"))';
 
 const CARRIERS = [["PostNord", /postnord/i], ["GLS", /\bgls\b/i], ["DAO", /\bdao\b/i], ["Bring", /\bbring\b/i], ["DHL", /\bdhl\b/i], ["UPS", /\bups\b/i], ["FedEx", /fedex/i], ["Instabox", /instabox/i], ["Budbee", /budbee/i], ["Airmee", /airmee/i]];
@@ -24,7 +26,7 @@ export function classifyMail(m) {
   if (!carrier && !/pakke|forsendelse|levering|parcel|package|shipment/i.test(txt)) return null;
   const track = (txt.match(/\b(?=[A-Z0-9]*\d)[A-Z0-9]{10,24}\b/) || [])[0] || null;
   const shop = String(m.from || "").replace(/<.*>/, "").replace(/"/g, "").trim().slice(0, 30);
-  return { id: track || m.id, status, carrier: carrier || shop || "Pakke", from: shop, subject: String(m.subject || "").slice(0, 80), date: m.date || "" };
+  return { id: track || m.id, track, status, carrier: carrier || shop || "Pakke", from: shop, subject: String(m.subject || "").slice(0, 80), date: m.date || "" };
 }
 
 // Én pakke kan få flere mails – behold den nyeste/mest fremskredne status pr. pakke
@@ -52,17 +54,26 @@ export async function parcelCron(env, { hm }, deps) {
   if (hm < "07:00" || hm > "21:00") return [];
   if ((await env.FNUG.get("set:parcels")) === "off") return [];
   const all = mergeParcels(await deps.mailList(PARCEL_QUERY));
-  const active = all.filter((p) => p.status !== "delivered").slice(0, 8);
+  // 🚚 Trackingnumre følges videre hos fragtfirmaet, indtil pakken er leveret
+  let tracked = await trackList(env);
+  const add = addParcels(tracked, all.filter((p) => p.track));
+  if (add.added.length) { tracked = add.list; await env.FNUG.put(TRACK_KEY, JSON.stringify(tracked), { expirationTtl: 40 * 86400 }); }
+  const tr = await trackCron(env, { fetch: deps.fetch });
+  tracked = tr.list;
+  const live = new Map(tracked.filter((x) => x.desc).map((x) => [x.num, x])); // pakker fragtfirmaet selv svarer på
+  const fromMail = all.filter((p) => p.status !== "delivered" && !live.has(p.id));
+  const fromTrack = tracked.filter((x) => x.status !== "delivered").map((x) => ({ id: x.num, status: x.status === "problem" ? "onway" : x.status, carrier: x.carrier, from: x.from }));
+  const active = [...fromTrack, ...fromMail.filter((p) => !fromTrack.some((t) => t.id === p.id))].slice(0, 8);
   const now = { list: active.map(({ id, status, carrier, from }) => ({ id, status, carrier, from })) };
   const prev = await parcelsNow(env);
   if (JSON.stringify(prev.list) !== JSON.stringify(now.list)) await env.FNUG.put("parcel:now", JSON.stringify({ ...now, at: Date.now() }), { expirationTtl: 6 * 86400 });
   // Besked kun ved "kommer i dag" og "klar til afhentning", én gang pr. pakke og status
   const seen = JSON.parse((await env.FNUG.get("parcel:seen")) || "[]");
-  const fresh = active.filter((p) => (p.status === "today" || p.status === "pickup") && !seen.includes(p.id + ":" + p.status));
-  if (!fresh.length) return [];
+  const fresh = fromMail.filter((p) => (p.status === "today" || p.status === "pickup") && !seen.includes(p.id + ":" + p.status));
+  if (!fresh.length) return tr.msgs;
   await env.FNUG.put("parcel:seen", JSON.stringify([...seen, ...fresh.map((p) => p.id + ":" + p.status)].slice(-60)), { expirationTtl: 14 * 86400 });
   const pick = fresh.some((p) => p.status === "pickup");
-  return [{
+  return [...tr.msgs, {
     title: pick ? "📦 Pakke klar til afhentning" : "📦 Din pakke kommer i dag",
     body: fresh.map(parcelLine).join("\n").slice(0, 400) + " 🐹",
     tag: "parcels", url: "./#chat",
