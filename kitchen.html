@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://*.workers.dev; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17131F">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Fnug · Køkken</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<style>
+:root{--bg:#17131F;--card:#241E2F;--card2:#2D2639;--ink:#fff;--soft:#B7AEC6;--peach:#FFB38A;--mint:#7FD6C2;--red:#FF8A7A;--line:rgba(255,255,255,.08)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden}
+.k{display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto 1fr auto;gap:18px;height:100vh;padding:22px 26px 18px}
+@media (orientation:portrait){.k{grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto;overflow:auto;height:auto;min-height:100vh}html,body{overflow:auto}}
+.card{background:var(--card);border-radius:28px;padding:20px 22px;min-height:0;overflow:hidden}
+h3{margin:0 0 12px;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);font-weight:900}
+.top{grid-column:1/-1;display:flex;align-items:center;gap:26px}
+.clock{font-size:clamp(64px,10vw,124px);font-weight:900;line-height:.9;letter-spacing:-.02em}
+.date{font-size:clamp(20px,2.6vw,30px);font-weight:800;color:var(--soft);margin-top:6px;text-transform:capitalize}
+.wx{margin-left:auto;display:flex;align-items:center;gap:14px;font-weight:800}.wx .i{font-size:clamp(48px,6vw,72px)}.wx b{font-size:clamp(40px,5vw,60px);display:block;line-height:1}.wx small{color:var(--soft);font-size:16px}
+.fnug{display:flex;align-items:center;gap:6px}.fnug img{width:clamp(110px,12vw,170px);height:auto;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+.bub{background:var(--card2);border-radius:22px 22px 22px 6px;padding:14px 18px;font-size:clamp(17px,1.8vw,22px);font-weight:800;max-width:430px;line-height:1.3}
+.left{display:grid;grid-template-rows:1fr auto;gap:18px;min-height:0}
+.right{display:grid;grid-template-rows:1fr auto;gap:18px;min-height:0}
+.ev{display:flex;gap:16px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:clamp(18px,1.9vw,23px);font-weight:800}
+.ev:last-child{border:0}.ev .t{flex:0 0 78px;color:var(--peach);font-weight:900}.ev .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ev.past{opacity:.4}
+.tom{margin-top:14px;color:var(--soft);font-weight:800;font-size:16px}
+.empty{color:var(--soft);font-weight:800;font-size:18px;padding:8px 0}
+.shop{flex:1;display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start;overflow:auto;max-height:100%}
+.shop button{border:0;background:var(--card2);color:var(--ink);font:800 clamp(16px,1.7vw,20px) Nunito,sans-serif;padding:12px 16px;border-radius:16px;cursor:pointer}
+.shop button.done{opacity:.35;text-decoration:line-through}
+.addrow{display:flex;gap:10px;margin-top:12px}.addrow input{flex:1;min-width:0;border:0;border-radius:16px;background:var(--card2);color:var(--ink);font:700 18px Nunito,sans-serif;padding:12px 14px}
+.btn{border:0;border-radius:16px;background:var(--peach);color:#3B2217;font:900 17px Nunito,sans-serif;padding:12px 18px;cursor:pointer}
+.btn.no{background:var(--card2);color:var(--ink)}
+.pw{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.pw div{background:var(--card2);border-radius:18px;padding:12px 14px}.pw small{display:block;color:var(--soft);font-weight:800;font-size:14px}.pw b{font-size:clamp(22px,2.4vw,30px);font-weight:900}
+.good{color:var(--mint)}.warn{color:#FFD58A}.bad{color:var(--red)}
+.bar{grid-column:1/-1;display:flex;align-items:center;gap:14px}
+.mic{width:66px;height:66px;border-radius:50%;border:0;background:var(--peach);font-size:30px;cursor:pointer;flex:0 0 auto;box-shadow:0 8px 20px rgba(255,179,138,.25)}
+.mic.on{background:var(--mint);animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(127,214,194,.6)}100%{box-shadow:0 0 0 22px rgba(127,214,194,0)}}
+.hint{color:var(--soft);font-weight:800;font-size:17px;flex:1;min-width:0}
+.hint b{color:var(--ink)}
+.ask{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.setup{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:20px}
+.setup .card{max-width:460px;width:100%}.setup input{width:100%;margin:6px 0 12px;border:0;border-radius:14px;background:var(--card2);color:#fff;font:700 17px Nunito,sans-serif;padding:13px}
+.small{font-size:13px;color:var(--soft);font-weight:700}
+</style>
+</head>
+<body>
+<div class="k" id="k">
+  <div class="top">
+    <div><div class="clock" id="clock">--:--</div><div class="date" id="date"></div></div>
+    <div class="fnug"><img id="fimg" src="fnug3d/idle_base.webp" alt="Fnug"><div class="bub" id="bub">Hej! 🐹</div></div>
+    <div class="wx" id="wx"></div>
+  </div>
+  <div class="left">
+    <div class="card"><h3>📅 I dag</h3><div id="today"><div class="empty">Henter…</div></div><div class="tom" id="tom"></div></div>
+    <div class="card"><h3>⚡ Strøm og hus</h3><div class="pw" id="pw"><div><small>Pris nu</small><b>–</b></div><div><small>Billigst</small><b>–</b></div><div><small>Husbatteri</small><b>–</b></div></div></div>
+  </div>
+  <div class="right">
+    <div class="card" style="display:flex;flex-direction:column"><h3>🛒 Indkøb</h3><div class="shop" id="shop"></div>
+      <div class="addrow"><input id="shopIn" placeholder="Tilføj vare…" enterkeyhint="done"><button class="btn" id="shopAdd">＋</button></div></div>
+    <div class="card" id="replyCard" style="display:none"><h3>🐹 Fnug</h3><div id="reply" style="font-size:19px;font-weight:800;line-height:1.35"></div><div class="ask" id="pend"></div></div>
+  </div>
+  <div class="bar">
+    <button class="mic" id="mic" aria-label="Tal med Fnug">🎤</button>
+    <div class="hint" id="hint">Tryk på mikrofonen – eller slå <b>"Hey Fnug"</b> til og sig fx <b>"Fnug, sæt mælk på listen"</b>.</div>
+    <button class="btn no" id="wake">👂 "Hey Fnug": Fra</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+let cfg = store.get("fnug.cfg", { url: "", token: "" });
+let day = null, shop = [], convo = [];
+
+async function call(path, body) {
+  const r = await fetch(cfg.url.replace(/\/+$/, "") + path, { method: "POST", headers: { Authorization: "Bearer " + cfg.token, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "Fejl " + r.status);
+  return d;
+}
+
+// ---- Opsætning (samme login som Fnug-appen, gemt på denne skærm) ----
+function setup() {
+  const s = document.createElement("div");
+  s.className = "setup";
+  s.innerHTML = `<div class="card"><h3>🍳 Fnug i køkkenet</h3><p style="font-weight:800">Skriv det samme som i Fnug-appen.</p>
+    <label class="small">Worker-adresse</label><input id="sUrl" placeholder="https://fnug.….workers.dev" value="${esc(cfg.url)}">
+    <label class="small">App-kode</label><input id="sTok" type="password" autocomplete="off">
+    <button class="btn" id="sGo" style="width:100%">Start køkkenskærm</button>
+    <p class="small">Koden gemmes kun på denne skærm.</p></div>`;
+  document.body.appendChild(s);
+  $("#sGo").onclick = async () => {
+    const url = $("#sUrl").value.trim(), token = $("#sTok").value.trim();
+    if (!/^https:\/\/[\w.-]+\.workers\.dev\/?$/.test(url)) return alert("Adressen skal være din workers.dev-adresse");
+    cfg = { url, token };
+    try { await call("/shop", {}); store.set("fnug.cfg", cfg); s.remove(); start(); } catch (e) { alert(e.message); }
+  };
+}
+
+// ---- Ur ----
+function tick() {
+  const n = new Date();
+  $("#clock").textContent = n.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }).replace(".", ":");
+  $("#date").textContent = n.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" });
+}
+
+// ---- Data ----
+const hmNow = () => new Date().toTimeString().slice(0, 5);
+function fnugFor(d) {
+  const h = new Date().getHours(), mood = h >= 21 || h < 6 ? "sleepy" : "idle";
+  const o = d && d.outfit, w = d && d.weather;
+  const look = h >= 21 || h < 6 ? "night" : o === "rain" ? "rain" : o === "winter" ? "winter" : o === "sun" ? "sun" : "base";
+  return mood === "sleepy" ? "fnug3d/sleepy.webp" : `fnug3d/${mood}_${look}.webp`;
+}
+function line(d) {
+  const h = new Date().getHours(), w = d.weather;
+  const hi = h < 5 ? "Godnat" : h < 10 ? "Godmorgen" : h < 17 ? "Hej" : h < 21 ? "God aften" : "Godnat";
+  const ev = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) === d.today && String(e.start).slice(11, 16) > hmNow())[0];
+  if (ev) return `${hi}! Næste: ${String(ev.start).slice(11, 16)} ${ev.title}`;
+  if (w && w.rain >= 60) return `${hi}! Husk paraply – ${w.rain}% risiko for regn ☔`;
+  if (d.prices && d.prices.now && d.prices.now.level === "billig") return `${hi}! Strømmen er billig nu – godt tidspunkt til vask ⚡`;
+  return `${hi}! Ingen flere aftaler i dag 🎉`;
+}
+function renderDay(d) {
+  day = d;
+  $("#fimg").src = fnugFor(d);
+  $("#bub").textContent = line(d);
+  const w = d.weather;
+  $("#wx").innerHTML = w ? `<span class="i">${esc(w.icon)}</span><div><b>${w.temp}°</b><small>${esc(w.text)} · ${w.min}°/${w.max}°${w.rain != null ? ` · ☔ ${w.rain}%` : ""}</small></div>` : "";
+  const ev = (d.events || []).filter((e) => !e.error);
+  const t = ev.filter((e) => String(e.start).slice(0, 10) <= d.today && String(e.end || e.start).slice(0, 10) >= d.today);
+  const now = hmNow();
+  $("#today").innerHTML = t.length ? t.slice(0, 7).map((e) => { const hm = String(e.start).slice(0, 10) < d.today || e.allDay ? "Hele dagen" : String(e.start).slice(11, 16); const past = String(e.end || "").slice(0, 10) === d.today && String(e.end).slice(11, 16) < now; return `<div class="ev ${past ? "past" : ""}"><span class="t">${esc(hm)}</span><span class="n">${esc(e.title)}</span></div>`; }).join("") : `<div class="empty">Ingen aftaler i dag 🎉</div>`;
+  const tm = ev.filter((e) => String(e.start).slice(0, 10) === d.tomorrow);
+  $("#tom").textContent = tm.length ? `I morgen: ${tm.slice(0, 3).map((e) => `${String(e.start).slice(11, 16)} ${e.title}`).join(" · ")}` : "";
+  const pr = d.prices, en = d.energy;
+  const lv = pr && pr.now ? (pr.now.level === "billig" ? "good" : pr.now.level === "dyr" ? "bad" : "warn") : "";
+  $("#pw").innerHTML = `<div><small>Pris nu</small><b class="${lv}">${pr && pr.now ? pr.now.ore + " øre" : "–"}</b></div>
+    <div><small>Billigst</small><b>${pr && pr.cheapest_2h ? "kl. " + esc(pr.cheapest_2h.start.slice(11, 13)) + "–" + esc(String(pr.cheapest_2h.end).slice(0, 2)) : "–"}</b></div>
+    <div><small>Husbatteri</small><b class="${en && en.battery_pct >= 50 ? "good" : ""}">${en && !en.error && en.battery_pct != null ? en.battery_pct + "%" : "–"}</b></div>`;
+}
+function renderShop() {
+  const open = shop.filter((x) => !x.done), done = shop.filter((x) => x.done).slice(0, 6);
+  $("#shop").innerHTML = open.length || done.length ? [...open, ...done].map((x) => `<button class="${x.done ? "done" : ""}" data-id="${esc(x.id)}">${esc(x.text)}</button>`).join("") : `<div class="empty">Listen er tom ✨</div>`;
+  $("#shop").querySelectorAll("[data-id]").forEach((b) => (b.onclick = async () => {
+    const it = shop.find((x) => x.id === b.dataset.id); if (!it) return;
+    it.done = !it.done; renderShop();
+    try { shop = (await call("/shop/save", { list: shop })).list; renderShop(); } catch (e) { it.done = !it.done; renderShop(); }
+  }));
+}
+async function loadDay() { try { renderDay(await call("/today", {})); } catch (e) { $("#bub").textContent = e.message; } }
+async function loadShop() { try { shop = (await call("/shop", {})).list || []; renderShop(); } catch {} }
+$("#shopAdd").onclick = async () => {
+  const v = $("#shopIn").value.trim(); if (!v) return;
+  $("#shopIn").value = "";
+  try { shop = (await call("/shop/add", { items: v.split(/,| og /).map((s) => s.trim()).filter(Boolean) })).list; renderShop(); } catch (e) { alert(e.message); }
+};
+$("#shopIn").onkeydown = (e) => { if (e.key === "Enter") $("#shopAdd").click(); };
+
+// ---- Tal med Fnug ----
+function speak(text) {
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text).replace(/[*_#>`]/g, "").replace(/\p{Extended_Pictographic}/gu, "").slice(0, 400));
+    u.lang = "da-DK"; const v = speechSynthesis.getVoices().find((x) => /^da/i.test(x.lang)); if (v) u.voice = v;
+    u.onend = () => { if (wakeOn) setTimeout(listen, 300); };
+    speechSynthesis.speak(u);
+    return true;
+  } catch { return false; }
+}
+async function ask(text) {
+  text = String(text || "").trim(); if (!text) return;
+  busy = true;
+  $("#replyCard").style.display = ""; $("#reply").textContent = "🐹 …"; $("#pend").innerHTML = "";
+  try {
+    const r = await call("/chat", { messages: [...convo.slice(-6), { role: "user", parts: [{ text: `[Køkkenskærm – svar kort, max 2 sætninger] ${text}` }] }] });
+    convo = (r.messages || []).slice(-8);
+    $("#reply").textContent = r.reply || "Okay!";
+    for (const p of r.pending || []) {
+      const el = document.createElement("div");
+      el.style.cssText = "width:100%;background:var(--card2);border-radius:16px;padding:12px 14px;font-weight:800";
+      el.innerHTML = `${esc(p.icon || "")} ${esc(p.title || "")}<div class="small">${(p.lines || []).map((l) => esc(typeof l === "string" ? l : l.text || "")).join(" · ")}</div><div class="ask"><button class="btn" data-y>Ja</button><button class="btn no" data-n>Nej</button></div>`;
+      el.querySelector("[data-y]").onclick = async () => { try { const x = await call("/confirm", { id: p.id }); el.innerHTML = esc(x.message || "Gjort ✓"); loadShop(); } catch (e) { el.textContent = e.message; } };
+      el.querySelector("[data-n]").onclick = async () => { await call("/cancel", { id: p.id }).catch(() => {}); el.remove(); };
+      $("#pend").appendChild(el);
+    }
+    busy = false;
+    if (!speak(r.reply || "") && wakeOn) setTimeout(listen, 500);
+    loadShop();
+    clearTimeout(ask._t); ask._t = setTimeout(() => { $("#replyCard").style.display = "none"; }, 90000);
+  } catch (e) { busy = false; $("#reply").textContent = e.message; if (wakeOn) setTimeout(listen, 1500); }
+}
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, wakeOn = false, listening = false, busy = false;
+function listen(direct = false) {
+  if (!SR) { $("#hint").textContent = "Denne browser kan ikke høre efter tale – brug Chrome."; return; }
+  if (listening) return;
+  rec = new SR(); rec.lang = "da-DK"; rec.interimResults = false; rec.maxAlternatives = 1; rec.continuous = !direct; // lytter længe ad gangen i "Hey Fnug" (færre bip)
+  listening = true; $("#mic").classList.add("on");
+  rec.onresult = (e) => {
+    const last = e.results[e.results.length - 1];
+    const t = (last && last[0].transcript) || "";
+    const m = t.match(/\b(?:hey |hej )?(?:fnug|fnuk|snug|fønug)\b[,!.\s]*(.*)$/i);
+    if (direct) ask(t);
+    else if (m) { rec.abort(); if (m[1].trim()) ask(m[1]); else { speak("Ja?"); setTimeout(() => listen(true), 900); } }
+  };
+  rec.onend = () => { listening = false; $("#mic").classList.toggle("on", wakeOn); if (wakeOn && !busy && !speechSynthesis.speaking) setTimeout(listen, 250); };
+  rec.onerror = (e) => { listening = false; if (e.error === "not-allowed") { wakeOn = false; $("#hint").textContent = "Giv adgang til mikrofonen for at tale med Fnug."; } };
+  try { rec.start(); } catch { listening = false; }
+}
+$("#mic").onclick = () => { if (listening && rec) { rec.abort(); } speechSynthesis.cancel(); setTimeout(() => listen(true), 150); };
+$("#wake").onclick = () => {
+  wakeOn = !wakeOn; store.set("fnug.kitchenWake", wakeOn);
+  $("#wake").textContent = `👂 "Hey Fnug": ${wakeOn ? "Til" : "Fra"}`;
+  if (wakeOn) listen(); else if (rec) rec.abort();
+};
+
+// Hold skærmen tændt, mens køkkenskærmen er åben
+async function keepAwake() { try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { keepAwake(); loadDay(); loadShop(); } });
+
+function start() {
+  tick(); setInterval(tick, 1000 * 10);
+  loadDay(); loadShop(); keepAwake();
+  setInterval(loadDay, 5 * 60e3); setInterval(loadShop, 2 * 60e3);
+  if (store.get("fnug.kitchenWake", false)) $("#wake").click();
+}
+if (!cfg.url || !cfg.token || cfg.url === "demo") setup(); else start();
+</script>
+</body>
+</html>

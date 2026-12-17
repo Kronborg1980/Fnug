@@ -2363,6 +2363,7 @@ function openSettings() {
     ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald<small>Fnug kan svare på "hvem ringede?" og "har jeg missede opkald?"</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
     <div class="acct"><span class="ic">🏠</span><span class="nm">Aqara<small id="sAqaraTxt">Sensorer, stik og scener</small></span><button class="btn peach" id="sAqara">Forbind</button><button class="ok-pill" id="sAqaraOk" style="display:none;border:0">Forbundet ✓</button></div>
     ${WB ? `<div class="acct"><span class="ic">📷</span><span class="nm">Kamera-vagt<small id="sCamTxt">Besked fra Fnug når Eufy- eller Aqara-kameraet ser bevægelse</small><span class="seg" id="sCamMode" style="display:none">${[["off", "Fra"], ["always", "Altid"], ["night", "Kun nat"]].map(([k, l]) => `<button data-m="${k}">${l}</button>`).join("")}</span></span><button class="btn peach" id="sCam">Opsæt</button><span class="ok-pill" id="sCamOk" style="display:none">Forbundet ✓</span></div>` : ""}
+    <div class="acct"><span class="ic">🍳</span><span class="nm">Køkkenskærm<small>Åbn kronborg1980.github.io/Fnug/kitchen.html på en tablet: kalender, vejr, indkøb, strøm – og "Hey Fnug"</small></span><button class="btn peach" id="sKitchen">Åbn</button></div>
     <div class="acct"><span class="ic">💳</span><span class="nm">Regnings-vagt<small>Abonnementer, prisstigninger og fornyelser fra din Gmail</small></span><button class="btn peach" id="sBills">Åbn</button></div>
     <div class="acct"><span class="ic">🛡️</span><span class="nm">Tryghedstilstand<small>Når I er væk: kamera-alarm, lys der tænder og slukker, "Alt roligt" om aftenen</small></span><button class="btn peach" id="sTryg">Åbn</button></div>
     <div class="acct"><span class="ic">🌡️</span><span class="nm">Varmepumpe<small id="sMelTxt">Mitsubishi via MELCloud – temperatur, tænd/sluk</small></span><button class="btn peach" id="sMel">Opsæt</button><span class="ok-pill" id="sMelOk" style="display:none">Forbundet ✓</span></div>
@@ -2442,6 +2443,7 @@ function openSettings() {
   $("#sSmsOk").onclick = openSmsSetup;
   if ($("#sTryg")) $("#sTryg").onclick = openTryg;
   if ($("#sBills")) $("#sBills").onclick = () => openBills();
+  if ($("#sKitchen")) $("#sKitchen").onclick = () => { location.href = "kitchen.html"; };
   if ($("#sCam")) {
     const camRefresh = async () => {
       try {
