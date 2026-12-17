@@ -16,7 +16,7 @@ export function safeEqual(a, b) {
 // Brute-force-værn: maks. N forkerte app-koder pr. IP pr. 15 min
 export const AUTH_MAX_FAILS = 10;
 // Tælleren ligger i Cloudflares cache (ikke KV), så forkerte forsøg ikke bruger af KV-grænsen
-const failKey = (ip) => "https://fnug.internal/authfail/" + encodeURIComponent(ip);
+const failKey = (ip) => "https://fnug.internal/authfail2/" + encodeURIComponent(ip);
 async function failGet(env, ip) {
   const c = globalThis.caches && caches.default;
   if (c) { const r = await c.match(failKey(ip)); return r ? Number(await r.text()) || 0 : 0; }
@@ -43,7 +43,8 @@ export async function checkAuth(req, env) {
   if (await authBlocked(env, ip)) return { ok: false, status: 429, error: "For mange forsøg – vent 15 minutter" };
   const got = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!safeEqual(got, env.APP_TOKEN)) {
-    await authFailed(env, ip);
+    // Kald helt uden kode (fx en frisk installeret app, der ikke har fået koden endnu) er ikke gætteforsøg
+    if (got) await authFailed(env, ip);
     return { ok: false, status: 401, error: "Forkert app-kode" };
   }
   return { ok: true };

@@ -119,3 +119,11 @@ test("KV-budget: to integrationer der fejler hele døgnet skriver under 120 gang
   assert.ok(env.FNUG.writes < 120, `for mange: ${env.FNUG.writes}`);
   assert.equal(JSON.parse(await env.FNUG.get("log:health")).growatt.fails >= 3, true, "alarmen kan stadig udløses");
 });
+
+test("kald uden app-kode tæller ikke som gætteforsøg", async () => {
+  const kv = new Map();
+  const env2 = { APP_TOKEN: "hemmelig", FNUG: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, v), delete: async (k) => kv.delete(k) } };
+  const mk = (tok) => new Request("https://x/y", { headers: tok ? { Authorization: "Bearer " + tok, "CF-Connecting-IP": "9.9.9.9" } : { "CF-Connecting-IP": "9.9.9.9" } });
+  for (let i = 0; i < AUTH_MAX_FAILS + 5; i++) assert.equal((await checkAuth(mk(""), env2)).status, 401);
+  assert.equal((await checkAuth(mk("hemmelig"), env2)).ok, true);
+});
