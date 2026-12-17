@@ -109,7 +109,7 @@ export function httpError(status, message) {
 
 // 🔐 Personlige data krypteres automatisk i KV (hukommelse, mails, sundhed, placering, lister).
 // Gamle ukrypterede værdier læses stadig – de krypteres næste gang de gemmes.
-export const SEALED_PREFIXES = ["memory", "inbox", "health:", "loc:last", "home:loc", "reminders", "shop:list", "week:log", "cam:", "browse:"];
+export const SEALED_PREFIXES = ["memory", "inbox", "health:", "loc:last", "home:loc", "reminders", "shop:list", "week:log", "cam:", "browse:", "bills"];
 const sealedKey = (k) => SEALED_PREFIXES.some((p) => k === p || (p.endsWith(":") && k.startsWith(p)));
 export function sealedKV(kv, env) {
   if (!kv || !env.TOKEN_KEY || kv.__sealed) return kv;

@@ -85,6 +85,10 @@ header{position:relative;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;d
 .next .sub{margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fridge .dish{background:var(--bg);border-radius:16px;padding:12px;margin-top:10px}.fridge .dh{display:flex;gap:10px;align-items:flex-start}.fridge .dh>span{font-size:28px;line-height:1}.fridge .dh b{font-size:16px}.fridge .dh small{display:block;color:var(--soft);font-weight:700;font-size:12.5px;margin-top:2px}
 .fridge .miss{font-weight:700;font-size:13.5px;margin:8px 0 6px}.fridge .miss.ok{color:#2E8C77}.fridge .dish .btn{width:100%;margin-bottom:4px}
+.blbig{background:linear-gradient(140deg,#FFD9C2,#FFB08A);color:#3B2217;border-radius:20px;padding:16px;margin:4px 0 10px}.blbig b{display:block;font:900 30px/1.1 Nunito,sans-serif}.blbig span{font-weight:800;font-size:13px;opacity:.8}
+.blw{background:var(--bg);border-radius:14px;padding:10px 12px;margin:6px 0;font-weight:700;font-size:14px}.blw.bad{background:rgba(255,138,122,.18)}
+.blr{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line);font-weight:700;font-size:15px}.blr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.blr b{white-space:nowrap}
+.blm{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.blm div{background:var(--bg);border-radius:14px;padding:10px 12px}.blm small{display:block;color:var(--soft);font-weight:800;font-size:12px}.blm b{font-size:18px}
 .tgl{display:flex;gap:12px;align-items:flex-start;padding:9px 0;font-weight:700;font-size:15px;border-bottom:1px dashed var(--line)}.tgl input{width:20px;height:20px;margin-top:1px;accent-color:#7FD6C2;flex:0 0 auto}.tgl small{display:block;color:var(--soft);font-size:12px}
 .tgb{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#2E5C52,#244A43)!important;color:#fff}.tgb>span{font-size:28px}.tgb>div{flex:1;min-width:0}.tgb small{display:block;opacity:.8;font-weight:700;font-size:12.5px}
 .calico{display:inline-grid;vertical-align:top;width:26px;height:27px;margin:1px 0 1px;border-radius:7px;overflow:hidden;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.25);grid-template-rows:9px 1fr;line-height:1}
@@ -1329,6 +1333,7 @@ function renderItem(v) {
   if (v.type === "devices") return devicesCard(v);
   if (v.type === "browser") return browserCard(v);
   if (v.type === "shop") return shopCard(v);
+  if (v.type === "bills") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>💳</span><div class="t"><b>Regnings-vagt</b><br><small>Se alle faste udgifter</small></div>`; d.style.cursor = "pointer"; d.onclick = () => openBills(); return d; }
   if (v.type === "reply") return replyCard(v);
   if (v.type === "chart") return chartCard(v);
   if (v.type === "tv") return tvCard(v);
@@ -2358,6 +2363,7 @@ function openSettings() {
     ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald<small>Fnug kan svare på "hvem ringede?" og "har jeg missede opkald?"</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
     <div class="acct"><span class="ic">🏠</span><span class="nm">Aqara<small id="sAqaraTxt">Sensorer, stik og scener</small></span><button class="btn peach" id="sAqara">Forbind</button><button class="ok-pill" id="sAqaraOk" style="display:none;border:0">Forbundet ✓</button></div>
     ${WB ? `<div class="acct"><span class="ic">📷</span><span class="nm">Kamera-vagt<small id="sCamTxt">Besked fra Fnug når Eufy- eller Aqara-kameraet ser bevægelse</small><span class="seg" id="sCamMode" style="display:none">${[["off", "Fra"], ["always", "Altid"], ["night", "Kun nat"]].map(([k, l]) => `<button data-m="${k}">${l}</button>`).join("")}</span></span><button class="btn peach" id="sCam">Opsæt</button><span class="ok-pill" id="sCamOk" style="display:none">Forbundet ✓</span></div>` : ""}
+    <div class="acct"><span class="ic">💳</span><span class="nm">Regnings-vagt<small>Abonnementer, prisstigninger og fornyelser fra din Gmail</small></span><button class="btn peach" id="sBills">Åbn</button></div>
     <div class="acct"><span class="ic">🛡️</span><span class="nm">Tryghedstilstand<small>Når I er væk: kamera-alarm, lys der tænder og slukker, "Alt roligt" om aftenen</small></span><button class="btn peach" id="sTryg">Åbn</button></div>
     <div class="acct"><span class="ic">🌡️</span><span class="nm">Varmepumpe<small id="sMelTxt">Mitsubishi via MELCloud – temperatur, tænd/sluk</small></span><button class="btn peach" id="sMel">Opsæt</button><span class="ok-pill" id="sMelOk" style="display:none">Forbundet ✓</span></div>
     <div class="acct"><span class="ic">🌱</span><span class="nm">Plæneklipper<small id="sAnthTxt">Anthbot – status, start, pause, send hjem</small></span><button class="btn peach" id="sAnth">Opsæt</button><span class="ok-pill" id="sAnthOk" style="display:none">Forbundet ✓</span></div>
@@ -2435,6 +2441,7 @@ function openSettings() {
   $("#sSms").onclick = openSmsSetup;
   $("#sSmsOk").onclick = openSmsSetup;
   if ($("#sTryg")) $("#sTryg").onclick = openTryg;
+  if ($("#sBills")) $("#sBills").onclick = () => openBills();
   if ($("#sCam")) {
     const camRefresh = async () => {
       try {
@@ -2777,6 +2784,25 @@ async function checkAppUpdate() {
     renderToday();
   } catch (e) { console.warn("[fnug] opdateringstjek", e && e.message); }
 }
+// 💳 Regnings-vagt
+const kroner = (n, cur = "DKK") => `${Math.round(n).toLocaleString("da-DK")} ${cur === "DKK" ? "kr." : cur}`;
+async function openBills(scan = false) {
+  openSheet(`<h3>💳 Regnings-vagt</h3><div id="blBody"><div class="sub">⏳ ${scan ? "Kigger dine mails igennem… (op til et minut)" : "Henter…"}</div></div>`);
+  let r;
+  try { r = await call("/bills", { scan }); } catch (e) { $("#blBody").innerHTML = `<div class="sub">${esc(e.message)}</div>`; return; }
+  const p = r.report, per = { måned: "md.", kvartal: "kvt.", år: "år" };
+  $("#blBody").innerHTML = `
+    <div class="blbig"><b>${kroner(p.perMonth)}</b><span>om måneden i faste udgifter</span></div>
+    ${p.rises.map((x) => `<div class="blw bad">📈 <b>${esc(x.vendor)}</b> er steget fra ${kroner(x.from, x.currency)} til ${kroner(x.to, x.currency)}</div>`).join("")}
+    ${p.renewals.map((x) => `<div class="blw">🔁 <b>${esc(x.vendor)}</b> fornyes ${x.days === 0 ? "i dag" : `om ${x.days} dage`} – ${kroner(x.amount, x.currency)}</div>`).join("")}
+    <div class="shead">Abonnementer og faste regninger</div>
+    ${p.subs.length ? p.subs.map((x) => `<div class="blr"><span>${esc(x.vendor)}</span><b>${kroner(x.amount, x.currency)} / ${per[x.period] || x.period}</b></div>`).join("") : `<div class="sub">Ingen fundet endnu.</div>`}
+    <div class="blm"><div><small>Denne måned</small><b>${kroner(p.thisMonth)}</b></div><div><small>Sidste måned</small><b>${kroner(p.lastMonth)}</b></div></div>
+    <p class="sub" style="font-size:12px">Fundet i ${p.count} kvitteringer og regninger i din Gmail. ${r.updated ? "Opdateret " + new Date(r.updated).toLocaleString("da-DK", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Ikke scannet endnu"}. Kun et overblik – tjek altid selv.</p>
+    <button class="btn no" id="blScan" style="width:100%">🔄 Kig mails igennem igen</button>`;
+  $("#blScan").onclick = () => openBills(true);
+}
+
 // 🛡️ Tryghedstilstand
 async function openTryg() {
   openSheet(`<h3>🛡️ Tryghedstilstand</h3><p class="sub">Når I er væk: besked med det samme, hvis kameraet ser noget, lys der tænder og slukker om aftenen som om I er hjemme, og "Alt roligt" kl. 21:30.</p><div id="tgBody"><div class="sub">⏳ Henter…</div></div>`);
@@ -3281,6 +3307,7 @@ function handleHash() {
   else if (hsh === "#tv") { history.replaceState(null, "", location.pathname); setTimeout(() => openRemote(), 300); }
   else if (hsh === "#uge") { history.replaceState(null, "", location.pathname); setTimeout(openWeekStory, 300); }
   else if (hsh === "#rutiner") { history.replaceState(null, "", location.pathname); setTimeout(openRoutines, 300); }
+  else if (hsh === "#bills") { history.replaceState(null, "", location.pathname); setTimeout(() => openBills(), 300); }
   else if (hsh === "#diag") { history.replaceState(null, "", location.pathname); setTimeout(openDiag, 300); }
   else if (hsh === "#chat") setTab("vChat");
   else if (hsh.startsWith("#mail=") || hsh.startsWith("#svar=")) {
