@@ -268,6 +268,13 @@ export default {
           const b = await getBills(env, today, !!body.scan);
           return json({ report: billsReport(b.items, today), updated: b.at, recent: b.items.slice(0, 15) }, 200, cors);
         }
+        case "/track/status": { // 🚚 virker pakke-sporings-nøglen? (koster ingen pakker på planen)
+          if (env.SHIP24_KEY) {
+            const r = await fetch("https://api.ship24.com/public/v1/trackers?limit=1", { headers: { Authorization: "Bearer " + env.SHIP24_KEY }, signal: AbortSignal.timeout(10000) }).catch(() => null);
+            return json({ provider: "Ship24", ok: !!(r && r.ok), status: r ? r.status : 0, tracked: (await trackList(env)).length }, 200, cors);
+          }
+          return json({ provider: env.TRACK17_KEY ? "17TRACK" : null, ok: !!env.TRACK17_KEY, tracked: (await trackList(env)).length }, 200, cors);
+        }
         case "/fridge": { // 🧊 billede af køleskabet → 3 forslag (billedet gemmes ikke)
           return json(await fridgeIdeas(env, { image: body.image, mime: body.mime, wish: body.wish }), 200, cors);
         }

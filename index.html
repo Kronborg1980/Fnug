@@ -2386,7 +2386,7 @@ function openSettings() {
     <div class="acct"><span class="ic">☔</span><span class="nm">Regn-varsel<small>Besked lige før det begynder at regne, hvor du er</small></span><button class="sw ${prefs.rain !== false ? "on" : ""}" id="sRain"></button></div>
     <div class="acct"><span class="ic">⚡</span><span class="nm">Billig strøm<small>Én besked når dagens billigste timer starter – start opvaskeren</small></span><button class="sw ${prefs.cheap !== false ? "on" : ""}" id="sCheap"></button></div>
     <div class="acct"><span class="ic">👟</span><span class="nm">Rør dig<small>Påmindelse hvis det ser ud til, at du ikke når dit skridtmål (højst 2 om dagen)</small></span><button class="sw ${prefs.move !== false ? "on" : ""}" id="sMove"></button></div>
-    <div class="acct"><span class="ic">📦</span><span class="nm">Pakker<small>Fnug følger pakker med trackingnummer, til de er leveret – og siger til ved hver ændring</small></span><button class="sw ${prefs.parcels !== false ? "on" : ""}" id="sParcels"></button></div>
+    <div class="acct"><span class="ic">📦</span><span class="nm">Pakker<small>Fnug følger pakker med trackingnummer, til de er leveret – og siger til ved hver ændring<span id="trkSt"></span></small></span><button class="sw ${prefs.parcels !== false ? "on" : ""}" id="sParcels"></button></div>
     <div class="acct"><span class="ic">🎂</span><span class="nm">Fødselsdage<small>5 dage før med 3 gaveidéer – fra kalenderen og det Fnug husker</small></span><button class="sw ${prefs.bdays !== false ? "on" : ""}" id="sBdays"></button></div>
     <div class="acct"><span class="ic">📊</span><span class="nm">Ugerapport<small>Søndag kl. 19: strøm, sol, bil, skridt, søvn og kameraer</small></span><button class="btn peach" id="sWeekGo" style="margin-right:6px">Se nu</button><button class="sw ${prefs.weekly !== false ? "on" : ""}" id="sWeekly"></button></div>
     <div class="acct"><span class="ic">🧠</span><span class="nm">Hjernegymnastik<small>Påmindelse der åbner NeuroMatrix med 3 hurtige opgaver</small><span class="seg" id="sBrain">${[0, 1, 2, 3].map((n) => `<button data-n="${n}" class="${(prefs.brain ?? 3) === n ? "on" : ""}">${n ? n + "×" : "Fra"}</button>`).join("")}</span></span><button class="btn peach" id="sBrainGo">Start</button></div>
@@ -2446,6 +2446,7 @@ function openSettings() {
   $("#sLogins").onclick = openLogins;
   $("#sSms").onclick = openSmsSetup;
   $("#sSmsOk").onclick = openSmsSetup;
+  if ($("#trkSt")) call("/track/status", {}).then((t) => { $("#trkSt").textContent = t.provider ? (t.ok ? ` · ✅ ${t.provider} forbundet (${t.tracked} pakker)` : ` · ⚠️ ${t.provider}-nøglen virker ikke (${t.status})`) : " · Kun fragtmails (ingen sporingsnøgle)"; }).catch(() => {});
   if ($("#sTryg")) $("#sTryg").onclick = openTryg;
   if ($("#sBills")) $("#sBills").onclick = () => openBills();
   if ($("#sKitchen")) $("#sKitchen").onclick = () => { location.href = "kitchen.html"; };
