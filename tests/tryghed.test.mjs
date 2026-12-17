@@ -34,7 +34,7 @@ test("cron: tænder lamper ved skift, sender 'Alt roligt' én gang", async () =>
   const env = mkEnv();
   await trygSet(env, { on: true, lights: [{ id: "a", sku: "H", name: "Stue" }] });
   const calls = [];
-  const deps = { setLight: async (e, x) => calls.push(x), camSummary: async () => ({ count: 0 }) };
+  const deps = { setDevice: async (e, d, x) => calls.push({ ...d, ...x }), camSummary: async () => ({ count: 0 }) };
   await trygCron(env, { day: "2026-12-17", hm: "17:00" }, deps);
   assert.ok(calls.length >= 1 && calls[0].on === true);
   const m1 = await trygCron(env, { day: "2026-12-17", hm: "21:30" }, deps);

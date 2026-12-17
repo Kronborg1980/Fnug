@@ -18,9 +18,9 @@ export async function trygSet(env, patch = {}) {
   if (patch.on !== undefined) { next.on = !!patch.on; if (next.on && !cur.on) next.since = Date.now(); }
   if (patch.auto !== undefined) next.auto = !!patch.auto;
   if (Array.isArray(patch.lights)) next.lights = patch.lights
-    .filter((l) => l && typeof l.id === "string" && typeof l.sku === "string")
+    .filter((l) => l && typeof l.id === "string" && l.id)
     .slice(0, 6)
-    .map((l) => ({ id: l.id.slice(0, 80), sku: l.sku.slice(0, 40), name: String(l.name || "Lys").slice(0, 40) }));
+    .map((l) => ({ id: l.id.slice(0, 80), sku: String(l.sku || "").slice(0, 40), res: String(l.res || "").slice(0, 40), kind: l.kind === "aqara" ? "aqara" : "govee", name: String(l.name || "Lys").slice(0, 40) }));
   if (JSON.stringify(next) !== JSON.stringify(cur)) await env.FNUG.put(KEY, JSON.stringify(next));
   return next;
 }
@@ -59,7 +59,7 @@ export function sunsetFor(day, cached) {
 }
 
 /**
- * Køres af cron hvert 5. minut. deps: { setLight, camSummary }
+ * Køres af cron hvert 5. minut. deps: { setDevice, camSummary }
  * Svar: beskeder der skal pushes.
  */
 export async function trygCron(env, { day, hm }, deps) {
@@ -77,7 +77,8 @@ export async function trygCron(env, { day, hm }, deps) {
     for (let i = 0; i < t.lights.length; i++) {
       const want = lampWanted(day, hm, i, ss), before = lampWanted(day, prevHm, i, ss);
       if (want === before && !(fresh && want)) continue;
-      try { await deps.setLight(env, { id: t.lights[i].id, sku: t.lights[i].sku, on: want }); } catch (e) { if (deps.logError) deps.logError(env, "lights", e); }
+      // Govee, Mi/Aqara – alle lys fra "Lys"-siden
+      try { await deps.setDevice(env, t.lights[i], { on: want }); } catch (e) { if (deps.logError) deps.logError(env, "lights", e); }
     }
   }
   // Aftenbesked

@@ -71,7 +71,7 @@ export default {
           await env.FNUG.put("bills:push", day, { expirationTtl: 40 * 86400 });
           return [billsMessage(billsReport(b.items, day))];
         })) || []));
-        msgs.push(...((await guard(env, "tryg", () => trygCron(env, { day, hm }, { setLight, camSummary, logError }))) || []));
+        msgs.push(...((await guard(env, "tryg", () => trygCron(env, { day, hm }, { setDevice, camSummary, logError }))) || []));
         msgs.push(...((await guard(env, "ai", () => birthdayCron(env, { day, hm }, { listEvents: (f, t) => listAllEvents(env, f, t), ai: env.GEMINI_API_KEY ? (p) => liteText(env, p) : null }))) || []));
         if (everyMinutes(30)) {
           const pm = (await guard(env, "parcels", () => parcelCron(env, { hm }, { mailList: (q) => mailSearchAll(env, q, 15) }))) || [];
@@ -308,7 +308,7 @@ export default {
         case "/tryg": {
           const t = await trygGet(env);
           let lights = [];
-          if (body.withLights) try { lights = (await listLights(env)).map((d) => ({ id: d.device, sku: d.sku, name: d.deviceName })); } catch (e) { logError(env, "lights", e); }
+          if (body.withLights) try { lights = (await allDevices(env, logError)).items.map((d) => ({ id: d.id, sku: d.sku, res: d.res, kind: d.kind, name: d.name })); } catch (e) { logError(env, "lights", e); }
           return json({ ...t, lights: t.lights, allLights: lights, hasCam: (await camList(env)).length > 0, home: !!(await env.FNUG.get("home:loc")) }, 200, cors);
         }
         case "/tryg/set": {
