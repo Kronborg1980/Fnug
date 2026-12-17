@@ -131,3 +131,10 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - **Android:** appen og ur-appen er ikke længere fejlsøgbare via USB, WebView-fejlsøgning er slået fra, og app-data kommer ikke med i backup. Kamera-nøglen sammenlignes i konstant tid.
 - **Byggeri:** selvbygget kode går aldrig live af sig selv. GitHub-handlinger er låst til faste versioner (commit-SHA).
 - **Signeringsnøgle (løst 16. dec. 2026):** den gamle offentlige `fnug-debug.keystore` er fjernet. Byggeriet laver nu nøglen ud fra GitHub-secret `FNUG_SIGNING_SEED` (`tools/make_signing_key.py`). Samme secret giver altid samme nøgle. Secret'en skal også gemmes i en password-manager – mistes den, skal appen geninstalleres med en ny nøgle.
+
+## Nye funktioner (17. dec. 2026)
+- **Phishing-vagt** (`phish.mjs`): regler (afsenderdomæne vs. kendte firmaer, SPF/DKIM/DMARC, Reply-To, links) + AI. Mails er stadig kun data.
+- **Regnings-vagt** (`bills.mjs`): fund gemmes krypteret i KV `bills`. Scanner kun når Lasse åbner overblikket (højst 1 gang i timen). Farlige mails springes over.
+- **Køleskabs-Fnug** (`fridge.mjs`): billedet gemmes ikke; kun jpg/png/webp under 240 KB.
+- **Tryghedstilstand** (`tryghed.mjs`): AI kan kun slå den til/fra via godkendelseskort. Lys styres uden KV-skriv pr. kvarter.
+- **Køkkenskærm** (`kitchen.html`): samme CSP; app-koden gemmes kun lokalt på skærmen. Handlinger kræver stadig Ja.
