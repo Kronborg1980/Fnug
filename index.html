@@ -942,8 +942,8 @@ function renderToday() {
     html += (d.mails || []).slice(0, 5).map((m) => {
       const from = String(m.from || "").replace(/<.*>/, "").replace(/"/g, "").trim() || m.from;
       return `<div class="mail" data-ask="${esc(`Læs og opsummer mailen fra ${from} med emnet "${m.subject}" (konto: ${m.account}${m.account_name ? " / " + m.account_name : ""}, id: ${m.id}). Foreslå et svar hvis relevant.`)}">
-        <div class="av">${esc((from || "?").slice(0, 1).toUpperCase())}</div>
-        <div class="tx"><b>${esc(from)}</b><small>${(accounts.accounts || []).length > 1 && m.account_name ? `<span style="color:#2E8C77">${esc(m.account_name)}</span> · ` : ""}${esc(m.subject)}</small></div></div>`;
+        <div class="av"${m.safety ? ` style="background:${m.safety.level === "danger" ? "#FF8A7A" : "#FFD58A"};color:#3B2217"` : ""}>${m.safety ? "⚠️" : esc((from || "?").slice(0, 1).toUpperCase())}</div>
+        <div class="tx"><b>${esc(from)}${m.safety ? ` <span style="color:${m.safety.level === "danger" ? "#FF8A7A" : "#E0A030"};font-size:12px">${m.safety.level === "danger" ? "Falsk mail?" : "Mistænkelig"}</span>` : ""}</b><small>${(accounts.accounts || []).length > 1 && m.account_name ? `<span style="color:#2E8C77">${esc(m.account_name)}</span> · ` : ""}${esc(m.subject)}</small></div></div>`;
     }).join("") || `<div class="empty">Ingen ulæste – flot! ✨</div>`;
     html += `</div>`;
   }
