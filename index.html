@@ -76,10 +76,16 @@ header{position:relative;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;d
 .sub{color:var(--soft);font-weight:700;font-size:14px}
 .empty{color:var(--soft);font-weight:700;font-size:14px;padding:4px 0}
 
-.next{display:flex;align-items:center;gap:12px}
-.next .count{min-width:66px;height:66px;border-radius:20px;background:linear-gradient(145deg,#FFD2B6,#FFB38A);display:flex;flex-direction:column;
-  align-items:center;justify-content:center;font-weight:900;box-shadow:inset 0 -3px 0 rgba(0,0,0,.06)}
-.next .count b{font-size:22px;line-height:1}.next .count small{font-size:11px;opacity:.8}
+.next{display:flex;align-items:center;gap:14px}
+.next .when{flex:0 0 auto;width:78px;padding:10px 0 11px;border-radius:18px;background:linear-gradient(150deg,#FFD9C2,#FFB08A);color:#3B2217;text-align:center;box-shadow:inset 0 -3px 0 rgba(0,0,0,.08)}
+.next .when small{display:block;font:900 10.5px Nunito,sans-serif;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.next .when b{display:block;font:900 22px/1.05 Nunito,sans-serif;margin-top:3px}
+.next .nt{flex:1;min-width:0}
+.next .ttl{font-size:18px;font-weight:900;line-height:1.25;overflow-wrap:anywhere;hyphens:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.next .sub{margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calico{display:inline-grid;vertical-align:top;width:26px;height:27px;margin:1px 0 1px;border-radius:7px;overflow:hidden;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.25);grid-template-rows:9px 1fr;line-height:1}
+.calico i{background:#FF6B5E;color:#fff;font:900 7px/9px Nunito,sans-serif;font-style:normal;letter-spacing:.04em}
+.calico b{color:#2B2233;font:900 13px/17px Nunito,sans-serif}
 
 .tl{list-style:none;margin:0;padding:0}
 .tl li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line);font-weight:700;font-size:15px}
@@ -801,6 +807,10 @@ function greetFromData() {
   say(hi + line);
 }
 
+function calIcon() {
+  const n = new Date();
+  return `<span class="calico"><i>${n.toLocaleDateString("da-DK", { month: "short" }).replace(".", "").toUpperCase()}</i><b>${n.getDate()}</b></span>`;
+}
 function nextEvent() {
   const d = todayData; if (!d) return null;
   const now = nowNaive();
@@ -826,15 +836,18 @@ function renderToday() {
     <button data-sc="shop"><span>🛒</span>Indkøb</button>
     <button data-sc="lights"><span>💡</span>Lys</button>
     <button data-sc="web"><span>🌐</span>Nettet</button>
-    <button data-sc="week"><span>📅</span>Min uge</button>
+    <button data-sc="week"><span>${calIcon()}</span>Min uge</button>
     <button data-sc="brain"><span>🧠</span>Hjerne</button></div>`;
 
   // Næste aftale
   const nx = nextEvent();
   html += `<div class="card"><h3>⏰ Næste</h3>`;
   if (nx) {
-    html += `<div class="next"><div class="count"><b>${nx.mins < 60 ? nx.mins : Math.floor(nx.mins / 60)}</b><small>${nx.mins < 60 ? "min" : "timer"}</small></div>
-      <div><div class="big">${esc(nx.e.title)}</div><div class="sub">${esc(String(nx.e.start).slice(11))}${nx.e.location ? " · 📍 " + esc(nx.e.location) : ""}</div></div></div>`;
+    const day = String(nx.e.start).slice(0, 10), hm = String(nx.e.start).slice(11, 16) || "Hele dagen";
+    const dayLbl = day === todayStr ? "I dag" : day === tomStr ? "I morgen" : new Date(day + "T12:00").toLocaleDateString("da-DK", { weekday: "long" });
+    const left = nx.mins < 60 ? `om ${nx.mins} min` : nx.mins < 1440 ? `om ${Math.floor(nx.mins / 60)} t ${nx.mins % 60 ? (nx.mins % 60) + " min" : ""}`.trim() : `om ${Math.round(nx.mins / 60)} timer`;
+    html += `<div class="next"><div class="when"><small>${esc(dayLbl)}</small><b>${esc(hm)}</b></div>
+      <div class="nt"><div class="ttl">${esc(nx.e.title)}</div><div class="sub">${esc(left)}${nx.e.location ? " · 📍 " + esc(nx.e.location) : ""}</div></div></div>`;
   } else html += `<div class="empty">Ingen flere aftaler i dag 🎉</div>`;
   html += `</div>`;
 

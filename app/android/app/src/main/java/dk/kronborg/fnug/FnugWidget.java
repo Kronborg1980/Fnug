@@ -81,6 +81,19 @@ public class FnugWidget extends AppWidgetProvider {
                 + "&current=temperature_2m,weather_code,is_day&timezone=auto", null, null);
             if (s != null) { p.edit().putString("wx", s).putString("wxKey", wxKey).putLong("wxAt", System.currentTimeMillis()).apply(); wx = parse(s); }
         }
+        // Bynavn til vejret ("7° Hjørring") – fast by fra appen, ellers telefonens egen opslag (kun når placeringen skifter)
+        if ("city".equals(p.getString("wxMode", "auto")) && !p.getString("cityName", "").isEmpty()) {
+            p.edit().putString("place", p.getString("cityName", "")).apply();
+        } else if (loc != null && !wxKey.equals(p.getString("placeKey", ""))) {
+            try {
+                java.util.List<android.location.Address> a = new android.location.Geocoder(ctx, new java.util.Locale("da", "DK")).getFromLocation(loc[0], loc[1], 1);
+                if (a != null && !a.isEmpty()) {
+                    android.location.Address ad = a.get(0);
+                    String town = ad.getLocality() != null ? ad.getLocality() : ad.getSubAdminArea() != null ? ad.getSubAdminArea() : "";
+                    p.edit().putString("place", town).putString("placeKey", wxKey).apply();
+                }
+            } catch (Exception ignored) { }
+        }
 
         // 3) Fnugs besked fra workeren
         JSONObject d = parse(p.getString("last", null));
@@ -233,6 +246,9 @@ public class FnugWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.temp, Math.round(cur.optDouble("temperature_2m", 0)) + "°");
             v.setViewVisibility(R.id.wxicon, View.VISIBLE);
             v.setViewVisibility(R.id.temp, View.VISIBLE);
+            String place = ctx.getSharedPreferences(PREFS, 0).getString("place", "");
+            v.setTextViewText(R.id.place, place);
+            v.setViewVisibility(R.id.place, place.isEmpty() ? View.GONE : View.VISIBLE);
         }
 
         // Næste alarm (inden for 24 timer) fra telefonens ur-app → skrives i boblen
@@ -277,15 +293,17 @@ public class FnugWidget extends AppWidgetProvider {
         }
         // Rækkefølge: strøm, batteri, huset, skridt, mail, … (højst 6)
         String[] order = {"price", "battery", "house", "health", "mail", "calls", "todo", "shop"};
-        int maxTiles = 6;
+        int maxTiles = 6, bubbleLines = 2;
         try {
             int[] wids = mgr.getAppWidgetIds(cn);
             if (wids.length > 0) {
                 android.os.Bundle o = mgr.getAppWidgetOptions(wids[0]);
                 int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0); // højden i stående format (dp)
-                if (h > 0 && h < 300) maxTiles = 3; // lav widget → én række felter
+                if (h > 0 && h < 255) maxTiles = 3;     // lav widget → én række felter
+                if (h > 0 && h < 300) bubbleLines = 1;  // og beskeden på én linje
             }
         } catch (Exception ignored) { }
+        v.setInt(R.id.bubble, "setMaxLines", bubbleLines);
         if (missed > 0) server.add(new String[]{"calls", "📞 Opkald", missed + " mistet", "bad"});
         if (stepsTile != null) server.add(stepsTile);
         for (String k : order) for (String[] t : server) if (k.equals(t[0]) && tiles.size() < maxTiles) tiles.add(t);
