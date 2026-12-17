@@ -1674,7 +1674,7 @@ async function runToolInner(name, input, env, ctx) {
       return {
         tracked: live, // følges hos fragtfirmaet indtil leveret
         from_mails: list.filter((p) => !tracked.some((t) => t.num === p.track)).slice(0, 8).map((p) => ({ status: PARCEL_TEXT[p.status], carrier: p.carrier, from: p.from, subject: p.subject, date: p.date })),
-        note: env.TRACK17_KEY ? "" : "GLS følges direkte. Andre fragtfirmaer følges kun via mails, indtil Lasse lægger TRACK17_KEY i Cloudflare.",
+        note: env.SHIP24_KEY || env.TRACK17_KEY ? "" : "Pakker følges kun via fragtmails, indtil Lasse lægger SHIP24_KEY i Cloudflare.",
       };
     }
     case "track_parcel": {

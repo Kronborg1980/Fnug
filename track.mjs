@@ -1,7 +1,9 @@
 // 🚚 Pakke-sporing der bliver ved: når Fnug ser et trackingnummer i en mail, følger den pakken
 // hos fragtfirmaet, indtil den er leveret – og siger til, hver gang status skifter.
-// GLS kan spørges direkte (gratis, ingen nøgle). Alle andre (PostNord, DAO, Bring, DHL, UPS …)
-// via 17TRACK, hvis Lasse har lagt en gratis nøgle i Cloudflare som Secret: TRACK17_KEY.
+// Kun officielle sporings-API'er med Lasses egen nøgle (Cloudflare Secret):
+//   SHIP24_KEY  – Ship24 (gratis plan, alle danske fragtfirmaer)   eller
+//   TRACK17_KEY – 17TRACK
+// Uden nøgle følger Fnug pakkerne ud fra fragtmails, som før.
 // KV "parcel:track" = [{ num, carrier, from, status, desc, where, at, checked, added }] – skrives kun ved ændringer.
 
 export const TRACK_KEY = "parcel:track";
@@ -15,7 +17,7 @@ export function trackUrl(carrier, num) {
   const n = encodeURIComponent(num);
   switch (String(carrier || "").toLowerCase()) {
     case "postnord": return `https://tracking.postnord.com/dk/?id=${n}`;
-    case "gls": return `https://gls-group.eu/DK/da/find-pakke?match=${n}`;
+    case "gls": return `https://gls-group.com/DK/da/find-pakke/?match=${n}`;
     case "dao": return `https://www.dao.as/privat/find-din-pakke?stregkode=${n}`;
     case "bring": return `https://tracking.bring.com/tracking/${n}`;
     case "dhl": return `https://www.dhl.com/dk-da/home/tracking.html?tracking-id=${n}`;
@@ -62,13 +64,14 @@ export function parse17(data) {
   return out;
 }
 
-export function parseGls(data) {
-  const tu = (data?.tuStatus || [])[0];
-  if (!tu) return null;
-  const code = String(tu.progressBar?.statusInfo || "").toUpperCase();
-  const status = code === "DELIVEREDPS" ? "pickup" : code.startsWith("DELIVERED") ? "delivered" : code === "INDELIVERY" ? "today" : code === "NOTDELIVERED" ? "problem" : code ? "onway" : null;
-  const h = (tu.history || [])[0] || {};
-  return { status, desc: String(h.evtDesc || "").slice(0, 120), where: String(h.address?.city || "").slice(0, 40), time: [h.date, h.time].filter(Boolean).join(" ") };
+const S24 = { pending: "onway", info_received: "onway", in_transit: "onway", out_for_delivery: "today", available_for_pickup: "pickup", delivered: "delivered", failed_attempt: "problem", exception: "problem" };
+export function parse24(data) {
+  const t = (data?.data?.trackings || [])[0];
+  if (!t) return null;
+  const ev = (t.events || [])[0] || {};
+  const status = S24[t.shipment?.statusMilestone] || null;
+  if (!status && !ev.status) return null;
+  return { status, desc: String(ev.status || "").slice(0, 120), where: String(ev.location || "").slice(0, 40), time: ev.occurrenceDatetime || "" };
 }
 
 async function fetchJson(fetchFn, url, opt) {
@@ -80,9 +83,20 @@ async function fetchJson(fetchFn, url, opt) {
 /** Spørg fragtfirmaerne. Svar: { NUM: { status, desc, where } } */
 export async function lookup(env, items, fetchFn = fetch) {
   const res = {};
-  const gls = items.filter((x) => /gls/i.test(x.carrier));
-  for (const it of gls.slice(0, 5)) {
-    try { const g = parseGls(await fetchJson(fetchFn, `https://gls-group.eu/app/service/open/rest/DK/da/rstt001?match=${encodeURIComponent(it.num)}`)); if (g) res[it.num] = g; } catch {}
+  if (env.SHIP24_KEY) {
+    const headers = { Authorization: "Bearer " + env.SHIP24_KEY, "Content-Type": "application/json; charset=utf-8" };
+    for (const it of items.slice(0, 10)) {
+      try {
+        // Første gang oprettes en "tracker" (tæller én pakke på planen) – derefter hentes kun resultater
+        const d = it.reg
+          ? await fetchJson(fetchFn, `https://api.ship24.com/public/v1/trackers/search/${encodeURIComponent(it.num)}/results`, { headers })
+          : await fetchJson(fetchFn, "https://api.ship24.com/public/v1/trackers/track", { method: "POST", headers, body: JSON.stringify({ trackingNumber: it.num }) });
+        it.reg = 1;
+        const r = parse24(d);
+        if (r) res[it.num] = r;
+      } catch {}
+    }
+    return res;
   }
   const rest = items.filter((x) => !res[x.num]);
   if (env.TRACK17_KEY && rest.length) {
