@@ -95,11 +95,23 @@ export async function fetchHourlyPrices(env) {
   if (priceCache && Date.now() - priceCache.at < 30 * 60000) return priceCache.hours;
   const area = env.ELPRIS_AREA === "DK2" ? "DK2" : "DK1";
   let points = [];
-  // 1) Din egen Growatt-app (offentlig prisprognose)
-  try {
+  // 0) Hele prisen fra din Growatt-app (spot + nettarif + afgifter + moms) – samme tal som appens Priser-side.
+  //    "spot" gemmes som pris/1,25, så ore() giver den fulde pris.
+  let full = false;
+  if (env.GROWATT_APP_KEY) {
+    try {
+      const r = await growattApp(env, "/api/full-prices", { headers: { "x-fnug-key": env.GROWATT_APP_KEY }, signal: AbortSignal.timeout(12000) });
+      const j = await r.json();
+      if (j.ok) for (const p of j.points || []) points.push({ t: Date.parse(p.time), spot: p.ore / 125, forecast: false });
+      full = points.length > 0;
+    } catch (e) { console.warn("[fnug:prices] fulde priser fejlede, bruger spotpris", e && e.message); }
+  }
+  // 1) Din egen Growatt-app (offentlig prisprognose, kun spot)
+  if (!full) try {
     const r = await growattApp(env, `/api/public/price-forecast?area=${area}`, { signal: AbortSignal.timeout(12000) });
     const j = await r.json();
-    if (j.ok) for (const d of j.days || []) for (const p of d.points || []) points.push({ t: Date.parse(p.time), spot: p.spot, forecast: d.kind === "forecast" });
+    if (j.ok && !full) for (const d of j.days || []) for (const p of d.points || []) points.push({ t: Date.parse(p.time), spot: p.spot, forecast: d.kind === "forecast" });
+    // Med fulde priser bruges prognosen ikke: den mangler nettarif og ville give et hop i tallene.
   } catch (e) { console.warn("[fnug:prices] Growatt-prognose fejlede, bruger reserve", e && e.message); }
   // 2) Reserve: Elprisen Lige Nu (i dag + i morgen)
   if (!points.length) {
@@ -128,6 +140,7 @@ export async function fetchHourlyPrices(env) {
   }
   const hours = [...byHour.values()].map((h) => ({ t: h.t, spot: h.sum / h.n, forecast: h.forecast })).sort((a, b) => a.t - b.t);
   if (!hours.length) throw new Error("Elpriserne kunne ikke hentes lige nu");
+  hours.full = full;
   priceCache = { at: Date.now(), hours };
   return hours;
 }
@@ -213,7 +226,7 @@ export async function priceSummary(env, { duration_hours = 2, within_hours = 24 
     return w ? { start: fmtLocal(w.start, tz), end: fmtLocal(w.end, tz).slice(11), avg_ore: ore(w.avg), forecast: w.forecast } : null;
   };
   return {
-    unit: "øre/kWh, spotpris inkl. moms – uden nettarif og elafgift (nettarif er typisk højest kl. 17–21)",
+    unit: all.full ? "øre/kWh, hele prisen: spot + nettarif + afgifter + moms (samme som Growatt-appens Priser-side)" : "øre/kWh, spotpris inkl. moms – uden nettarif og elafgift (nettarif er typisk højest kl. 17–21)",
     area: env.ELPRIS_AREA || "DK1",
     now: cur ? { ore: ore(cur.spot), level } : null,
     cheapest: win(duration_hours),
