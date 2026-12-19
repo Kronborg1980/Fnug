@@ -45,6 +45,29 @@ export function parcelLine(p) {
   return `📦 ${p.carrier}${p.from && p.from !== p.carrier ? " (" + p.from + ")" : ""}: ${PARCEL_TEXT[p.status]}`;
 }
 
+// Pakker Lasse har sagt er modtaget eller skal væk fra widgetten. Holdes ude i 30 dage.
+export const GONE_KEY = "parcel:gone";
+export async function goneList(env) {
+  try { return JSON.parse((await env.FNUG.get(GONE_KEY)) || "[]"); } catch { return []; }
+}
+const norm = (s) => String(s || "").toLowerCase().replace(/\s/g, "");
+/** Fjern pakker ud fra det Lasse siger: et trackingnummer, et fragtfirma, en butik eller "alle". */
+export async function dismissParcels(env, match) {
+  const want = norm(match);
+  const now = await parcelsNow(env);
+  const all = !want || ["alle", "all", "allepakker"].includes(want);
+  const hit = now.list.filter((p) => all || [p.id, p.carrier, p.from].some((v) => v && (norm(v).includes(want) || want.includes(norm(v)))));
+  if (!hit.length) return { removed: [], left: now.list };
+  const gone = [...new Set([...(await goneList(env)), ...hit.map((p) => p.id)])].slice(-80);
+  await env.FNUG.put(GONE_KEY, JSON.stringify(gone), { expirationTtl: 30 * 86400 });
+  const left = now.list.filter((p) => !hit.includes(p));
+  await env.FNUG.put("parcel:now", JSON.stringify({ list: left, at: Date.now() }), { expirationTtl: 6 * 86400 });
+  // Stop også sporingen af dem hos fragtfirmaet
+  const tracked = await trackList(env);
+  if (tracked.some((x) => gone.includes(x.num))) await env.FNUG.put(TRACK_KEY, JSON.stringify(tracked.filter((x) => !gone.includes(x.num))), { expirationTtl: 40 * 86400 });
+  return { removed: hit, left };
+}
+
 export async function parcelsNow(env) {
   try { return JSON.parse((await env.FNUG.get("parcel:now")) || "null") || { list: [], at: 0 }; } catch { return { list: [], at: 0 }; }
 }
@@ -63,13 +86,14 @@ export async function parcelCron(env, { hm }, deps) {
   const live = new Map(tracked.filter((x) => x.desc).map((x) => [x.num, x])); // pakker fragtfirmaet selv svarer på
   const fromMail = all.filter((p) => p.status !== "delivered" && !live.has(p.id));
   const fromTrack = tracked.filter((x) => x.status !== "delivered").map((x) => ({ id: x.num, status: x.status === "problem" ? "onway" : x.status, carrier: x.carrier, from: x.from }));
-  const active = [...fromTrack, ...fromMail.filter((p) => !fromTrack.some((t) => t.id === p.id))].slice(0, 8);
+  const gone = await goneList(env);
+  const active = [...fromTrack, ...fromMail.filter((p) => !fromTrack.some((t) => t.id === p.id))].filter((p) => !gone.includes(p.id)).slice(0, 8);
   const now = { list: active.map(({ id, status, carrier, from }) => ({ id, status, carrier, from })) };
   const prev = await parcelsNow(env);
   if (JSON.stringify(prev.list) !== JSON.stringify(now.list)) await env.FNUG.put("parcel:now", JSON.stringify({ ...now, at: Date.now() }), { expirationTtl: 6 * 86400 });
   // Besked kun ved "kommer i dag" og "klar til afhentning", én gang pr. pakke og status
   const seen = JSON.parse((await env.FNUG.get("parcel:seen")) || "[]");
-  const fresh = fromMail.filter((p) => (p.status === "today" || p.status === "pickup") && !seen.includes(p.id + ":" + p.status));
+  const fresh = fromMail.filter((p) => (p.status === "today" || p.status === "pickup") && !seen.includes(p.id + ":" + p.status) && !gone.includes(p.id));
   if (!fresh.length) return tr.msgs;
   await env.FNUG.put("parcel:seen", JSON.stringify([...seen, ...fresh.map((p) => p.id + ":" + p.status)].slice(-60)), { expirationTtl: 14 * 86400 });
   const pick = fresh.some((p) => p.status === "pickup");
