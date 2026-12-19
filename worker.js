@@ -28,7 +28,7 @@ import { birthdayCron } from "./birthdays.mjs";
 import { withCreds, credStatus, credSave, credDelete } from "./creds.mjs";
 import { melConfigured, melList, melText, melControl, describeMel } from "./melcloud.mjs";
 import { anthConfigured, anthStatus, anthText, anthControl, describeAnth } from "./anthbot.mjs";
-import { parcelCron, parcelsNow, mergeParcels, parcelLine, PARCEL_QUERY, PARCEL_TEXT } from "./parcels.mjs";
+import { parcelCron, parcelsNow, mergeParcels, parcelLine, dismissParcels, goneList, PARCEL_QUERY, PARCEL_TEXT } from "./parcels.mjs";
 import { trackList, addParcels, trackUrl, lookup, TRACK_KEY, TRACK_TEXT } from "./track.mjs";
 import { cleanDevice, getCalls, getSms, smsHookKey, smsIncoming, smsStored } from "./phone.mjs";
 import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPrompt, styleForPrompt, upcomingDates, MEM_CATS } from "./memory.mjs";
@@ -1412,6 +1412,11 @@ TOOLS.push(
     input_schema: { type: "object", properties: { number: { type: "string" }, carrier: { type: "string", description: "PostNord, GLS, DAO, Bring, DHL, UPS … hvis kendt" }, shop: { type: "string" } }, required: ["number"] },
   },
   {
+    name: "dismiss_parcel",
+    description: "Fjern en pakke fra widgetten og pakkelisten, når Lasse siger, den er modtaget/hentet eller skal væk ('fjern pakken', 'den fra Zalando er kommet', 'fjern alle pakker'). match = trackingnummer, fragtfirma eller butik som Lasse nævner, eller 'alle'. Kald den direkte – den finder selv pakken.",
+    input_schema: { type: "object", properties: { match: { type: "string", description: "fx 'GLS', 'Zalando', et trackingnummer, eller 'alle'" } }, required: ["match"] },
+  },
+  {
     name: "get_parcels",
     description: "Lasses pakker lige nu: hvilke der er på vej, kommer i dag eller kan hentes (fundet i fragtmails fra PostNord, GLS, DAO, Bring, DHL, UPS osv.). Brug ved 'hvor er min pakke?', 'kommer der pakker i dag?'.",
     input_schema: { type: "object", properties: {} },
@@ -1674,8 +1679,9 @@ async function runToolInner(name, input, env, ctx) {
       return { shown: true, hint: "Grafen vises. Svar med 1-2 korte sætninger om det vigtigste." };
     }
     case "get_parcels": {
-      const list = mergeParcels(await mailSearchAll(env, PARCEL_QUERY, 20));
-      const tracked = await trackList(env);
+      const gone = await goneList(env);
+      const list = mergeParcels(await mailSearchAll(env, PARCEL_QUERY, 20)).filter((p) => !gone.includes(p.id));
+      const tracked = (await trackList(env)).filter((x) => !gone.includes(x.num));
       const live = tracked.map((x) => ({ number: x.num, status: TRACK_TEXT[x.status] || x.status, carrier: x.carrier, from: x.from, latest: [x.desc, x.where].filter(Boolean).join(", "), link: trackUrl(x.carrier, x.num) }));
       if (live.length) ctx.cards.push({ type: "parcels", list: live.slice(0, 8) });
       return {
@@ -1683,6 +1689,11 @@ async function runToolInner(name, input, env, ctx) {
         from_mails: list.filter((p) => !tracked.some((t) => t.num === p.track)).slice(0, 8).map((p) => ({ status: PARCEL_TEXT[p.status], carrier: p.carrier, from: p.from, subject: p.subject, date: p.date })),
         note: env.SHIP24_KEY || env.TRACK17_KEY ? "" : "Pakker følges kun via fragtmails, indtil Lasse lægger SHIP24_KEY i Cloudflare.",
       };
+    }
+    case "dismiss_parcel": {
+      const r = await dismissParcels(env, input.match);
+      if (!r.removed.length) return { ok: false, note: "Jeg fandt ingen pakke på listen, der passer. På listen nu: " + (r.left.map(parcelLine).join(", ") || "ingen") };
+      return { ok: true, removed: r.removed.map(parcelLine), left: r.left.length, note: "Fjernet fra widgetten. Den kommer ikke tilbage, selv om der kommer flere mails om den." };
     }
     case "track_parcel": {
       const num = String(input.number || "").toUpperCase().replace(/\s/g, "");
@@ -2470,7 +2481,7 @@ Regler:
 - Tv: "sluk tv'et", "skru op for lyden", "lyd fra" → tv_remote (appen viser en Send-knap; telefonen bruges som fjernbetjening). Hele fjernbetjeningen: Indstillinger → 📺 Fjernbetjening.
 - Varmepumpe (MELCloud): get_heatpump til status, heatpump_control til at styre (Lasse trykker Ja). Strømmen er billig og koldt ude? Foreslå gerne at skrue lidt op.
 - Plæneklipper (Anthbot): get_mower til status, mower_control til start/pause/hjem (Lasse trykker Ja). Regn på vej? Foreslå at sende den hjem.
-- Pakker: "hvor er min pakke?", "kommer der noget i dag?" → get_parcels. Svar kort: fragtfirma, butik, status og seneste hændelse. Pakker med trackingnummer følger du selv hos fragtfirmaet, til de er leveret. Giver Lasse et trackingnummer → track_parcel.
+- Pakker: "fjern pakken", "den er kommet" → dismiss_parcel (direkte). "hvor er min pakke?", "kommer der noget i dag?" → get_parcels. Svar kort: fragtfirma, butik, status og seneste hændelse. Pakker med trackingnummer følger du selv hos fragtfirmaet, til de er leveret. Giver Lasse et trackingnummer → track_parcel.
 - Rutiner: "godnat", "jeg går i seng", "jeg tager hjemmefra", "jeg kommer hjem" eller navnet på en af hans egne rutiner → run_routine (Lasse trykker Ja). Nye rutiner og IFTTT-links laver han selv under Indstillinger → Rutiner.
 - Bilens ladning bagud: "har bilen ladet i nat?", "hvad kostede det?" → get_charge_log (get_car_status er kun lige nu).
 - Svar på beskeder: "svar Maria at …" → reply_message. Find gerne beskeden med get_sms først (Messenger-beskeder ligger også der), hvis han ikke siger hvad der skal svares på.
