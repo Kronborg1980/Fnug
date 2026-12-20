@@ -45,13 +45,34 @@ public final class WatchBridge {
     }
 
     /** Widget-data til urskivens felter (kun når det har ændret sig) */
-    public static void widget(Context ctx, String json) {
+    /** Vigtige ting (mail, næste aftale, pakker, Fnugs besked) – ændres de, sendes data med det samme. */
+    static String important(String json) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(json);
+            StringBuilder b = new StringBuilder(o.optString("line", ""));
+            org.json.JSONArray ch = o.optJSONArray("chips");
+            for (int i = 0; ch != null && i < ch.length(); i++) {
+                org.json.JSONObject c = ch.optJSONObject(i);
+                if (c == null) continue;
+                String k = c.optString("k", "");
+                if (k.equals("mail") || k.equals("cal") || k.equals("parcel") || k.equals("date") || k.equals("update")) b.append('|').append(k).append(c.optString("t", ""));
+            }
+            return b.toString();
+        } catch (Exception e) { return json; }
+    }
+
+    public static void widget(Context ctx, String json) { widget(ctx, json, true); }
+
+    /** urgent=false: tal som strømpris og husets forbrug sendes med næste gang telefonen alligevel taler med uret (sparer urets batteri). */
+    public static void widget(Context ctx, String json, boolean urgent) {
         final Context app = ctx.getApplicationContext();
         new Thread(() -> {
             try {
                 PutDataMapRequest r = PutDataMapRequest.create("/fnug/widget");
                 r.getDataMap().putString("json", json);
-                Tasks.await(Wearable.getDataClient(app).putDataItem(r.asPutDataRequest().setUrgent()), 8, TimeUnit.SECONDS);
+                com.google.android.gms.wearable.PutDataRequest req = r.asPutDataRequest();
+                if (urgent) req.setUrgent();
+                Tasks.await(Wearable.getDataClient(app).putDataItem(req), 8, TimeUnit.SECONDS);
             } catch (Exception ignored) { }
         }).start();
     }

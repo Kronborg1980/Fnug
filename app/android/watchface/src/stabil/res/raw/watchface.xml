@@ -63,7 +63,7 @@
         <PartAnimatedImage x="266" y="96" width="180" height="180" name="fnug_lever">
             <Launch target="dk.kronborg.fnug/dk.kronborg.fnug.wear.TalkActivity" />
             <AnimatedImage resource="fnug_idle" format="WEBP" />
-            <AnimationController play="ON_VISIBLE" repeat="TRUE" delayRepeat="4" />
+            <AnimationController play="ON_VISIBLE" repeat="FALSE" />
         </PartAnimatedImage>
 
         <!-- slot 8 / 6: nye id'er, så uret tager de nye standard-felter (strøm som måler, urets batteri) -->
@@ -85,7 +85,7 @@
                 <PartAnimatedImage x="31" y="9" width="30" height="30">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <AnimatedImage resource="ic_bolt" format="WEBP" />
-                    <AnimationController play="ON_VISIBLE" repeat="TRUE" delayRepeat="2" />
+                    <AnimationController play="ON_VISIBLE" repeat="FALSE" />
                 </PartAnimatedImage>
                 <PartText x="4" y="37" width="84" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="22" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
                 <PartText x="4" y="63" width="84" height="16"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="11" weight="MEDIUM" color="#99ffffff">øre</Font></Text></PartText>
@@ -99,7 +99,7 @@
                 <PartAnimatedImage x="31" y="9" width="30" height="30">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <AnimatedImage resource="ic_bolt" format="WEBP" />
-                    <AnimationController play="ON_VISIBLE" repeat="TRUE" delayRepeat="2" />
+                    <AnimationController play="ON_VISIBLE" repeat="FALSE" />
                 </PartAnimatedImage>
                 <PartText x="4" y="37" width="84" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="22" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
                 <PartText x="4" y="63" width="84" height="16"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="11" weight="MEDIUM" color="#99ffffff">øre</Font></Text></PartText>
@@ -124,7 +124,7 @@
                 <PartAnimatedImage x="31" y="9" width="30" height="30">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <AnimatedImage resource="ic_batt" format="WEBP" />
-                    <AnimationController play="ON_VISIBLE" repeat="TRUE" delayRepeat="2" />
+                    <AnimationController play="ON_VISIBLE" repeat="FALSE" />
                 </PartAnimatedImage>
                 <PartText x="4" y="41" width="84" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="22" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
                 
@@ -144,7 +144,7 @@
                 <PartAnimatedImage x="31" y="9" width="30" height="30">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <AnimatedImage resource="ic_batt" format="WEBP" />
-                    <AnimationController play="ON_VISIBLE" repeat="TRUE" delayRepeat="2" />
+                    <AnimationController play="ON_VISIBLE" repeat="FALSE" />
                 </PartAnimatedImage>
                 <PartText x="4" y="41" width="84" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="22" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
                 
@@ -169,7 +169,7 @@
                 <PartAnimatedImage x="31" y="9" width="30" height="30">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <AnimatedImage resource="ic_shoe" format="WEBP" />
-                    <AnimationController play="ON_VISIBLE" repeat="TRUE" delayRepeat="2" />
+                    <AnimationController play="ON_VISIBLE" repeat="FALSE" />
                 </PartAnimatedImage>
                 <PartText x="4" y="37" width="84" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="22" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
                 <PartText x="4" y="63" width="84" height="16"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="11" weight="MEDIUM" color="#99ffffff">skridt</Font></Text></PartText>
@@ -189,7 +189,7 @@
                 <PartAnimatedImage x="31" y="9" width="30" height="30">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <AnimatedImage resource="ic_shoe" format="WEBP" />
-                    <AnimationController play="ON_VISIBLE" repeat="TRUE" delayRepeat="2" />
+                    <AnimationController play="ON_VISIBLE" repeat="FALSE" />
                 </PartAnimatedImage>
                 <PartText x="4" y="37" width="84" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="22" weight="MEDIUM" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
                 <PartText x="4" y="63" width="84" height="16"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="11" weight="MEDIUM" color="#99ffffff">skridt</Font></Text></PartText>

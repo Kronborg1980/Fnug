@@ -62,7 +62,7 @@ public abstract class FnugTile extends TileService {
             .build();
         TileBuilders.Tile tile = new TileBuilders.Tile.Builder()
             .setResourcesVersion(RES)
-            .setFreshnessIntervalMillis(15 * 60 * 1000L)
+            .setFreshnessIntervalMillis(30 * 60 * 1000L)
             .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(root))
             .build();
         return Futures.immediateFuture(tile);

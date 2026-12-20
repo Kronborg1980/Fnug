@@ -11,10 +11,27 @@ import org.json.JSONObject;
 final class Data {
     static final String PREFS = "fnug.wear";
 
+    /** Den del af data, som en komplikation viser – så kun dem der faktisk har ændret sig tegnes igen (sparer strøm). */
+    static String part(String json, String key) {
+        try {
+            JSONObject o = new JSONObject(json);
+            if (key.equals("line")) return o.optString("line", "");
+            if (key.equals("wx")) return String.valueOf(o.opt("weather")) + o.optString("outfit", "");
+            org.json.JSONArray ch = o.optJSONArray("chips");
+            for (int i = 0; ch != null && i < ch.length(); i++) { JSONObject c = ch.optJSONObject(i); if (c != null && key.equals(c.optString("k"))) return c.toString(); }
+            return "";
+        } catch (Exception e) { return json; }
+    }
+
     static void save(Context ctx, String json) {
-        ctx.getSharedPreferences(PREFS, 0).edit().putString("widget", json).putLong("at", System.currentTimeMillis()).apply();
-        for (Class<?> c : new Class<?>[]{PriceComplication.class, BatteryComplication.class, HouseComplication.class, MailComplication.class, NextComplication.class, LineComplication.class, WeatherComplication.class}) {
-            try { ComplicationDataSourceUpdateRequester.create(ctx, new ComponentName(ctx, c)).requestUpdateAll(); } catch (Exception ignored) { }
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, 0);
+        String old = p.getString("widget", "");
+        boolean wasStale = stale(ctx);
+        p.edit().putString("widget", json).putLong("at", System.currentTimeMillis()).apply();
+        Object[][] map = { {PriceComplication.class, "price"}, {BatteryComplication.class, "battery"}, {HouseComplication.class, "house"}, {MailComplication.class, "mail"}, {NextComplication.class, "cal"}, {LineComplication.class, "line"}, {WeatherComplication.class, "wx"} };
+        for (Object[] m : map) {
+            if (!wasStale && part(old, (String) m[1]).equals(part(json, (String) m[1]))) continue; // uændret → ingen gentegning
+            try { ComplicationDataSourceUpdateRequester.create(ctx, new ComponentName(ctx, (Class<?>) m[0])).requestUpdateAll(); } catch (Exception ignored) { }
         }
         // Siderne (tiles) skal også tegnes igen
         try {
