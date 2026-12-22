@@ -2266,7 +2266,7 @@ async function today(env) {
     loc && loc.lat != null ? withTimeout(weather(loc.lat, loc.lon), 3000) : null, // til Fnugs tøj
   ]);
   const hourNow = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tzOf(env), hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-  return { weather: wx || null, outfit: outfitFor(wx, hourNow), news: (news || []).map(({ title, link, feed, at }) => ({ title, link, source: feed, at })), now, today: d, tomorrow: nextDay(d), tz, accounts: st, events, unread, unreadList, mails: mails.slice(0, 10), reminders, prices, energy, health: healthRaw ? JSON.parse(healthRaw) : null, stepGoal: Number(env.STEP_GOAL || 8000), errors, inbox, tryg: (await trygGet(env)).on };
+  return { weather: wx || null, outfit: outfitFor(wx, hourNow), news: (news || []).map(({ title, link, feed, at }) => ({ title, link, source: feed, at })), now, today: d, tomorrow: nextDay(d), tz, accounts: st, events, unread, unreadList, mails: mails.slice(0, 10), reminders, prices, energy, health: healthRaw ? JSON.parse(healthRaw) : null, stepGoal: Number(env.STEP_GOAL || 8000), errors, inbox, tryg: (await trygGet(env)).on, parcels: ((await parcelsNow(env)).list || []).slice(0, 6), shopOpen: await shopGet(env).then((l) => (Array.isArray(l) ? l : (l && l.list) || []).filter((x) => !x.done).length).catch(() => 0) };
 }
 
 /* ---------------- Widget (hjemmeskærm) ---------------- */

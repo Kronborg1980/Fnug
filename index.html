@@ -22,7 +22,7 @@
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#FFF3E6; --bg2:#FFE6D3; --card:#FFFFFF; --ink:#3B2F4A; --soft:#8A7F96;
@@ -448,6 +448,51 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 .stages{display:flex;height:8px;border-radius:6px;overflow:hidden;margin-top:6px;gap:2px}.stages i{display:block}
 .legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:5px;font-size:11px;font-weight:700;color:var(--soft)}.legend b{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:4px}
 .sheet-x{position:sticky;top:-6px;float:right;margin:-6px -4px 0 8px;z-index:3;width:40px;height:40px;border-radius:50%;border:0;background:var(--card);color:var(--ink);font-size:17px;font-weight:900;cursor:pointer;box-shadow:var(--shadow)}
+
+/* ---------- ✨ Midnat & fersken (nyt design dec. 2026) ---------- */
+html[data-theme=dark]{--bg:#0E0C14;--bg2:#16131E;--card:#1A1724;--ink:#F5F1FA;--soft:#A79EB8;--line:#2A2434;--mint3:#1C3530;--shadow:0 1px 0 rgba(255,255,255,.03)}
+html[data-theme=dark] body{background:radial-gradient(120% 55% at 85% 0%,#2A1F3A 0%,#0E0C14 62%) fixed}
+html[data-theme=dark] header{background:transparent}
+html[data-theme=dark] .card{border:1px solid #241F2E}
+.big,.view h2.t,.hdr2 h2{font-family:Fredoka,Nunito,sans-serif;font-weight:600;letter-spacing:-.005em}
+.card{border-radius:24px}
+/* Svævende glas-menu med fersken-mikrofon i midten */
+nav{margin:0 12px calc(10px + env(safe-area-inset-bottom));padding:6px;border-radius:28px;background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(59,47,74,.16)}
+html[data-theme=dark] nav{background:rgba(26,22,36,.94);border:1px solid #2E283B;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+nav button{min-height:54px}nav button.on{color:#E88A5B}nav button.on .ico,html[data-theme=dark] nav button.on .ico{background:transparent;color:#FFB38A}html[data-theme=dark] nav button.on{color:#FFB38A}
+nav .mid span{width:62px;height:62px;margin:-30px 0 0;background:radial-gradient(circle at 35% 30%,#FFD9C2,#FFB38A 60%,#F08F60);box-shadow:0 0 0 6px var(--bg),0 10px 24px rgba(255,150,100,.38);animation:orb 2.8s ease-out infinite}
+nav .mid.on span{box-shadow:0 0 0 6px var(--bg),0 0 0 8.5px #FFB38A}
+@keyframes orb{0%{box-shadow:0 0 0 6px var(--bg),0 0 0 6px rgba(255,179,138,.45)}100%{box-shadow:0 0 0 6px var(--bg),0 0 0 15px rgba(255,179,138,0)}}
+/* Fnug lever: svæver, hopper når du klapper den */
+.tilt.is3d:not(.thinking):not(.talking):not(.listening) .f3d{animation:fFloat 4s ease-in-out infinite}
+.tilt.hop .f3d{animation:fHop .6s ease!important}
+@keyframes fFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-6px) rotate(-2deg)}}
+@keyframes fHop{0%{transform:scale(1)}30%{transform:scale(1.12,.9) translateY(4px)}60%{transform:scale(.95,1.08) translateY(-14px)}100%{transform:scale(1)}}
+/* Siden glider ind kort for kort, når du skifter fane */
+.view.enter>.card,.view.enter>.sug{animation:vRise .55s cubic-bezier(.2,.8,.2,1) both}
+.view.enter>:nth-child(2){animation-delay:.06s}.view.enter>:nth-child(3){animation-delay:.12s}.view.enter>:nth-child(4){animation-delay:.18s}.view.enter>:nth-child(5){animation-delay:.24s}.view.enter>:nth-child(n+6){animation-delay:.3s}
+@keyframes vRise{from{opacity:0;transform:translateY(16px)}}
+/* Fnug foreslår */
+.sug{margin-bottom:12px}
+.sug .sh{display:flex;align-items:center;justify-content:space-between;margin:0 4px 8px;font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#E88A5B}
+html[data-theme=dark] .sug .sh{color:#FFB38A}
+.sug .sh i{display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:8px;animation:sPulse 1.8s ease-out infinite}
+.sug .dots{display:flex;gap:5px}.sug .dots button{height:6px;width:6px;border:0;padding:0;border-radius:3px;background:var(--line);transition:all .35s}.sug .dots button.on{width:18px;background:#FFB38A}.sug .dots button.ok{background:var(--mint)}
+.sug .sc{position:relative;overflow:hidden;border-radius:24px;padding:16px;background:linear-gradient(160deg,#FFF,#FFF3EA);box-shadow:var(--shadow);min-height:150px;touch-action:pan-y}
+html[data-theme=dark] .sug .sc{background:linear-gradient(160deg,#2D2439,#1B1724);border:1px solid #3A3148}
+.sug .sc::after{content:"";position:absolute;top:0;left:0;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.07),transparent);animation:sShine 5s ease-in-out infinite;pointer-events:none}
+.sug .in{animation:sPop .45s cubic-bezier(.2,.8,.2,1) both}
+.sug .row{display:flex;gap:12px;align-items:flex-start}.sug .ic{flex:0 0 auto;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-size:21px}
+.sug p{margin:0;font-size:17px;font-weight:800;line-height:1.32}
+.sug .bt{display:flex;gap:10px;margin-top:14px}.sug .bt button{flex:1;min-height:46px;border-radius:15px;font-weight:900;font-size:15px;cursor:pointer}
+.sug .yes{border:0;background:#FFB38A;color:#3B2217}.sug .no{border:1.5px solid var(--line);background:transparent}
+.sug .yes:active,.sug .no:active{transform:scale(.96)}
+.sug .dn{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0}.sug .dn span{width:52px;height:52px;border-radius:50%;background:var(--mint);display:grid;place-items:center;color:#0E2A24;font-size:26px;font-weight:900;animation:sOk 1.4s ease-out 2}
+@keyframes sPulse{0%{box-shadow:0 0 0 0 rgba(255,179,138,.6)}100%{box-shadow:0 0 0 9px rgba(255,179,138,0)}}
+@keyframes sOk{0%{box-shadow:0 0 0 0 rgba(127,214,194,.6)}100%{box-shadow:0 0 0 12px rgba(127,214,194,0)}}
+@keyframes sShine{0%{transform:translateX(-120%)}60%,100%{transform:translateX(240%)}}
+@keyframes sPop{from{opacity:0;transform:scale(.94) translateY(6px)}}
+@media (prefers-reduced-motion:reduce){nav .mid span,.tilt .f3d,.view.enter>*,.sug *,.sug .sc::after{animation:none!important}}
 </style>
 </head>
 <body>
@@ -763,6 +808,7 @@ $("#stage").addEventListener("click", async () => {
     try { await DeviceOrientationEvent.requestPermission(); } catch {}
   }
   const t = PATS[Math.floor(Math.random() * PATS.length)];
+  const tl = $("#tilt"); tl.classList.remove("hop"); void tl.offsetWidth; tl.classList.add("hop"); setTimeout(() => tl.classList.remove("hop"), 650); // 🐹 hop
   mood("happy"); say(t);
   if (prefs.speak) speak(t);
 });
@@ -828,6 +874,7 @@ function setTab(id, fromBack) {
   if (!fromBack && id !== tab) history[tab === "vToday" ? "pushState" : "replaceState"]({ tab: id }, "");
   tab = id;
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === id));
+  { const vw = document.getElementById(id); if (vw) { vw.classList.remove("enter"); void vw.offsetWidth; vw.classList.add("enter"); clearTimeout(vw._en); vw._en = setTimeout(() => vw.classList.remove("enter"), 1000); } } // kortene glider ind
   document.querySelectorAll("nav button").forEach((b) => { b.classList.toggle("on", b.dataset.tab === id); b.dataset.tab === id ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"); });
   const h = document.querySelector("header"); h.classList.toggle("mini", id !== "vToday"); h.classList.toggle("talk", id === "vChat"); $("#ttl").textContent = TITLES[id] || "";
   $("#chatDock").classList.toggle("on", id === "vChat");
@@ -957,6 +1004,58 @@ function energyHtml(d) {
   }
   return html;
 }
+
+/* ================= 💡 Fnug foreslår (tager selv initiativ) ================= */
+let sugIdx = 0, sugList = [];
+const sugKey = () => "fnug.sug." + (todayData ? todayData.today : "");
+function fnugSuggestions(d) {
+  const out = [], h = new Date(nowNaive()).getHours(), pr = d.prices, en = d.energy;
+  const nx = typeof nextEvent === "function" ? nextEvent() : null;
+  if (nx && nx.mins > 20 && nx.mins <= 120) out.push({ id: "ev-" + nx.e.title, ic: "⏰", bg: "#FFD58A", text: `Om ${rel(nx.mins)}: ${nx.e.title}. Skal jeg minde dig 15 minutter før?`, yes: "Ja, mind mig", ask: `Mind mig om "${nx.e.title}" 15 minutter før den starter.`, done: "Jeg prikker dig 15 min før." });
+  if (pr && pr.now && pr.now.level === "dyr" && pr.cheapest_2h) out.push({ id: "car", ic: "🚗", bg: "#FFB38A", text: `Strømmen er dyr nu (${Math.round(pr.now.ore)} øre). Den er billigst kl. ${String(pr.cheapest_2h.start).slice(11, 16)}. Skal jeg lade bilen der?`, yes: "Ja, gør det", ask: "Lad bilen når strømmen er billigst, så den er færdig kl. 07:00.", done: "Bilen lader, når strømmen er billigst." });
+  else if (pr && pr.now && pr.now.level === "billig" && h >= 7 && h < 22) out.push({ id: "cheap", ic: "⚡", bg: "#7FD6C2", text: `Strømmen er billig lige nu (${Math.round(pr.now.ore)} øre). Godt tidspunkt til vask og opvask.`, yes: "Mind mig om 10 min", ask: "Mind mig om at starte vaskemaskinen om 10 minutter.", done: "Jeg minder dig om 10 min." });
+  const hl = d.health && typeof bestSteps === "function" && bestSteps(d.health), goal = d.stepGoal || 8000;
+  if (hl && hl.date === d.today && hl.steps != null && hl.steps < goal * 0.55 && h >= 14 && h < 20) out.push({ id: "walk", ic: "👟", bg: "#7FD6C2", text: `Du har gået ${hl.steps.toLocaleString("da-DK")} skridt i dag. En kort gåtur på 15 minutter?`, yes: "Mind mig om 30 min", ask: "Mind mig om en gåtur på 15 minutter om 30 minutter.", done: "Jeg prikker dig om 30 min." });
+  const pk = (d.parcels || []).find((p) => p.status === "today" || p.status === "pickup");
+  if (pk) out.push({ id: "pk-" + pk.id, ic: "📦", bg: "#FFD58A", text: pk.status === "pickup" ? `Din pakke fra ${pk.from || pk.carrier} kan hentes nu.` : `Din pakke fra ${pk.from || pk.carrier} kommer i dag.`, yes: "Hvor er den?", ask: "Hvor er min pakke?", done: "" });
+  if (d.shopOpen && h >= 14 && h < 20) out.push({ id: "shop", ic: "🛒", bg: "#FFB38A", text: `Du har ${d.shopOpen} ting på indkøbslisten. Skal vi se, hvad der er på tilbud?`, yes: "Vis tilbud", ask: "Hvilke af tingene på min indkøbsliste er på tilbud i nærheden?", done: "" });
+  if (en && !en.error && en.battery_pct != null && en.battery_pct < 15 && pr && pr.now && pr.now.level !== "billig") out.push({ id: "bat", ic: "🔋", bg: "#FFB38A", text: `Husbatteriet er nede på ${en.battery_pct} %. Skal jeg lade det op, når strømmen bliver billig?`, yes: "Ja tak", ask: "Lad husbatteriet op, når strømmen er billigst i nat.", done: "Batteriet lader i nat." });
+  if (h >= 21 && !d.tryg) out.push({ id: "night", ic: "🌙", bg: "#B7A8FF", text: "Klar til natten? Jeg kan slukke lyset og gøre huset klar.", yes: "Kør godnat", ask: "Kør min godnat-rutine.", done: "" });
+  const seen = store.get(sugKey(), {});
+  return out.filter((x) => !seen[x.id] || seen[x.id] === "ok").slice(0, 4);
+}
+function sugHtml(d) {
+  sugList = fnugSuggestions(d);
+  if (!sugList.length) return "";
+  if (sugIdx >= sugList.length) sugIdx = 0;
+  const seen = store.get(sugKey(), {}), x = sugList[sugIdx], ok = seen[x.id] === "ok";
+  return `<div class="sug"><div class="sh"><span><i></i>Fnug foreslår${sugList.length > 1 ? ` · ${sugIdx + 1} af ${sugList.length}` : ""}</span>
+    <span class="dots">${sugList.length > 1 ? sugList.map((s, i) => `<button aria-label="Forslag ${i + 1}" data-sgo="${i}" class="${i === sugIdx ? "on" : seen[s.id] === "ok" ? "ok" : ""}"></button>`).join("") : ""}</span></div>
+    <div class="sc" id="sugCard">${ok ? `<div class="dn in"><span>✓</span><b>${esc(x.done || "Klaret!")}</b>${sugList.length > 1 ? `<button class="no" data-snext style="border:0;min-height:44px;color:#E88A5B;font-weight:900;background:none">Næste forslag →</button>` : ""}</div>`
+      : `<div class="in"><div class="row"><span class="ic" style="background:${x.bg}">${x.ic}</span><p>${esc(x.text)}</p></div>
+        <div class="bt"><button class="yes" data-syes>${esc(x.yes)}</button><button class="no" data-sno>Ikke nu</button></div></div>`}</div></div>`;
+}
+function bindSug(v) {
+  const box = v.querySelector(".sug"); if (!box) return;
+  const mark = (id, val) => { const m = store.get(sugKey(), {}); m[id] = val; store.set(sugKey(), m); };
+  const redraw = () => { box.outerHTML = sugHtml(todayData); bindSug(v); };
+  const x = sugList[sugIdx];
+  box.querySelectorAll("[data-sgo]").forEach((b) => (b.onclick = () => { sugIdx = Number(b.dataset.sgo); redraw(); }));
+  const nx = box.querySelector("[data-snext]"); if (nx) nx.onclick = () => { sugIdx = (sugIdx + 1) % sugList.length; redraw(); };
+  const y = box.querySelector("[data-syes]");
+  if (y) y.onclick = () => {
+    mark(x.id, "ok"); mood("happy"); say("Fedt, det klarer jeg! 🐹");
+    const tl = $("#tilt"); if (tl) { tl.classList.remove("hop"); void tl.offsetWidth; tl.classList.add("hop"); setTimeout(() => tl.classList.remove("hop"), 650); }
+    if (x.ask) { setTab("vChat"); send(x.ask); } else redraw();
+  };
+  const n = box.querySelector("[data-sno]");
+  if (n) n.onclick = () => { mark(x.id, "no"); redraw(); };
+  const c = box.querySelector("#sugCard"); let sx = null;
+  if (c && sugList.length > 1) {
+    c.addEventListener("pointerdown", (e) => { sx = e.clientX; });
+    c.addEventListener("pointerup", (e) => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40) { sugIdx = (sugIdx + (dx < 0 ? 1 : sugList.length - 1)) % sugList.length; redraw(); } });
+  }
+}
 function renderToday() {
   const v = $("#vToday");
   const d = todayData;
@@ -968,6 +1067,7 @@ function renderToday() {
   const evTom = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) === tomStr);
   let html = updateBannerHtml();
   if (d.tryg) html += `<div class="card tgb"><span>🛡️</span><div><b>Vi er væk er slået til</b><small>Jeg passer på huset og får det til at se beboet ud</small></div><button class="btn no" data-tryg>Åbn</button></div>`;
+  html += sugHtml(d);
   html += dayHtml(d, evToday, evTom, now);
 
   // Husk i dag
@@ -1027,6 +1127,7 @@ function renderToday() {
   };
   bindTodos(v);
   v.querySelectorAll("[data-ask]").forEach((el) => (el.onclick = () => { setTab("vChat"); send(el.dataset.ask); }));
+  bindSug(v);
   v.querySelectorAll("[data-tryg]").forEach((el) => (el.onclick = openTryg));
   v.querySelectorAll("[data-msg]").forEach((el) => (el.onclick = () => openMessage(el.dataset.msg)));
   v.querySelectorAll("[data-open-msgs]").forEach((el) => (el.onclick = openMessages));
@@ -2417,6 +2518,7 @@ const demo = (() => {
     today() {
       return {
         now: localStr(new Date()).replace("T", " "), today: L(0).slice(0, 10), tomorrow: L(0, 0, 1).slice(0, 10), accounts: this.accounts,
+        parcels: [{ id: "00370712345678901234", status: "today", carrier: "GLS", from: "Zalando" }], shopOpen: 4,
         events: [
           { id: "e0", title: "Morgenmøde", start: L(8), end: L(8, 30) },
           { id: "e1", title: "Kaffe med kollega", start: plus(35), end: plus(80), location: "Kantinen" },
