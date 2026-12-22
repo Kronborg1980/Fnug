@@ -11,6 +11,7 @@ const ICO = {
   stik: "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4", stemme: "M5 9v6h3l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11", tlf: "M8 3h8v18H8zM11 18h2", hjaelp: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.5h.01",
   frem: "M9 5l7 7-7 7", play: "M8 5l11 7-11 7z", pause: "M9 5v14M15 5v14", hjem: "M4 11l8-7 8 7v9H4zM9 14l2.2 2.2L15.5 12", plus: "M12 6v12M6 12h12", minus: "M6 12h12", ur: "M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM9 6l.7-3h4.6l.7 3M9 18l.7 3h4.6l.7-3M12 9.5V12l1.5 1.5", ring: "M6 4h4l1.5 4.5L9 10a11 11 0 0 0 5 5l1.5-2.5L20 14v4a2 2 0 0 1-2 2A14 14 0 0 1 4 6a2 2 0 0 1 2-2z",
   sms: "M4 5h16v11H9l-5 4zM8 9h8M8 12h5", noegle: "M8 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h9M18 12v3M15 12v2", maane: "M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z", vaek: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4", rutine: "M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5",
+  laas: "M7.5 11V8a4.5 4.5 0 0 1 9 0v3M5.5 11h13v10h-13zM12 15v2.5", aaben: "M7.5 11V8a4.5 4.5 0 0 1 8.7-1.6M5.5 11h13v10h-13zM12 15v2.5",
 };
 const ico = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[n] || ICO.ide}"/></svg>`;
 const HUS = { d: null, at: 0, busy: false };
@@ -30,10 +31,55 @@ function lysKort() {
     ${l && l.rooms.length ? `<div class="lkr">${l.rooms.map((r) => `<button data-room="${esc(r.id)}" aria-pressed="${r.on}">${esc(r.name)}</button>`).join("")}</div>` : ""}
     <button class="lkv${on ? " on" : ""}" data-go="vaek">${ico("vaek")}<span>Vi er væk</span><em>${on ? "Slået til" : "Slået fra"}</em></button></section>`;
 }
+/* 🚪 Hoveddør (Aqara-lås): låse = ét tryk, låse op = kun her med fingeraftryk/telefonens kode */
+function doorKort(h) {
+  const list = (h.door && h.door.list) || [];
+  if (!list.length) return h.door && h.door.error ? `<div class="card dev"><div class="dvh"><span class="di2">${ico("laas")}</span><div><b>Hoveddør</b><small class="bad">${esc(h.door.error)}</small></div></div></div>` : "";
+  return list.map((l) => {
+    const st = l.state === "låst" ? "laast" : l.state === "ulåst" ? "aaben" : "ukendt";
+    const line = [!l.online ? "Svarer ikke" : l.state === "låst" ? "Låst" : l.state === "ulåst" ? "Ulåst" : "Ukendt", l.door === "åben" ? "døren står åben" : l.door === "lukket" ? "døren er lukket" : l.door === "sidder fast" ? "låsen sidder fast" : ""].filter(Boolean).join(" · ");
+    return `<section class="dk ${st}"><div class="dkh"><span class="dki">${ico(st === "aaben" ? "aaben" : "laas")}</span><div><b>${esc(l.name || "Hoveddør")}</b><small>${esc(line)}</small></div></div>
+      <div class="dkb">${l.canLock ? `<button class="hb" data-door="lock" data-id="${esc(l.id)}"${l.state === "låst" ? " disabled" : ""}>${ico("laas")}Lås</button>` : `<button class="hb" data-door="howlock">${ico("laas")}Lås</button>`}${l.canUnlock ? `<button class="hb dko" data-door="unlock" data-id="${esc(l.id)}" data-name="${esc(l.name || "Hoveddøren")}">${ico("aaben")}Lås op</button>` : `<button class="hb" data-door="nounlock">${ico("aaben")}Lås op</button>`}</div></section>`;
+  }).join("");
+}
+async function doorLock(id, b) {
+  b.disabled = true;
+  try { const r = await call("/door/lock", { id }); toast(r.message); const l = (HUS.d.door.list || []).find((x) => x.id === id); if (l) l.state = "låst"; renderHus(); setTimeout(() => { HUS.at = 0; if (tab === "vHuset") loadHus(true); }, 6000); }
+  catch (e) { toast(e.message); b.disabled = false; }
+}
+function doorUnlockSheet(id, name) {
+  openSheet(`<div class="dsh"><span class="dki big">${ico("aaben")}</span><h3>Lås ${esc(name.toLowerCase().startsWith("hoved") ? "hoveddøren" : name)} op?</h3>
+    <p>Døren bliver låst op med det samme. Du får en besked på telefonen bagefter.</p>
+    <button class="dhold" id="dHold"><i></i><span id="dHoldT">${WB ? "Lås op med fingeraftryk" : "Hold inde for at låse op"}</span></button>
+    <button class="btn no" style="width:100%;margin-top:10px" onclick="closeSheet()">Fortryd</button></div>`);
+  const btn = $("#dHold"); let t = null, busy = false;
+  const go = async () => {
+    if (busy) return; busy = true; btn.classList.add("busy"); $("#dHoldT").textContent = "Låser op…";
+    try {
+      const ch = await call("/door/challenge", {});
+      const r = await call("/door/unlock", { id, challenge: ch.challenge, sure: true });
+      closeSheet(); toast(r.message); const l = (HUS.d.door.list || []).find((x) => x.id === id); if (l) l.state = "ulåst"; renderHus();
+      setTimeout(() => { HUS.at = 0; if (tab === "vHuset") loadHus(true); }, 6000);
+    } catch (e) { toast(e.message); busy = false; btn.classList.remove("busy", "fill"); $("#dHoldT").textContent = "Prøv igen"; }
+  };
+  const hold = () => { // uden app: hold knappen inde i 1,5 sekund
+    const start = (e) => { e.preventDefault(); if (busy) return; btn.classList.add("fill"); t = setTimeout(go, 1500); };
+    const stop = () => { if (!busy) { clearTimeout(t); btn.classList.remove("fill"); } };
+    btn.addEventListener("pointerdown", start); ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => btn.addEventListener(ev, stop));
+    $("#dHoldT").textContent = "Hold inde for at låse op";
+  };
+  if (!WB) return hold();
+  btn.addEventListener("click", async () => {
+    if (busy) return;
+    let r; try { r = await WB.confirmUser({ title: "Lås hoveddøren op", subtitle: "Bekræft at det er dig" }); } catch { r = { reason: "old" }; } // ældre app uden fingeraftryk
+    if (r && r.ok) return go();
+    if (r && (r.reason === "old" || r.reason === "nolock")) { toast(r.reason === "nolock" ? "Din telefon har ingen skærmlås – hold knappen inde i stedet" : "Opdater appen for fingeraftryk – hold knappen inde i stedet"); hold(); }
+  }, { once: false });
+}
 function renderHus() {
   const v = $("#vHuset"), h = HUS.d || store.get("fnug.hus", null) || {}, top = v.scrollTop, heat = h.heat || {}, vac = h.vac || {}, mow = h.mow || {};
   const dev = (icon, name, line, body, bad) => `<div class="card dev"><div class="dvh"><span class="di2">${ico(icon)}</span><div><b>${esc(name)}</b><small${bad ? ' class="bad"' : ""}>${esc(line)}</small></div>${body.sw || ""}</div>${body.ctl || ""}</div>`;
-  let s = lysKort();
+  let s = doorKort(h) + lysKort();
   const rt = (RT && RT.list ? RT.list : []).filter((r) => r.on).slice(0, 6);
   s += `<div class="hdr2"><h2>Rutiner</h2><button data-go="rutiner">Ret</button></div><div class="rts">${rt.map((r) => `<button data-rt="${esc(r.id)}"><span>${esc(r.icon)}</span>${esc(r.name)}</button>`).join("") || `<button data-go="rutiner">${ico("plus")}Lav en rutine</button>`}</div>`;
   let d = "";
@@ -56,6 +102,13 @@ let tmpT = {};
 addEventListener("DOMContentLoaded", () => document.querySelector("#vHuset").addEventListener("click", async (e) => {
   const q = (s) => e.target.closest(s); let b;
   if ((b = q("[data-ask]"))) { setTab("vChat"); return send(b.dataset.ask); }
+  if ((b = q("[data-door]"))) {
+    const k = b.dataset.door;
+    if (k === "lock") return doorLock(b.dataset.id, b);
+    if (k === "unlock") return doorUnlockSheet(b.dataset.id, b.dataset.name || "Hoveddøren");
+    if (k === "howlock") return openSheet(`<h3>🔒 Lås døren fra Fnug</h3><p>Aqara lader ikke andre apps låse direkte. Lav derfor én scene i Aqara Home:</p><p><b>Aqara Home → Automatisering → Scener → +</b><br>Navn: <b>Lås hoveddøren</b><br>Handling: din lås → <b>Lås</b></p><p>Så finder Fnug den selv. Tip: slå også <b>Auto-lås</b> til i låsens indstillinger, så låser den, når døren lukkes.</p><button class="btn yes" onclick="closeSheet()">Forstået</button>`);
+    if (k === "nounlock") return toast("Aqara tillader ikke, at Fnug låser denne lås op – brug Aqara Home-appen");
+  }
   if ((b = q("[data-room]"))) { await FnugLys.room(b.dataset.room); return renderHus(); }
   if ((b = q("[data-rt]"))) return confirmRoutine(b.dataset.rt);
   if ((b = q("[data-tmp]"))) { // tryk flere gange – sendes én gang, når du slipper

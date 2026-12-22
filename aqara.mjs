@@ -178,6 +178,7 @@ export async function aqaraControl(env, { action, device, scene } = {}) {
     const { at, scenes } = await aqaraScenes(env);
     const hit = matchByName(scenes, scene || device);
     if (!hit.length) throw new Error(`Fandt ingen Aqara-scene der hedder "${scene || device}"`);
+    if (isUnlockName(hit[0].name) || isUnlockName(scene || device)) throw new Error(DOOR_ONLY_APP); // AI'en må aldrig åbne døren
     await call(env, "config.scene.run", { sceneId: hit[0].id }, at);
     return `🏠 Scenen "${hit[0].name}" er kørt`;
   }
@@ -307,7 +308,135 @@ export async function aqaraSceneList(env) {
   try { return (await aqaraScenes(env)).scenes.slice(0, 20); } catch { return []; }
 }
 export async function aqaraRunScene(env, id) {
-  const at = await token(env);
+  const { at, scenes } = await aqaraScenes(env);
+  const sc = scenes.find((x) => String(x.id) === String(id));
+  if (sc && isUnlockName(sc.name)) throw new Error(DOOR_ONLY_APP); // rutiner/links må aldrig åbne døren
   await call(env, "config.scene.run", { sceneId: String(id) }, at);
   return { ok: true };
+}
+
+// ================= 🚪 Dørlås (fx Smart Lock U200 via Aqara-hub) =================
+// Aqaras Open API: LockState og DoorState kan læses, RemoteUnlock (Aqara privat) kan skrives.
+// Der findes intet officielt "lås"-felt; derfor låser Fnug via en Aqara-scene, Lasse selv laver
+// (fx "Lås hoveddøren"), eller et skrivbart RemoteLock-felt, hvis låsen har et.
+// Åbning sker KUN fra knappen i appen (worker.js /door/unlock) – aldrig fra AI, rutiner, ur eller links.
+export const DOOR_ONLY_APP = "Døren kan kun låses op med knappen i Fnug-appen (Huset → Hoveddør)";
+const NB = "[^a-zæøå]";
+const UNLOCK_RE = new RegExp(`(^|${NB})(lås|laas|lock)\\S*(\\s+\\S+){0,2}?\\s*op(${NB}|$)|oplås|unlock|åbn\\S*\\s+\\S*d[øo]r|open\\s+(the\\s+)?(front\\s+)?door`, "i");
+const LOCK_RE = new RegExp(`(^|${NB})(lås|laas|lock)`, "i");
+export const isUnlockName = (s) => UNLOCK_RE.test(String(s || ""));
+export const isLockSceneName = (s) => !isUnlockName(s) && LOCK_RE.test(String(s || ""));
+
+function lockPoints(endpoints) {
+  const p = {};
+  for (const e of endpoints || []) for (const f of e.functions || []) for (const t of f.traits || []) {
+    const pt = { ep: e.endpointId, fc: f.functionCode, tc: t.traitCode, par: t.parameter || null };
+    const w = !t.parameter || t.parameter.writable !== false;
+    if (t.traitCode === "LockState" && !p.state) p.state = pt;
+    else if (t.traitCode === "DoorState" && !p.door) p.door = pt;
+    else if (t.traitCode === "RemoteUnlock" && w && !p.unlock) p.unlock = pt;
+    else if (/^(RemoteLock|LockDoor)$/.test(t.traitCode) && w && !p.lock) p.lock = pt;
+  }
+  return p.state || p.unlock || p.lock ? p : null;
+}
+// Aqaras egen tekst for et tal (spec-config), hvis den findes
+function enumText(par, v) {
+  const walk = (o, depth) => {
+    if (!o || depth > 3) return "";
+    if (Array.isArray(o)) { for (const x of o) { if (x && typeof x === "object" && String(x.value ?? x.key ?? x.code) === String(v)) return String(x.name || x.desc || x.description || x.label || ""); const r = walk(x, depth + 1); if (r) return r; } return ""; }
+    if (typeof o === "object") { if (typeof o[String(v)] === "string") return o[String(v)]; for (const k of Object.keys(o)) { const r = walk(o[k], depth + 1); if (r) return r; } }
+    return "";
+  };
+  return walk(par, 0);
+}
+export function lockWord(v, par) {
+  if (v == null || v === "") return "ukendt";
+  const t = enumText(par, v);
+  if (t) { if (/unlock|not.?fully|unlatch|open|ulåst/i.test(t)) return "ulåst"; if (/lock|låst/i.test(t)) return "låst"; }
+  if (v === true || v === "true") return "låst"; if (v === false || v === "false") return "ulåst";
+  const n = Number(v); // Matter DoorLock: 0 ikke helt låst, 1 låst, 2 ulåst, 3 åben (unlatched)
+  return n === 1 ? "låst" : [0, 2, 3].includes(n) ? "ulåst" : "ukendt";
+}
+export function doorWord(v, par) {
+  if (v == null || v === "") return null;
+  const t = enumText(par, v);
+  if (t) { if (/jam/i.test(t)) return "sidder fast"; if (/open|ajar|forced/i.test(t)) return "åben"; if (/clos/i.test(t)) return "lukket"; }
+  const n = Number(v); // Matter: 0 åben, 1 lukket, 2 sidder fast, 3 tvunget op, 5 på klem
+  return n === 1 ? "lukket" : n === 2 ? "sidder fast" : [0, 3, 5].includes(n) ? "åben" : null;
+}
+
+// Hvilke enheder er låse, og hvor sidder felterne? Gemmes i KV (1 skrivning når noget ændrer sig, ellers ingen)
+async function lockMap(env, at, devices, fresh) {
+  const cand = devices.filter((d) => /lock/i.test(d.model) || /^aqara\.matter\./.test(d.model));
+  let map = fresh ? null : JSON.parse((await env.FNUG.get("aqara:locks")) || "null");
+  if (map && cand.every((d) => d.id in map)) return map;
+  const out = {};
+  const matter = cand.filter((d) => /^aqara\.matter\./.test(d.model));
+  for (let i = 0; i < matter.length; i += 10) {
+    const r = await call(env, "spec.query.specdevice.config", { dids: matter.slice(i, i + 10).map((d) => d.id) }, at);
+    for (const x of (r && r.data) || []) out[x.deviceId] = lockPoints(x.endpoints);
+  }
+  const other = cand.filter((d) => !/^aqara\.matter\./.test(d.model));
+  for (const m of [...new Set(other.map((d) => d.model))]) {
+    const r = await call(env, "spec.query.qlinkmodel.config", { models: [m] }, at).catch(() => null);
+    let p = lockPoints((((r && r.data) || {})[m] || {}).endpoints);
+    for (const d of other.filter((x) => x.model === m)) {
+      if (!p) { const s = await call(env, "spec.query.specdevice.config", { dids: [d.id] }, at).catch(() => null); out[d.id] = lockPoints((((s && s.data) || [])[0] || {}).endpoints); }
+      else out[d.id] = p;
+    }
+  }
+  for (const d of cand) if (!(d.id in out)) out[d.id] = null;
+  if (JSON.stringify(out) !== JSON.stringify(map)) await env.FNUG.put("aqara:locks", JSON.stringify(out), { expirationTtl: 14 * 86400 });
+  return out;
+}
+
+export async function aqaraLocks(env, { fresh } = {}) {
+  const { at, devices } = await aqaraDevices(env);
+  const map = await lockMap(env, at, devices, fresh);
+  const locks = devices.filter((d) => map[d.id]).map((d) => ({ d, p: map[d.id] }));
+  if (!locks.length) return { items: [] };
+  const reads = [];
+  for (const { d, p } of locks) for (const k of ["state", "door"]) if (p[k]) reads.push({ k, id: d.id, pt: p[k] });
+  const vals = {};
+  if (reads.length) {
+    const r = await call(env, "spec.query.trait", { traits: reads.map((x) => ({ deviceId: x.id, endpointId: Number(x.pt.ep), functionCode: x.pt.fc, traitCode: x.pt.tc })) }, at).catch(() => null);
+    for (const v of (r && r.data) || (Array.isArray(r) ? r : [])) {
+      const x = reads.find((y) => y.id === v.deviceId && y.pt.tc === v.traitCode && y.pt.fc === v.functionCode);
+      if (x) vals[x.id + x.k] = v.value;
+    }
+  }
+  const needScene = locks.some(({ p }) => !p.lock);
+  const scene = needScene ? (await aqaraSceneList(env)).find((s) => isLockSceneName(s.name)) : null;
+  return { items: locks.map(({ d, p }) => ({
+    id: d.id, name: d.name, room: d.room, online: d.online,
+    state: lockWord(vals[d.id + "state"], p.state && p.state.par), door: doorWord(vals[d.id + "door"], p.door && p.door.par),
+    canUnlock: !!p.unlock, canLock: !!(p.lock || scene), lockScene: p.lock ? null : scene ? scene.name : null,
+  })) };
+}
+
+// Selve styringen. action "unlock" må kun kaldes fra /door/unlock (Lasses tryk + bekræftelse i appen).
+export async function aqaraDoor(env, { id, action } = {}) {
+  if (!["lock", "unlock"].includes(action)) throw new Error("Ukendt handling");
+  const { at, devices } = await aqaraDevices(env);
+  const map = await lockMap(env, at, devices, false);
+  const d = devices.find((x) => x.id === id && map[x.id]) || (!id && devices.find((x) => map[x.id]));
+  if (!d) throw new Error("Fandt ingen Aqara-lås");
+  const p = map[d.id];
+  if (action === "unlock") {
+    if (!p.unlock) throw new Error("Aqara giver ikke Fnug lov til at låse op på denne lås – brug Aqara Home-appen");
+    await writeTrait(env, at, d.id, p.unlock, true);
+    return { ok: true, name: d.name, message: `🔓 ${d.name} er låst op` };
+  }
+  if (p.lock) await writeTrait(env, at, d.id, p.lock, true);
+  else {
+    const sc = (await aqaraSceneList(env)).find((s) => isLockSceneName(s.name));
+    if (!sc) throw new Error('Lav en scene i Aqara Home, der hedder "Lås hoveddøren" og låser døren – så kan Fnug bruge den');
+    await call(env, "config.scene.run", { sceneId: String(sc.id) }, at);
+  }
+  return { ok: true, name: d.name, message: `🔒 ${d.name} er låst` };
+}
+async function writeTrait(env, at, id, pt, value) {
+  const out = await call(env, "spec.write.trait", { traits: [{ deviceId: id, endpointId: Number(pt.ep), functionCode: pt.fc, traitCode: pt.tc, value }] }, at);
+  const item = ((out && out.data) || (Array.isArray(out) ? out : []))[0];
+  if (item && item.code && item.code !== 0) throw new Error("Aqara: " + (item.message || "låsen svarede ikke"));
 }

@@ -287,6 +287,52 @@ public class WidgetBridge extends Plugin {
         } catch (Exception e) { call.reject("Kunne ikke åbne browseren"); }
     }
 
+    // 🔓 Bekræft at det er Lasse (fingeraftryk, ansigt eller telefonens kode), før hoveddøren låses op.
+    // Svarer {ok:true} kun ved godkendt bekræftelse. Ingen skærmlås på telefonen → {ok:false, reason:"nolock"}.
+    @PluginMethod
+    public void confirmUser(PluginCall call) {
+        final String title = call.getString("title", "Bekræft at det er dig");
+        final String sub = call.getString("subtitle", "");
+        android.app.KeyguardManager km = (android.app.KeyguardManager) getContext().getSystemService(android.content.Context.KEYGUARD_SERVICE);
+        if (km == null || !km.isDeviceSecure()) { JSObject r = new JSObject(); r.put("ok", false); r.put("reason", "nolock"); call.resolve(r); return; }
+        if (Build.VERSION.SDK_INT >= 30) {
+            getActivity().runOnUiThread(() -> {
+                try {
+                    android.hardware.biometrics.BiometricPrompt.Builder b = new android.hardware.biometrics.BiometricPrompt.Builder(getActivity())
+                        .setTitle(title)
+                        .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
+                            | android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+                    if (!sub.isEmpty()) b.setSubtitle(sub);
+                    b.build().authenticate(new android.os.CancellationSignal(), getActivity().getMainExecutor(),
+                        new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                            @Override
+                            public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result) {
+                                JSObject r = new JSObject(); r.put("ok", true); call.resolve(r);
+                            }
+                            @Override
+                            public void onAuthenticationError(int code, CharSequence msg) {
+                                JSObject r = new JSObject(); r.put("ok", false); r.put("reason", "cancel"); call.resolve(r);
+                            }
+                        });
+                } catch (Exception e) { JSObject r = new JSObject(); r.put("ok", false); r.put("reason", "error"); call.resolve(r); }
+            });
+            return;
+        }
+        Intent i = km.createConfirmDeviceCredentialIntent(title, sub);
+        if (i == null) { JSObject r = new JSObject(); r.put("ok", false); r.put("reason", "nolock"); call.resolve(r); return; }
+        startActivityForResult(call, i, "confirmUserResult");
+    }
+
+    @ActivityCallback
+    private void confirmUserResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        JSObject r = new JSObject();
+        boolean ok = result.getResultCode() == android.app.Activity.RESULT_OK;
+        r.put("ok", ok);
+        if (!ok) r.put("reason", "cancel");
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void shareText(PluginCall call) {
         String text = call.getString("text", "");
