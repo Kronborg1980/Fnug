@@ -26,7 +26,14 @@ test("uden hjemme-boks: pærerne vises som kun hjemme og kan ikke styres fra ser
   const env = await house(), r = await allDevices(env);
   assert.deepEqual(r.items.map((d) => [d.key, d.name, d.local, d.online, d.plug]), [[`wiz:${A}:`, "Sofalampe", true, false, false], [`wiz:${B}:`, "Stik", true, false, true]]);
   assert.equal(r.stats.wizOn, true); assert.equal(r.stats.wizBox, false);
-  await assert.rejects(wizSet(env, { id: A, on: true }), /wi-fi/);
+  await assert.rejects(wizSet(env, { id: A, on: true }), /IFTTT/);
+});
+test("ude uden hjemme-boks: WiZ via IFTTT (én hændelse pr. pære)", async () => {
+  const env = await house({ IFTTT_KEY: "k" });
+  let url;
+  const r = await wizSet(env, { id: A, on: false }, Date.now(), async (u) => { url = u; return { ok: true }; });
+  assert.equal(r.via, "ifttt"); assert.match(url, /trigger\/wiz_sofalampe_off\/with\/key\/k/);
+  const d = await wizDevices(env); assert.equal(d.items[0].local, undefined); assert.deepEqual(d.items[0].ifttt, ["wiz_sofalampe_on", "wiz_sofalampe_off"]);
 });
 test("hjemme-boks: melder tilstand, får ønsket, og KV skrives kun ved ændring", async () => {
   const env = await house({ WIZ_KEY: KEY }), st = { [A]: { on: false, bri: 40 }, ffffffffffff: { on: true } };

@@ -45,14 +45,25 @@ export async function wizDevices(env, now = Date.now()) {
   const box = await wizBoxInfo(env), alive = boxAlive(box, now), st = (box && box.st) || {};
   const items = lamps.map((l) => {
     const s = st[l.id];
-    return { kind: "wiz", id: l.id, res: "", name: l.name, dim: l.dim, plug: !l.dim, on: alive && s ? !!s.on : false, bri: s && s.bri ? s.bri : null, online: alive && !!s, ...(alive ? {} : { local: true }) };
+    return { kind: "wiz", id: l.id, res: "", name: l.name, dim: l.dim, plug: !l.dim, on: alive && s ? !!s.on : false, bri: s && s.bri ? s.bri : null, online: alive && !!s, ...(alive || env.IFTTT_KEY ? {} : { local: true }), ...(!alive && env.IFTTT_KEY ? { ifttt: [wizEvent(l.name, true), wizEvent(l.name, false)] } : {}) };
   });
   return { items, hidden: [], total: items.length, box: alive };
 }
 
-export async function wizSet(env, { id, on, bri } = {}, now = Date.now()) {
+/** IFTTT-hændelse for en WiZ-pære, fx "Stue lampe" + tænd → "wiz_stue_lampe_on". */
+export const wizEvent = (name, on) => "wiz_" + String(name || "lys").toLowerCase().replace(/æ/g, "ae").replace(/ø/g, "oe").replace(/å/g, "aa").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30) + (on ? "_on" : "_off");
+
+export async function wizSet(env, { id, on, bri } = {}, now = Date.now(), f = fetch) {
   if (!MAC.test(String(id))) throw new Error("Mangler enhed");
-  if (!boxAlive(await wizBoxInfo(env), now)) throw new Error("WiZ kan kun styres på husets wi-fi, til der er en hjemme-boks");
+  if (!boxAlive(await wizBoxInfo(env), now)) {
+    // 🌍 Ude: WiZ' egen sky via IFTTT (WiZ har en officiel IFTTT-tjeneste). Kræver et applet pr. hændelse.
+    if (!env.IFTTT_KEY) throw new Error("WiZ kan kun styres hjemmefra via IFTTT – læg din IFTTT-nøgle under ⚙️ → IFTTT");
+    const lamp = (await wizLamps(env)).find((l) => l.id === String(id).toLowerCase());
+    const ev = wizEvent(lamp ? lamp.name : id, on !== false);
+    const r = await f(`https://maker.ifttt.com/trigger/${ev}/with/key/${encodeURIComponent(env.IFTTT_KEY)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value1: bri || "" }), signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error("IFTTT svarede " + r.status);
+    return { ok: true, via: "ifttt", event: ev };
+  }
   const w = JSON.parse(await wizMessage(env, { on, bri })).params;
   await env.FNUG.put("wiz:w:" + id, JSON.stringify({ on: w.state, ...(w.dimming ? { bri: w.dimming } : {}), t: now }), { expirationTtl: WANT_TTL });
   return { ok: true };
