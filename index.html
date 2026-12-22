@@ -2578,6 +2578,13 @@ const demo = (() => {
     },
   };
 })();
+// Demo: rutiner (samme form som workerens /routines)
+const demoRoutines = { hook: { base: "https://fnug.dit-navn.workers.dev/r/", key: "demo" }, ifttt: false, vacuum: true, heat: false, mower: false, car: true, energy: true, home: false, groups: [], scenes: [],
+  events: { home_enter: { icon: "🏡", label: "Jeg kommer hjem" }, home_leave: { icon: "👋", label: "Jeg tager hjemmefra" }, sunset: { icon: "🌅", label: "Solnedgang" }, cheap: { icon: "⚡", label: "Strømmen er billigst" }, battery_low: { icon: "🪫", label: "Husbatteriet er under", unit: "%", def: 20 }, rain: { icon: "☔", label: "Det begynder at regne" } },
+  list: [
+    { id: "godnat", icon: "🌙", name: "Godnat", words: "godnat, sove", mode: "ask", on: true, when: { type: "time", at: "22:00", days: [] }, steps: [{ t: "lights_off" }, { t: "car_cheap", until: "07:00" }, { t: "tomorrow" }] },
+    { id: "kommerhjem", icon: "🏡", name: "Jeg kommer hjem", words: "kommer hjem", mode: "ask", on: true, when: { type: "event", event: "home_enter", days: [] }, steps: [{ t: "vacuum", action: "home" }, { t: "shop" }] },
+  ] };
 function demoCall(path, body) {
   return new Promise((ok) => setTimeout(() => {
     if (path === "/today") return ok(demo.today());
@@ -2596,6 +2603,15 @@ function demoCall(path, body) {
     if (path === "/reminders/delete") { demo.reminders = demo.reminders.filter((x) => x.id !== body.id); return ok({ ok: true }); }
     if (path === "/disconnect") { demo.accounts[body.provider] = null; return ok({ ok: true }); }
     if (path === "/confirm") return ok({ ok: true, message: "Klaret! (demo)" });
+    if (path === "/routines") return ok({ ...demoRoutines, list: demoRoutines.list.map((r) => ({ ...r })) });
+    if (path === "/routines/save") { demoRoutines.list = body.list; return ok({ list: body.list }); }
+    if (path === "/routines/home") { demoRoutines.home = true; return ok({ ok: true }); }
+    if (path === "/routines/run") return ok({ message: "Klaret! (demo – intet rigtigt er tændt eller slukket)" });
+    if (path === "/bills") return ok({ updated: Date.now() - 3 * 3600e3, recent: [], report: { count: 14, perMonth: 1247, thisMonth: 986, lastMonth: 1310,
+      subs: [{ vendor: "Internet", amount: 299, currency: "DKK", period: "måned" }, { vendor: "Streaming", amount: 139, currency: "DKK", period: "måned" }, { vendor: "Forsikring", amount: 2427, currency: "DKK", period: "kvartal" }],
+      rises: [{ vendor: "Streaming", from: 119, to: 139, currency: "DKK" }], renewals: [{ vendor: "Domæne", days: 9, amount: 95, currency: "DKK" }] } });
+    if (path === "/diag") return ok({ version: null, cron: { ok: true, lastAt: Date.now() - 2 * 60e3 }, checks: [{ name: "Gmail (demo)", ok: true, detail: "Svarer" }, { name: "Kalender (demo)", ok: true, detail: "Svarer" }],
+      areas: [{ area: "news", name: "Nyheder", state: "ok", fails: 0, okAt: Date.now() - 20 * 60e3, msg: "" }], config: { "Gemini (AI)": true, "Gmail-login": true, "Growatt": true, "GitHub": false }, errors: [], audit: [{ at: Date.now() - 45 * 60e3, what: "Morgenbrief sendt", ok: true }] });
     if (path === "/cancel") return ok({ ok: true });
     if (path === "/chat") {
       const msgs = body.messages; const q = String(msgs[msgs.length - 1].parts[0].text).toLowerCase();
@@ -2978,6 +2994,7 @@ function tvCard(v) {
 /* ================= 🔐 Logins i appen ================= */
 // Skrives her, krypteres i Fnugs backend og vises aldrig igen. testPath = status-kald der viser om det virker.
 async function openLogin(service, testPath, intro = "") {
+  if (isDemo()) return toast("Ikke i demo-tilstand");
   let st;
   try { st = await call("/creds", {}); } catch (e) { return toast(e.message); }
   const sv = st.services[service];

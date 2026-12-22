@@ -97,3 +97,21 @@ test("update_event kan invitere deltagere og viser dem på kortet", async () => 
   assert.match(w, /name: "update_event"[\s\S]*?attendees:[\s\S]*?required: \["account", "id", "current_title"\]/);
   assert.match(w, /Inviter: /);
 });
+
+test("demo: Rutiner, Regnings-vagt og Systemstatus får de felter, siderne bruger", async () => {
+  const html = read("index.html");
+  const code = html.slice(html.indexOf("const demoDevices = ["), html.indexOf("/* ================= Android-widget"));
+  const ctx = { localStr: (d) => d.toISOString().slice(0, 16), setTimeout: (f) => f(), Date, Promise };
+  vm.runInNewContext(code + "\nglobalThis.demoCall = demoCall;", ctx);
+  const rt = await ctx.demoCall("/routines", {});
+  assert.ok(rt.list.length && rt.hook.base && rt.events);
+  for (const r of rt.list) assert.ok(r.when.type !== "event" || rt.events[r.when.event], r.id + " har ukendt hændelse");
+  assert.equal((await ctx.demoCall("/routines/save", { list: rt.list.slice(0, 1) })).list.length, 1);
+  assert.ok((await ctx.demoCall("/routines/run", { id: "godnat" })).message);
+  const b = (await ctx.demoCall("/bills", {})).report;
+  for (const k of ["perMonth", "thisMonth", "lastMonth", "count"]) assert.equal(typeof b[k], "number", k);
+  for (const k of ["subs", "rises", "renewals"]) assert.ok(Array.isArray(b[k]), k);
+  const d = await ctx.demoCall("/diag", {});
+  for (const k of ["checks", "areas", "errors", "audit"]) assert.ok(Array.isArray(d[k]), k);
+  assert.ok(d.cron && d.config);
+});
