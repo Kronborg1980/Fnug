@@ -274,6 +274,19 @@ public class WidgetBridge extends Plugin {
     }
 
     // ✍️ Åbn Messenger/WhatsApp/Beskeder med teksten klar – Lasse vælger chatten og trykker send selv
+    // Åbner en opdatering i telefonens browser, så Android selv henter og installerer APK'en.
+    // Kun Fnugs egne GitHub-udgivelser – alt andet afvises.
+    @PluginMethod
+    public void openUrl(PluginCall call) {
+        String url = call.getString("url", "");
+        if (!url.startsWith("https://github.com/Kronborg1980/Fnug/releases/")) { call.reject("Ukendt adresse"); return; }
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) { call.reject("Kunne ikke åbne browseren"); }
+    }
+
     @PluginMethod
     public void shareText(PluginCall call) {
         String text = call.getString("text", "");

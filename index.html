@@ -1019,7 +1019,12 @@ function renderToday() {
   v.innerHTML = html;
   const ug = v.querySelector("#updGo");
   // Kun Fnugs egne udgivelser på GitHub må åbnes som opdatering
-  if (ug) ug.onclick = () => { if (/^https:\/\/github\.com\/Kronborg1980\/Fnug\/releases\/download\//.test(appUpdate.url)) window.open(appUpdate.url, "_system"); else toast("Ukendt opdateringsadresse – åbner ikke"); };
+  if (ug) ug.onclick = async () => {
+    if (!/^https:\/\/github\.com\/Kronborg1980\/Fnug\/releases\/download\//.test(appUpdate.url)) return toast("Ukendt opdateringsadresse – åbner ikke");
+    try { if (WB && WB.openUrl) { await WB.openUrl({ url: appUpdate.url }); return; } } catch (e) {}
+    window.open(appUpdate.url, "_system");
+    toast("Åbnes den ikke? Gå til github.com/Kronborg1980/Fnug/releases i Chrome");
+  };
   bindTodos(v);
   v.querySelectorAll("[data-ask]").forEach((el) => (el.onclick = () => { setTab("vChat"); send(el.dataset.ask); }));
   v.querySelectorAll("[data-tryg]").forEach((el) => (el.onclick = openTryg));
