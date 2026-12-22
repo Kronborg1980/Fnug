@@ -32,6 +32,19 @@ test("lys.js: kan læses, ligger i offline-skallen, og alle dens kald findes i b
   const when = lys.match(/const WHEN = (\[[\s\S]*?\]);\n/)[1];
   for (const [k, , ev] of vm.runInNewContext(when)) if (k !== "time") assert.ok(new RegExp(`\\b${ev || k}: \\{`).test(r), "ukendt hændelse " + (ev || k));
 });
+test("sider.js: menu, sider og kald hænger sammen", () => {
+  const js = read("sider.js"), sw = read("sw.js"), html = read("index.html"), w = read("worker.js");
+  new vm.Script(js); assert.ok(sw.includes('"./sider.js"')); assert.match(html, /<script src="sider\.js"><\/script>/);
+  const tabs = [...html.slice(html.indexOf("<nav")).matchAll(/<button data-tab="(\w+)"/g)].slice(0, 5).map((m) => m[1]);
+  assert.deepEqual(tabs, ["vToday", "vHusk", "vChat", "vHuset", "vMere"]);
+  for (const t of tabs) assert.ok(html.includes(`id="${t}"`), "siden mangler: " + t);
+  const demo = html.slice(html.indexOf("const demo = (() => {"));
+  for (const p of new Set([...js.matchAll(/call\("(\/[^"]+)"/g)].map((m) => m[1]))) { assert.ok(w.includes(`case "${p}"`), "workeren mangler " + p); }
+  for (const p of ["/home", "/home/do"]) assert.ok(demo.includes(`"${p}"`), "demoen mangler " + p);
+  // alle ikoner, der bruges, findes
+  const names = new Set(Object.keys(vm.runInNewContext("(" + js.slice(js.indexOf("const ICO = ") + 12, js.indexOf("};\nconst ico")) + "})")));
+  for (const m of js.matchAll(/ico\("(\w+)"\)/g)) assert.ok(names.has(m[1]), "ikonet mangler: " + m[1]);
+});
 test("lys.js: klassenavne rammer ikke resten af appens udseende", () => {
   const css = (s) => new Set([...s.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1])), lys = read("lys.js"), html = read("index.html");
   const mine = css(lys.slice(lys.indexOf("const CSS = `"), lys.indexOf("`;\n"))), app = css([...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join(""));

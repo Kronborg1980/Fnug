@@ -51,18 +51,16 @@ header{position:relative;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;d
 .tilt.is3d.talking .f3d{animation:bob 1.2s ease-in-out infinite}
 .tilt.is3d.listening .f3d{animation:bob 2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.tilt .f3d{animation:none!important}}
-.hello{flex:1;min-width:0;padding-right:40px}
+.hello{flex:1;min-width:0}
 .bubble{position:relative;background:var(--card);border-radius:20px 20px 20px 6px;padding:11px 14px;box-shadow:var(--shadow);
   font-weight:800;font-size:15px;line-height:1.35;animation:pop .35s ease-out}
 .chips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .chip{font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:99px;background:var(--card);border:1.5px solid var(--line);color:var(--soft);cursor:pointer}
 .chip.on{background:var(--mint3);border-color:var(--mint);color:#2E8C77}
-.gear{position:absolute;right:12px;top:calc(10px + env(safe-area-inset-top));border:0;background:var(--card);width:38px;height:38px;border-radius:50%;
-  box-shadow:var(--shadow);font-size:17px;cursor:pointer}
 
 /* ---------- Visninger ---------- */
 .views{flex:1;position:relative;overflow:hidden}
-.view{position:absolute;inset:0;overflow-y:auto;padding:8px 14px 16px;display:none;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}
+.view{position:absolute;inset:0;overflow-y:auto;padding:8px 14px 34px;display:none;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}
 .view.on{display:block;animation:fade .25s ease-out}
 #vChat.on{display:flex;flex-direction:column;gap:10px}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -70,15 +68,15 @@ header{position:relative;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;d
 
 /* ---------- Kort ---------- */
 .card{background:var(--card);border-radius:22px;padding:14px 16px;box-shadow:var(--shadow);margin-bottom:12px;animation:pop .3s ease-out}
-.card h3{margin:0 0 8px;font-size:13px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:var(--soft);display:flex;align-items:center;gap:6px}
-.card h3 .more{margin-left:auto;text-transform:none;letter-spacing:0;font-size:12px;color:var(--mint2);cursor:pointer}
+.card h3{margin:0 0 8px;font-size:17px;font-weight:900;color:var(--ink);display:flex;align-items:center;gap:6px}
+.card h3 .more{margin-left:auto;font-size:14px;font-weight:800;padding:6px 0 6px 12px;color:var(--mint2);cursor:pointer}
 .big{font-size:22px;font-weight:900;line-height:1.2}
 .sub{color:var(--soft);font-weight:700;font-size:14px}
 .empty{color:var(--soft);font-weight:700;font-size:14px;padding:4px 0}
 
 .next{display:flex;align-items:center;gap:14px}
 .next .when{flex:0 0 auto;width:78px;padding:10px 0 11px;border-radius:18px;background:linear-gradient(150deg,#FFD9C2,#FFB08A);color:#3B2217;text-align:center;box-shadow:inset 0 -3px 0 rgba(0,0,0,.08)}
-.next .when small{display:block;font:900 10.5px Nunito,sans-serif;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.next .when small{display:block;font:900 12px Nunito,sans-serif;opacity:.8}
 .next .when b{display:block;font:900 22px/1.05 Nunito,sans-serif;margin-top:3px}
 .next .nt{flex:1;min-width:0}
 .next .ttl{font-size:18px;font-weight:900;line-height:1.25;overflow-wrap:anywhere;hyphens:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -152,7 +150,7 @@ header{position:relative;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;d
 .todo .tt small{display:block;font-weight:800;font-size:12px;color:var(--soft)}
 .todo.over .tt small{color:var(--red)}
 .todo .x{border:0;background:none;color:#C9BDB1;font-size:20px;cursor:pointer;padding:4px}
-.grp{font-size:12px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;margin:6px 0 0;color:var(--soft)}
+.grp{font-size:14px;font-weight:900;margin:12px 0 0;color:var(--soft)}
 .grp.red{color:var(--red)}
 
 /* ---------- Chat ---------- */
@@ -187,7 +185,7 @@ header{position:relative;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;d
 .quick{display:flex;gap:8px;overflow-x:auto;padding:8px 14px 0;scrollbar-width:none}
 .quick::-webkit-scrollbar{display:none}
 .q{flex:0 0 auto;border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:7px 12px;font-weight:800;font-size:13px;cursor:pointer}
-.composer{display:flex;gap:8px;padding:8px 14px;align-items:flex-end}
+.composer{display:flex;gap:8px;padding:8px 14px 22px;align-items:flex-end}
 textarea{flex:1;resize:none;border:2px solid var(--line);border-radius:20px;padding:11px 14px;font:700 16px Nunito,sans-serif;color:var(--ink);background:var(--card);max-height:140px;outline:none}
 textarea:focus{border-color:var(--mint)}
 .round{width:46px;height:46px;border-radius:50%;border:0;font-size:19px;cursor:pointer;flex:0 0 auto;box-shadow:var(--shadow);background:var(--card)}
@@ -197,13 +195,44 @@ textarea:focus{border-color:var(--mint)}
 #chatDock.on{display:block}
 
 /* ---------- Faneblade ---------- */
-nav{display:flex;justify-content:space-around;padding:6px 10px calc(6px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
-nav button{flex:1;border:0;background:none;padding:6px 0;border-radius:14px;font-weight:900;font-size:12px;color:var(--soft);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
-nav button span{font-size:21px;line-height:1;transition:transform .2s}
-nav button.on{color:var(--ink)}
-nav button.on span{transform:translateY(-2px) scale(1.12)}
-nav .badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:10.5px;min-width:17px;height:17px;border-radius:9px;display:none;align-items:center;justify-content:center;padding:0 4px}
+.ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;display:block}
+nav{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--card);box-shadow:0 -1px 0 var(--line);position:relative;z-index:2}
+nav button{border:0;background:none;padding:4px 0 2px;min-height:52px;font-weight:800;font-size:12.5px;color:var(--soft);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;position:relative}
+nav button .ico{box-sizing:content-box;padding:3px 14px;border-radius:99px;transition:background .2s}
+nav button.on{color:var(--ink)}nav button.on .ico{background:var(--mint3);color:#2E8C77}
+nav .mid span{width:56px;height:56px;margin:-22px 0 -1px;border-radius:50%;background:linear-gradient(150deg,#FFD9C2,#FFB38A);display:grid;place-items:center;box-shadow:0 0 0 5px var(--card),0 8px 18px rgba(229,131,91,.35);transition:transform .2s}
+nav .mid img{width:50px;height:50px;object-fit:contain;transform:translateY(-2px)}nav .mid:active span{transform:scale(.94)}nav .mid.on span{box-shadow:0 0 0 5px var(--card),0 0 0 7.5px var(--mint2)}
+nav .badge{position:absolute;top:1px;left:calc(50% + 8px);background:var(--red);color:#fff;font-size:11px;font-style:normal;min-width:18px;height:18px;border-radius:9px;display:none;align-items:center;justify-content:center;padding:0 4px}
 nav .badge.show{display:flex}
+nav button:focus-visible,.view button:focus-visible,.sheet button:focus-visible{outline:2.5px solid var(--mint2);outline-offset:2px}
+
+/* Hovedet: stort på "I dag", lille med titel på de andre sider */
+#ttl{display:none;margin:0;font-size:28px;font-weight:900;line-height:1.1}
+header.mini{padding-bottom:8px;gap:12px}header.mini .stage{width:56px;height:56px}header.mini #ttl{display:block}header.mini .bubble,header.mini .chips{display:none}
+header.mini.talk .bubble{display:block;background:none;box-shadow:none;padding:2px 0 0;font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Fælles rækker: ikon, tekst, noget til højre */
+.lst{padding:4px 16px}.lst>button,.sr{display:flex!important;align-items:center;gap:14px;width:100%;min-height:62px;margin:0!important;padding:10px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer;font-size:16px!important}.lst>:last-child{border-bottom:0}
+.lst .ico{color:var(--mint2)}.lst .ico:last-child{width:18px;height:18px;color:var(--soft);opacity:.7}.lst span,.sr span{flex:1;min-width:0}.lst b,.sr b{display:block;font-weight:800;font-size:16px}.lst small,.sr small{display:block;color:var(--soft);font-weight:700;font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
+.st{font-style:normal;font-weight:800;font-size:13px;flex:0 0 auto}.st.ok{color:#2E8C77}.st.bad{color:var(--red)}
+.sg{margin:18px 2px 8px;font-size:15px;font-weight:900}.sheet .card{margin-bottom:0}.sheet p.sub{margin:4px 40px 12px 0}.whenchips.wrap{flex-wrap:wrap;margin:4px 0}.whenchips.wrap .wc{min-height:44px;padding:0 16px;font-size:15px}
+.lst .seg{margin:0 0 12px;flex:0 0 auto}.lst .seg button,.sr .seg button{min-height:36px;min-width:36px;padding:0 12px;font-size:14px}.sr .seg{margin:0}
+.hdr2{display:flex;align-items:center;justify-content:space-between;margin:20px 2px 8px}.hdr2 h2{margin:0;font-size:19px;font-weight:900}.hdr2 button{border:0;background:none;color:#2E8C77;font-weight:800;font-size:15px;min-height:40px;padding:0 4px;cursor:pointer}
+.gr4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:10px 8px}.gr4 button{position:relative;border:0;background:none;border-radius:18px;padding:8px 0;cursor:pointer;display:grid;justify-items:center;gap:7px;font-weight:800;font-size:clamp(11.5px,3.35vw,13.5px);min-height:84px;min-width:0}.gr4 .ico{box-sizing:content-box;padding:12px;border-radius:18px;background:var(--mint3);color:#2E8C77}.gr4 button:active .ico{transform:scale(.94)}.gr4 i{position:absolute;top:2px;right:calc(50% - 30px);min-width:20px;height:20px;border-radius:10px;background:var(--red);color:#fff;font-style:normal;font-size:12px;display:grid;place-items:center;padding:0 5px}
+.tl2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.tl2 button{border:0;background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:15px;text-align:left;cursor:pointer;display:grid;gap:2px;align-content:start;min-height:112px}.tl2 .ico{width:28px;height:28px;color:var(--mint2);margin-bottom:8px}.tl2 b{font-size:16px;font-weight:900}.tl2 small{color:var(--soft);font-weight:700;font-size:13.5px;line-height:1.3}
+.emini{display:flex;align-items:center;gap:14px;width:100%;border:0;text-align:left;cursor:pointer}.emini span{flex:1;min-width:0}.emini b{font-size:19px;font-weight:900;display:flex;align-items:center;gap:8px}.emini .lvl{font-style:normal}.emini small{display:block;color:var(--soft);font-weight:700;font-size:14px;margin-top:1px}.emini .ico:first-child{color:var(--peach);width:28px;height:28px}.emini .ico:last-child{width:18px;height:18px;color:var(--soft)}
+.day1 .tl{margin-top:10px}
+
+/* Huset */
+.lk{border-radius:26px;overflow:hidden;color:#EEF2FF;background:linear-gradient(165deg,#0F1733,#1D2A57 70%,#33375F);box-shadow:var(--shadow)}.lk button{color:inherit;border:0;background:none;cursor:pointer}
+.lkh{display:flex;align-items:center;gap:14px;width:100%;padding:18px 16px 14px;text-align:left}.lkh>span:nth-child(2){flex:1}.lkh b{display:block;font-size:20px;font-weight:900}.lkh small{color:#FFE3B8;font-weight:700;font-size:14.5px}.lki{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#3B2408;background:radial-gradient(circle at 50% 38%,#FFF3DC,#FFC56E 62%,#F0A544);box-shadow:0 0 28px #FFC56E77}
+.lkr{display:flex;gap:8px;overflow-x:auto;padding:0 16px 14px;scrollbar-width:none}.lkr::-webkit-scrollbar{display:none}.lkr button{flex:0 0 auto;min-height:44px;padding:0 16px;border-radius:22px;background:#2A3768;font-weight:800;font-size:15px}.lkr button[aria-pressed=true]{background:#FFC56E;color:#38230A}
+.lkv{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:0 16px;background:#0A102655!important;font-weight:800;font-size:15.5px}.lkv span{flex:1;text-align:left}.lkv em{font-style:normal;color:#A3B0D6}.lkv.on{background:#2C6D62!important}.lkv.on em{color:#CDEFE7}
+.rts{display:flex;gap:8px;overflow-x:auto;margin:0 -14px;padding:2px 14px 10px;scrollbar-width:none}.rts::-webkit-scrollbar{display:none}.rts button{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border:0;border-radius:24px;background:var(--card);box-shadow:var(--shadow);font-weight:800;font-size:15px;cursor:pointer}.rts span{font-size:19px}
+.dvh{display:flex;align-items:center;gap:14px}.dvh>div{flex:1;min-width:0}.dvh b{display:block;font-size:17px;font-weight:900}.dvh small{color:var(--soft);font-weight:700;font-size:14px}.dvh small.bad{color:var(--red)}.di2{width:46px;height:46px;border-radius:16px;background:var(--mint3);color:#2E8C77;display:grid;place-items:center;flex:0 0 auto}
+.stp{display:flex;align-items:center;justify-content:space-between;margin-top:14px;background:var(--bg);border-radius:20px;padding:6px}.stp button{width:56px;height:56px;border-radius:16px;border:0;background:var(--card);display:grid;place-items:center;cursor:pointer;box-shadow:var(--shadow)}.stp div{text-align:center}.stp b{font-size:28px;font-weight:900;line-height:1}.stp small{display:block;color:var(--soft);font-weight:700;font-size:13px}
+.hbs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.hb{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border:0;border-radius:16px;background:var(--bg);font-weight:800;font-size:15px;cursor:pointer}.hb .ico{width:20px;height:20px}.hb.sure{background:var(--peach);color:#3B2217}.hb:disabled{opacity:.5}
+.addh{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border:2px dashed var(--line);border-radius:22px;background:none;text-align:left;cursor:pointer}.addh b{display:block;font-weight:800;font-size:16px}.addh small{color:var(--soft);font-weight:700;font-size:13.5px}
 
 /* ---------- Ark ---------- */
 .sheet-bg{position:fixed;inset:0;background:rgba(59,47,74,.35);display:none;align-items:flex-end;justify-content:center;z-index:10}
@@ -310,6 +339,7 @@ html[data-theme=dark] .chip.on,html[data-theme=dark] .lvl.billig,html[data-theme
 html[data-theme=dark] .msg a,html[data-theme=dark] .wk .done,html[data-theme=dark] .alm .st{color:#7FD6C2}
 html[data-theme=dark] .btn.no,html[data-theme=dark] .ibtn{background:#3A3247}
 html[data-theme=dark] .sw:not(.on){background:#4A4058}
+html[data-theme=dark] nav button.on .ico,html[data-theme=dark] .hdr2 button,html[data-theme=dark] .st.ok,html[data-theme=dark] .di2,html[data-theme=dark] .gr4 .ico{color:#7FD6C2}
 html[data-theme=dark] .batt{background:#3A3247}
 html[data-theme=dark] .bars i{background:#4A4058}
 html[data-theme=dark] .lvl.normal{background:#3D3220;color:#F2C46B}
@@ -541,31 +571,32 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
       </div>
     </div>
     <div class="hello">
+      <h1 id="ttl"></h1>
       <div class="bubble" id="bubble">Hej! Jeg er Fnug 🐹</div>
       <div class="chips" id="chips"></div>
     </div>
-    <button class="gear" id="gear" aria-label="Indstillinger">⚙️</button>
   </header>
 
   <div class="views">
     <section class="view on" id="vToday"></section>
     <section class="view" id="vHusk">
-      <div class="seg2" id="huskSeg"><button class="on" data-pane="huskPane">📝 Husk</button><button data-pane="shopPane">🛒 Indkøb</button></div>
+      <div class="seg2" id="huskSeg"><button class="on" data-pane="huskPane">Husk</button><button data-pane="shopPane">Indkøb</button></div>
       <div id="shopPane" style="display:none"></div>
       <div id="huskPane">
       <div class="card">
-        <h3>📝 Husk</h3>
         <div class="add">
           <input id="todoIn" placeholder="Hvad skal du huske?" enterkeyhint="done">
           <button class="round send" id="todoAdd" aria-label="Tilføj">＋</button>
         </div>
         <div class="whenchips" id="when"></div>
-        <button class="dict" id="dictBtn">🎙️ Indtal – fx "husk at ringe til mor i morgen kl. 10"</button>
+        <button class="dict" id="dictBtn">🎙️ Sig det i stedet</button>
       </div>
       <div class="card" id="todoList"><div class="empty">Indlæser…</div></div>
       </div>
     </section>
     <section class="view" id="vChat"></section>
+    <section class="view" id="vHuset"></section>
+    <section class="view" id="vMere"></section>
   </div>
 
   <div class="dock" id="chatDock">
@@ -573,15 +604,11 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
       <button class="q" data-p="Giv mig en kort morgenbrief: aftaler i dag, vigtige mails, husk-listen og strøm.">☀️ Morgenbrief</button>
       <button class="q" data-p="Hvilke ulæste mails har jeg? Kort opsummering, vigtigste først.">📬 Ulæste</button>
       <button class="q" data-p="Hvad har jeg i kalenderen resten af ugen?">📅 Min uge</button>
-      <button class="q" data-p="Vis mine lys og stik">💡 Mine lys</button>
       <button class="q" data-p="Find den billigste flybillet fra Vágar til København i næste weekend">🌐 På nettet</button>
       <button class="q" data-p="Hvornår er det billigst at vaske tøj og lade bilen i dag?">⚡ Billig strøm</button>
-      <button class="q" data-p="Hvordan står det til med solceller og batteri lige nu?">☀️ Solceller</button>
       <button class="q" data-p="Lad bilen når strømmen er billigst, så den er færdig kl. 07:00.">🚗 Lad bilen billigt</button>
-      <button class="q" data-p="Hvordan går det med bilens opladning?">🚗 Bil-status</button>
       <button class="q" data-p="Giv mig en nem og sund opskrift til aftensmad i dag med en video.">🍳 Opskrift</button>
       <button class="q" data-p="Giv mig et kort træningsprogram på 20 minutter hjemme uden udstyr, tilpasset hvor aktiv jeg har været i dag, med videoer til øvelserne.">💪 Træning</button>
-      <button class="q" data-p="Hvor mange skridt har jeg gået i dag, og hvordan ser ugen ud?">👟 Skridt</button>
       <button class="q" data-fill="Skriv en mail til ">✍️ Ny mail</button>
     </div>
     <div class="composer">
@@ -591,10 +618,12 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
     </div>
   </div>
 
-  <nav>
-    <button data-tab="vToday" class="on"><span>☀️</span>I dag</button>
-    <button data-tab="vHusk"><span>📝</span>Husk<i class="badge" id="huskBadge"></i></button>
-    <button data-tab="vChat"><span>💬</span>Chat</button>
+  <nav aria-label="Menu">
+    <button data-tab="vToday" class="on"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>I dag</button>
+    <button data-tab="vHusk"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 1.8-2M4 12l1 1 1.8-2M4 18l1 1 1.8-2"/></svg>Husk<i class="badge" id="huskBadge"></i></button>
+    <button data-tab="vChat" class="mid"><span><img src="fnug3d/idle_base.webp" alt="" width="50" height="50"></span>Fnug</button>
+    <button data-tab="vHuset"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4zM10 20v-5h4v5"/></svg>Huset</button>
+    <button data-tab="vMere"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg>Mere</button>
   </nav>
 </div>
 
@@ -602,6 +631,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 
 <script src="fig.js"></script>
 <script src="lys.js"></script>
+<script src="sider.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const store = {
@@ -770,15 +800,26 @@ async function call(path, body) {
 }
 
 /* ================= Faneblade ================= */
-function setTab(id) {
+const TITLES = { vHusk: "Husk", vChat: "Fnug", vHuset: "Huset", vMere: "Mere" };
+function setTab(id, fromBack) {
+  // Telefonens tilbage-knap går hjem til "I dag", før den lukker appen
+  if (!fromBack && id !== tab) history[tab === "vToday" ? "pushState" : "replaceState"]({ tab: id }, "");
   tab = id;
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === id));
-  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === id));
+  document.querySelectorAll("nav button").forEach((b) => { b.classList.toggle("on", b.dataset.tab === id); b.dataset.tab === id ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"); });
+  const h = document.querySelector("header"); h.classList.toggle("mini", id !== "vToday"); h.classList.toggle("talk", id === "vChat"); $("#ttl").textContent = TITLES[id] || "";
   $("#chatDock").classList.toggle("on", id === "vChat");
   if (id === "vChat") { autoNewChat(); renderChat(); }
   if (id === "vHusk") loadReminders();
   if (id === "vToday") renderToday();
+  if (id === "vHuset") { renderHus(); loadHus(); }
+  if (id === "vMere") renderMere();
 }
+addEventListener("popstate", (e) => {
+  const t = (e.state && e.state.tab) || "vToday";
+  if ($("#sheetBg.show") && cfg.url) { closeSheet(); if (t !== tab) history.pushState({ tab }, ""); return; }
+  if (t !== tab) setTab(t, true);
+});
 document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
 
 /* ================= I DAG ================= */
@@ -831,56 +872,34 @@ function nextEvent() {
   return null;
 }
 
-function renderToday() {
-  const v = $("#vToday");
-  const d = todayData;
-  if (!cfg.url) { v.innerHTML = `<div class="card"><div class="big">Velkommen 🐹</div><p class="sub">Tryk ⚙️ for at forbinde Fnug.</p></div>`; return; }
-  if (!d) { v.innerHTML = `<div class="card"><div class="empty">Fnug henter din dag…</div></div>`; return; }
-  const now = nowNaive();
-  const todayStr = d.today, tomStr = d.tomorrow;
-  const evToday = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) <= todayStr && String(e.end || e.start).slice(0, 10) >= todayStr);
-  const evTom = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) === tomStr);
-  let html = updateBannerHtml();
-  if (d.tryg) html += `<div class="card tgb"><span>🛡️</span><div><b>Vi er væk er slået til</b><small>Jeg passer på huset og får det til at se beboet ud</small></div><button class="btn no" data-tryg>Åbn</button></div>`;
-  html += `<div class="shortcuts">
-    <button data-sc="shop"><span>🛒</span>Indkøb</button>
-    <button data-sc="lights"><span>💡</span>Lys</button>
-    <button data-sc="web"><span>🌐</span>Nettet</button>
-    <button data-sc="week"><span>${calIcon()}</span>Min uge</button>
-    <button data-sc="brain"><span>🧠</span>Hjerne</button></div>`;
-
-  // Næste aftale
-  const nx = nextEvent();
-  html += `<div class="card"><h3>⏰ Næste</h3>`;
+/** Dagen i ét kort: det næste øverst, resten nedenunder */
+function dayHtml(d, today, tom, now) {
+  const nx = nextEvent(), t = (e) => (e.allDay ? "Hele dagen" : String(e.start).slice(11));
+  let h = `<div class="card day1">`;
   if (nx) {
-    const day = String(nx.e.start).slice(0, 10), hm = String(nx.e.start).slice(11, 16) || "Hele dagen";
-    const dayLbl = day === todayStr ? "I dag" : day === tomStr ? "I morgen" : new Date(day + "T12:00").toLocaleDateString("da-DK", { weekday: "long" });
-    const left = nx.mins < 60 ? `om ${nx.mins} min` : nx.mins < 1440 ? `om ${Math.floor(nx.mins / 60)} t ${nx.mins % 60 ? (nx.mins % 60) + " min" : ""}`.trim() : `om ${Math.round(nx.mins / 60)} timer`;
-    html += `<div class="next"><div class="when"><small>${esc(dayLbl)}</small><b>${esc(hm)}</b></div>
-      <div class="nt"><div class="ttl">${esc(nx.e.title)}</div><div class="sub">${esc(left)}${nx.e.location ? " · 📍 " + esc(nx.e.location) : ""}</div></div></div>`;
-  } else html += `<div class="empty">Ingen flere aftaler i dag 🎉</div>`;
-  html += `</div>`;
-
-  // Skridt og træning
-  const hl = d.health && bestSteps(d.health);
-  if (hl && hl.date === todayStr && hl.steps != null) {
-    const goal = d.stepGoal || 8000, pct = Math.min(100, Math.round((hl.steps / goal) * 100));
-    const ex = (hl.exercise || []).map((x) => `${esc(x.title || "Træning")} ${x.min} min`).join(", ");
-    const R = 34, C = 2 * Math.PI * R;
-    const stats = [hl.km != null ? [hl.km.toLocaleString("da-DK"), "km"] : null, hl.activeKcal != null ? [hl.activeKcal, "kcal"] : null, ex ? ["🏋️", ex] : null].filter(Boolean);
-    html += `<div class="card"><h3>👟 Aktivitet <span class="more" data-ask="Giv mig en træningsøvelse der passer til hvor aktiv jeg har været i dag, med video.">Øvelse til mig</span></h3>
-      <div class="act">
-        <div class="ring"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="${R}" class="rbg"/><circle cx="40" cy="40" r="${R}" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct / 100)}"/></svg><div><b>${pct}%</b></div></div>
-        <div class="actm"><div class="big">${hl.steps.toLocaleString("da-DK")}</div><div class="sub">af ${goal.toLocaleString("da-DK")} skridt${pct >= 100 ? " 🎉" : ""}</div>
-          ${stats.length ? `<div class="chips">${stats.map(([v, l]) => `<span><b>${esc(String(v))}</b> ${esc(l)}</span>`).join("")}</div>` : ""}</div>
-      </div>
-      ${sleepHrHtml(hl)}${healthHint(hl)}</div>`;
-  }
-
-  // Strøm & hus
+    const day = String(nx.e.start).slice(0, 10), hm = String(nx.e.start).slice(11, 16);
+    const lbl = day === d.today ? "" : day === d.tomorrow ? "I morgen" : new Date(day + "T12:00").toLocaleDateString("da-DK", { weekday: "long" });
+    const left = nx.mins < 60 ? `om ${nx.mins} min` : nx.mins < 1440 ? `om ${Math.floor(nx.mins / 60)} t${nx.mins % 60 ? ` ${nx.mins % 60} min` : ""}` : `om ${Math.round(nx.mins / 1440)} dage`;
+    h += `<div class="next"><div class="when"><small>${esc(lbl || "Næste")}</small><b>${esc(hm || "Hele dagen")}</b></div><div class="nt"><div class="ttl">${esc(nx.e.title)}</div><div class="sub">${esc(left)}${nx.e.location ? `, ${esc(nx.e.location)}` : ""}</div></div></div>`;
+  } else h += `<div class="next"><div class="nt"><div class="ttl">Kalenderen er fri</div><div class="sub">Ingen flere aftaler i dag</div></div></div>`;
+  const rest = today.filter((e) => !nx || e !== nx.e);
+  if (rest.length) h += `<ul class="tl">${rest.map((e) => { const a = naive(e.start), b = naive(e.end || e.start); return `<li class="${!e.allDay && b < now ? "past" : !e.allDay && a <= now && b >= now ? "now" : ""}"><span class="t">${t(e)}</span><span>${esc(e.title)}${e.location ? `<span class="loc">${esc(e.location)}</span>` : ""}</span></li>`; }).join("")}</ul>`;
+  const tm = tom.filter((e) => !nx || e !== nx.e);
+  if (tm.length) h += `<div class="grp">I morgen</div><ul class="tl">${tm.map((e) => `<li><span class="t">${t(e)}</span><span>${esc(e.title)}</span></li>`).join("")}</ul>`;
+  return h + `</div>`;
+}
+/** Strøm på forsiden: kun det, man skal handle på. Resten er under Huset. */
+function energyMini(d) {
+  const en = d.energy, pr = d.prices, ok = (x) => x && !x.error; if (!ok(en) && !(ok(pr) && pr.now)) return "";
+  const c = ok(pr) && (pr.cheapest_4h || pr.cheapest_2h);
+  return `<button class="card emini" data-tab="vHuset">${ico("strom")}<span>${ok(pr) && pr.now ? `<b>${pr.now.ore} øre${pr.now.level ? ` <i class="lvl ${pr.now.level}">${pr.now.level}</i>` : ""}</b>` : "<b>Strøm</b>"}<small>${[c ? `Billigst ${dayWord(c.start).toLowerCase()} ${c.start.slice(11)} til ${c.end}` : "", ok(en) && en.battery_pct != null ? `Batteri ${en.battery_pct} %` : ""].filter(Boolean).join(". ")}</small></span>${ico("frem")}</button>`;
+}
+/** Hele strøm-kortet (vises under Huset) */
+function energyHtml(d) {
+  let html = "";
   const en = d.energy, pr = d.prices;
   if ((en && !en.error) || (pr && !pr.error)) {
-    html += `<div class="card"><h3>⚡ Strøm <span class="more" data-ask="Giv mig råd om strøm i dag: hvornår skal jeg vaske tøj og lade bilen?">Spørg Fnug</span></h3>`;
+    html += `<div class="card"><h3>Strøm <span class="more" data-ask="Giv mig råd om strøm i dag: hvornår skal jeg vaske tøj og lade bilen?">Spørg Fnug</span></h3>`;
     if (en && !en.error) {
       const bp = en.battery_pct ?? 0;
       html += `<div class="energy">
@@ -914,38 +933,27 @@ function renderToday() {
     }
     html += `</div>`;
   }
+  return html;
+}
+function renderToday() {
+  const v = $("#vToday");
+  const d = todayData;
+  if (!cfg.url) { v.innerHTML = `<div class="card"><div class="big">Velkommen 🐹</div><p class="sub">Fnug skal bare vide, hvor den bor.</p><button class="btn peach" onclick="openSetup()">Kom i gang</button><p class="sub"></p></div>`; return; }
+  if (!d) { v.innerHTML = `<div class="card"><div class="empty">Fnug henter din dag…</div></div>`; return; }
+  const now = nowNaive();
+  const todayStr = d.today, tomStr = d.tomorrow;
+  const evToday = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) <= todayStr && String(e.end || e.start).slice(0, 10) >= todayStr);
+  const evTom = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) === tomStr);
+  let html = updateBannerHtml();
+  if (d.tryg) html += `<div class="card tgb"><span>🛡️</span><div><b>Vi er væk er slået til</b><small>Jeg passer på huset og får det til at se beboet ud</small></div><button class="btn no" data-tryg>Åbn</button></div>`;
+  html += dayHtml(d, evToday, evTom, now);
 
   // Husk i dag
   const rem = (d.reminders || []).filter((r) => r.overdue || (r.due && r.due.slice(0, 10) === todayStr));
-  if (rem.length) {
-    html += `<div class="card"><h3>📝 Husk i dag <span class="more" data-tab="vHusk">Se alle</span></h3>${rem.map((r) => todoHtml(r)).join("")}</div>`;
-  }
-
-  // Seneste beskeder
-  const msgs = (d.inbox || []).filter((m) => Date.now() - m.at < 18 * 3600e3).slice(0, 3);
-  if (msgs.length) html += `<div class="card" id="beskeder"><h3>🔔 Seneste beskeder <span class="more" data-open-msgs="1">Alle</span></h3>${msgs.map((m) => `<button class="msgrow" data-msg="${esc(m.id)}"><b>${esc(m.title)}</b><span>${esc(String(m.body || "").split("\n")[0].slice(0, 90))}</span><small>${msgTime(m.at)}</small></button>`).join("")}</div>`;
-
-  // Nyheder (overskrifter)
-  if ((d.news || []).length) {
-    html += `<div class="card" id="nyheder"><h3>📰 Nyheder <span class="more" data-ask="Hvad er de vigtigste nyheder lige nu?">Opsummér</span></h3>${d.news.map((n) => `<a class="newsrow" href="${esc(/^https:\/\//.test(n.link) ? n.link : "#")}" target="_blank" rel="noopener"><span>${esc(n.title)}</span><small>${esc(n.source)}${n.at ? " · " + new Date(n.at).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }) : ""}</small></a>`).join("")}</div>`;
-  }
-
-  // Dagens plan
-  html += `<div class="card"><h3>📅 Dagens plan</h3>`;
-  if (evToday.length) {
-    html += `<ul class="tl">${evToday.map((e) => {
-      const t = e.allDay ? "Hele" : String(e.start).slice(11);
-      const st = naive(e.start), en2 = naive(e.end || e.start);
-      const cls = !e.allDay && en2 < now ? "past" : !e.allDay && st <= now && en2 >= now ? "now" : "";
-      return `<li class="${cls}"><span class="t">${t}</span><span>${esc(e.title)}${e.location ? `<span class="loc">📍 ${esc(e.location)}</span>` : ""}</span></li>`;
-    }).join("")}</ul>`;
-  } else html += `<div class="empty">Kalenderen er tom i dag.</div>`;
-  html += `</div>`;
-
-  // Mails
+  if (rem.length) html += `<div class="card"><h3>Husk i dag <span class="more" data-tab="vHusk">Se alle</span></h3>${rem.map((r) => todoHtml(r)).join("")}</div>`;
   const un = d.unread || {};
   if (accounts.google || accounts.microsoft) {
-    html += `<div class="card"><h3>📬 Mails <span class="more" data-ask="Opsummer mine ulæste mails kort, vigtigste først.">Opsummer</span></h3>`;
+    html += `<div class="card"><h3>Mails <span class="more" data-ask="Opsummer mine ulæste mails kort, vigtigste først.">Opsummer</span></h3>`;
     const ul = d.unreadList || [];
     html += `<div style="margin-bottom:6px;display:flex;flex-wrap:wrap;gap:6px">${ul.length ? ul.map((u) => `<span class="pill" style="margin:0">${u.type === "google" ? "📮" : "📘"} ${esc(u.name)}: ${u.n}</span>`).join("")
       : `${un.google != null ? `<span class="pill">📮 ${un.google} ulæste</span>` : ""}${un.outlook != null ? `<span class="pill">📘 ${un.outlook} ulæste</span>` : ""}`}</div>`;
@@ -957,10 +965,31 @@ function renderToday() {
     }).join("") || `<div class="empty">Ingen ulæste – flot! ✨</div>`;
     html += `</div>`;
   }
+  html += energyMini(d);
 
-  // I morgen
-  if (evTom.length) {
-    html += `<div class="card"><h3>🌙 I morgen</h3><ul class="tl">${evTom.map((e) => `<li><span class="t">${e.allDay ? "Hele" : String(e.start).slice(11)}</span><span>${esc(e.title)}</span></li>`).join("")}</ul></div>`;
+  // Skridt og træning
+  const hl = d.health && bestSteps(d.health);
+  if (hl && hl.date === todayStr && hl.steps != null) {
+    const goal = d.stepGoal || 8000, pct = Math.min(100, Math.round((hl.steps / goal) * 100));
+    const ex = (hl.exercise || []).map((x) => `${esc(x.title || "Træning")} ${x.min} min`).join(", ");
+    const R = 34, C = 2 * Math.PI * R;
+    const stats = [hl.km != null ? [hl.km.toLocaleString("da-DK"), "km"] : null, hl.activeKcal != null ? [hl.activeKcal, "kcal"] : null, ex ? ["🏋️", ex] : null].filter(Boolean);
+    html += `<div class="card"><h3>Aktivitet <span class="more" data-ask="Giv mig en træningsøvelse der passer til hvor aktiv jeg har været i dag, med video.">Øvelse til mig</span></h3>
+      <div class="act">
+        <div class="ring"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="${R}" class="rbg"/><circle cx="40" cy="40" r="${R}" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct / 100)}"/></svg><div><b>${pct}%</b></div></div>
+        <div class="actm"><div class="big">${hl.steps.toLocaleString("da-DK")}</div><div class="sub">af ${goal.toLocaleString("da-DK")} skridt${pct >= 100 ? " 🎉" : ""}</div>
+          ${stats.length ? `<div class="chips">${stats.map(([v, l]) => `<span><b>${esc(String(v))}</b> ${esc(l)}</span>`).join("")}</div>` : ""}</div>
+      </div>
+      ${sleepHrHtml(hl)}${healthHint(hl)}</div>`;
+  }
+
+  // Seneste beskeder
+  const msgs = (d.inbox || []).filter((m) => Date.now() - m.at < 18 * 3600e3).slice(0, 3);
+  if (msgs.length) html += `<div class="card" id="beskeder"><h3>Beskeder <span class="more" data-open-msgs="1">Alle</span></h3>${msgs.map((m) => `<button class="msgrow" data-msg="${esc(m.id)}"><b>${esc(m.title)}</b><span>${esc(String(m.body || "").split("\n")[0].slice(0, 90))}</span><small>${msgTime(m.at)}</small></button>`).join("")}</div>`;
+
+  // Nyheder (overskrifter)
+  if ((d.news || []).length) {
+    html += `<div class="card" id="nyheder"><h3>Nyheder <span class="more" data-ask="Hvad er de vigtigste nyheder lige nu?">Opsummér</span></h3>${d.news.map((n) => `<a class="newsrow" href="${esc(/^https:\/\//.test(n.link) ? n.link : "#")}" target="_blank" rel="noopener"><span>${esc(n.title)}</span><small>${esc(n.source)}${n.at ? " · " + new Date(n.at).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }) : ""}</small></a>`).join("")}</div>`;
   }
 
   html += `<button class="brief-btn" data-ask="Giv mig en kort, venlig brief om min dag: aftaler, vigtige mails, husk-listen og strøm. Slut med ét godt råd.">☀️ Snak min dag igennem</button>`;
@@ -972,14 +1001,6 @@ function renderToday() {
   bindTodos(v);
   v.querySelectorAll("[data-ask]").forEach((el) => (el.onclick = () => { setTab("vChat"); send(el.dataset.ask); }));
   v.querySelectorAll("[data-tryg]").forEach((el) => (el.onclick = openTryg));
-  v.querySelectorAll("[data-sc]").forEach((el) => (el.onclick = () => {
-    const k = el.dataset.sc;
-    if (k === "shop") openShop();
-    else if (k === "lights") FnugLys.open("rum");
-    else if (k === "web") { setTab("vChat"); input.value = "Find på nettet: "; input.focus(); }
-    else if (k === "week") { setTab("vChat"); send("Hvad har jeg i kalenderen resten af ugen?"); }
-    else if (k === "brain") openApp("neuromatrix://quick");
-  }));
   v.querySelectorAll("[data-msg]").forEach((el) => (el.onclick = () => openMessage(el.dataset.msg)));
   v.querySelectorAll("[data-open-msgs]").forEach((el) => (el.onclick = openMessages));
   v.querySelectorAll("[data-tab]").forEach((el) => (el.onclick = () => setTab(el.dataset.tab)));
@@ -1849,6 +1870,7 @@ function openQuick(kind) {
     else if (how === "fill") { setTab("vChat"); input.value = arg; input.focus(); }
     else if (how === "tab") setTab(arg);
     else if (how === "tabadd") { setTab(arg); setTimeout(() => { const i = $("#todoIn"); if (i) i.focus(); }, 200); }
+    else if (how === "card" && arg !== "act") setTab("vHuset");
     else if (how === "card") { setTab("vToday"); setTimeout(() => { const el = [...document.querySelectorAll("#vToday .card h3")].find((h) => arg === "act" ? /Aktivitet/.test(h.textContent) : /Strøm/.test(h.textContent)); if (el) el.closest(".card").scrollIntoView({ behavior: "smooth", block: "start" }); }, 350); }
     else if (how === "shealth") { try { const r = await HB.openSamsungHealth(); if (r && r.ok === false) toast("Samsung Health er ikke installeret"); } catch { toast("Hent nyeste Fnug-app"); } }
     else if (how === "pkg") { try { const r = await WB.openPackage({ pkg: arg }); if (r && r.ok === false) toast("Appen er ikke installeret"); } catch { toast("Hent nyeste Fnug-app for at åbne apps herfra"); } }
@@ -2301,9 +2323,9 @@ function renderChips() {
   const c = $("#chips");
   const mk = (on, label) => `<span class="chip ${on ? "on" : ""}">${on ? "✓ " : "+ "}${label}</span>`;
   const list = accounts.accounts || [];
-  c.innerHTML = list.length ? list.slice(0, 4).map((a) => `<span class="chip on">${a.type === "google" ? "📮" : "📘"} ${esc(a.label)}</span>`).join("") + (list.length > 4 ? `<span class="chip on">+${list.length - 4}</span>` : "")
+  c.innerHTML = list.length ? "" // kontiene står under Mere → Mailkonti
     : mk(false, "Forbind mail");
-  c.querySelectorAll(".chip").forEach((el) => (el.onclick = openSettings));
+  c.querySelectorAll(".chip").forEach((el) => (el.onclick = () => openSettings("konti")));
 }
 function openSheet(html) {
   // ✕ i toppen (følger med, når man scroller) – undtagen i første opsætning, hvor man skal udfylde noget
@@ -2325,195 +2347,15 @@ function openSetup() {
     if (!cfg.url) return toast("Skriv worker-adressen");
     store.set("fnug.cfg", cfg); closeSheet();
     await loadToday();
-    if (!accounts.google && !accounts.microsoft) openSettings();
+    if (!accounts.google && !accounts.microsoft) openSettings("konti");
   };
   $("#fDemo").onclick = () => { cfg = { url: "demo", token: "" }; store.set("fnug.cfg", cfg); closeSheet(); loadToday(); toast("Demo – intet rigtigt sendes"); };
 }
-function openSettings() {
-  const list = accounts.accounts || [];
-  const accRows = list.map((a) => `<div class="acct"><span class="ic">${a.type === "google" ? "📮" : "📘"}</span>
-      <span class="nm">${esc(a.label)}<small class="em">${esc(a.email || "")}</small></span>
-      <button class="ibtn" data-ren="${esc(a.id)}" data-label="${esc(a.label)}" aria-label="Omdøb">✏️</button>
-      <button class="ibtn" data-off="${esc(a.id)}" aria-label="Fjern">🗑️</button></div>`).join("");
-  openSheet(`<h3>⚙️ Indstillinger</h3>
-    <div class="shead">📮 Konti</div>
-    <div id="sAccRows">${accRows || `<div class="sub">⏳ Henter konti…</div>`}</div>
-    <div class="rowb" style="margin-top:10px"><button class="btn peach" data-on="google">＋ Gmail-konto</button></div>
-    <div class="shead">🔗 Forbindelser</div>
-    ${HB ? `<div class="acct"><span class="ic">⌚</span><span class="nm">Skridt og træning<small>Fra dit ur via Health Connect</small></span><button class="btn peach" id="sHealth">Forbind</button><span class="ok-pill" id="sHealthOk" style="display:none">Forbundet ✓</span></div>` : ""}
-    ${PB ? `<div class="acct"><span class="ic">📞</span><span class="nm">Opkald<small>Fnug kan svare på "hvem ringede?" og "har jeg missede opkald?"</small></span><button class="btn peach" id="sPhone">Giv adgang</button><span class="ok-pill" id="sPhoneOk" style="display:none">Forbundet ✓</span></div>` : ""}
-    <div class="acct"><span class="ic">🏠</span><span class="nm">Aqara<small id="sAqaraTxt">Sensorer, stik og scener</small></span><button class="btn peach" id="sAqara">Forbind</button><button class="ok-pill" id="sAqaraOk" style="display:none;border:0">Forbundet ✓</button></div>
-    ${WB ? `<div class="acct"><span class="ic">📷</span><span class="nm">Kamera-vagt<small id="sCamTxt">Besked fra Fnug når Eufy- eller Aqara-kameraet ser bevægelse</small><span class="seg" id="sCamMode" style="display:none">${[["off", "Fra"], ["always", "Altid"], ["night", "Kun nat"]].map(([k, l]) => `<button data-m="${k}">${l}</button>`).join("")}</span></span><button class="btn peach" id="sCam">Opsæt</button><span class="ok-pill" id="sCamOk" style="display:none">Forbundet ✓</span></div>` : ""}
-    <div class="acct"><span class="ic">🍳</span><span class="nm">Køkkenskærm<small>Åbn kronborg1980.github.io/Fnug/kitchen.html på en tablet: kalender, vejr, indkøb, strøm – og "Hey Fnug"</small></span><button class="btn peach" id="sKitchen">Åbn</button></div>
-    <div class="acct"><span class="ic">💳</span><span class="nm">Regnings-vagt<small>Abonnementer, prisstigninger og fornyelser fra din Gmail</small></span><button class="btn peach" id="sBills">Åbn</button></div>
-    <div class="acct"><span class="ic">💡</span><span class="nm">Lys<small>Rum, automatik, "vi er væk" og dine mærker: Govee, Aqara, Spectrum, LDV, Nedis, eWeLink og WiZ</small></span><button class="btn peach" id="sTryg">Åbn</button></div>
-    <div class="acct"><span class="ic">🌡️</span><span class="nm">Varmepumpe<small id="sMelTxt">Mitsubishi via MELCloud – temperatur, tænd/sluk</small></span><button class="btn peach" id="sMel">Opsæt</button><span class="ok-pill" id="sMelOk" style="display:none">Forbundet ✓</span></div>
-    <div class="acct"><span class="ic">🌱</span><span class="nm">Plæneklipper<small id="sAnthTxt">Anthbot – status, start, pause, send hjem</small></span><button class="btn peach" id="sAnth">Opsæt</button><span class="ok-pill" id="sAnthOk" style="display:none">Forbundet ✓</span></div>
-    <div class="acct"><span class="ic">🧹</span><span class="nm">Robotstøvsuger<small id="sEcoTxt">Ecovacs Deebot – start, pause, send hjem</small></span><button class="btn peach" id="sEco">Opsæt</button><span class="ok-pill" id="sEcoOk" style="display:none">Forbundet ✓</span></div>
-    <div class="acct"><span class="ic">💬</span><span class="nm">SMS til Fnug<small id="sSmsTxt">Via MacroDroid fra Play Butik – nye SMS</small></span><button class="btn peach" id="sSms">Opsæt</button><button class="ok-pill" id="sSmsOk" style="display:none;border:0">Forbundet ✓</button></div>
-    <div class="acct"><span class="ic">🔐</span><span class="nm">Gemte logins<small>Til når Fnug bruger hjemmesider for dig</small></span><button class="btn peach" id="sLogins">Se</button></div>
-    <div class="shead">🔔 Beskeder fra Fnug</div>
-    ${WB ? `<div class="acct"><span class="ic">📺</span><span class="nm">Fjernbetjening<small>Telefonens IR-sender styrer tv'et – finder selv mærket</small></span><button class="btn peach" id="sTv">Åbn</button></div>` : ""}
-    <div class="acct"><span class="ic">🏡</span><span class="nm">Rutiner<small>Godnat, kommer hjem, hjemmefra – og dine egne. Virker med IFTTT</small></span><button class="btn peach" id="sRoutines">Åbn</button></div>
-    <div class="acct"><span class="ic">🔔</span><span class="nm">Push-påmindelser<small>Husk-liste, aftaler og morgenbrief</small></span><button class="btn peach" id="sPush">${prefs.push ? "Test" : "Slå til"}</button></div>
-    <div class="acct"><span class="ic">📬</span><span class="nm">Besked om vigtige mails<small>Fnug opsummerer nye mails (ikke kl. 22–7)</small></span><button class="sw ${prefs.mailAlerts !== false ? "on" : ""}" id="sMail"></button></div>
-    <div class="acct"><span class="ic">📰</span><span class="nm">Nyheder<small>Morgennyheder kl. 7 og breaking news (højst 4 om dagen, ikke om natten)</small></span><button class="sw ${prefs.newsAlerts !== false ? "on" : ""}" id="sNews"></button></div>
-    <div class="acct"><span class="ic">🔋</span><span class="nm">Besked om batteri og bil<small>Når husbatteriet lader/er fuldt, og når bilen lader</small></span><button class="sw ${prefs.energyAlerts !== false ? "on" : ""}" id="sEnergy"></button></div>
-    <div class="acct"><span class="ic">☔</span><span class="nm">Regn-varsel<small>Besked lige før det begynder at regne, hvor du er</small></span><button class="sw ${prefs.rain !== false ? "on" : ""}" id="sRain"></button></div>
-    <div class="acct"><span class="ic">⚡</span><span class="nm">Billig strøm<small>Én besked når dagens billigste timer starter – start opvaskeren</small></span><button class="sw ${prefs.cheap !== false ? "on" : ""}" id="sCheap"></button></div>
-    <div class="acct"><span class="ic">👟</span><span class="nm">Rør dig<small>Påmindelse hvis det ser ud til, at du ikke når dit skridtmål (højst 2 om dagen)</small></span><button class="sw ${prefs.move !== false ? "on" : ""}" id="sMove"></button></div>
-    <div class="acct"><span class="ic">📦</span><span class="nm">Pakker<small>Fnug følger pakker med trackingnummer, til de er leveret – og siger til ved hver ændring<span id="trkSt"></span></small></span><button class="sw ${prefs.parcels !== false ? "on" : ""}" id="sParcels"></button></div>
-    <div class="acct"><span class="ic">🎂</span><span class="nm">Fødselsdage<small>5 dage før med 3 gaveidéer – fra kalenderen og det Fnug husker</small></span><button class="sw ${prefs.bdays !== false ? "on" : ""}" id="sBdays"></button></div>
-    <div class="acct"><span class="ic">📊</span><span class="nm">Ugerapport<small>Søndag kl. 19: strøm, sol, bil, skridt, søvn og kameraer</small></span><button class="btn peach" id="sWeekGo" style="margin-right:6px">Se nu</button><button class="sw ${prefs.weekly !== false ? "on" : ""}" id="sWeekly"></button></div>
-    <div class="acct"><span class="ic">🧠</span><span class="nm">Hjernegymnastik<small>Påmindelse der åbner NeuroMatrix med 3 hurtige opgaver</small><span class="seg" id="sBrain">${[0, 1, 2, 3].map((n) => `<button data-n="${n}" class="${(prefs.brain ?? 3) === n ? "on" : ""}">${n ? n + "×" : "Fra"}</button>`).join("")}</span></span><button class="btn peach" id="sBrainGo">Start</button></div>
-    <div class="acct"><span class="ic">🔔</span><span class="nm">Beskeder<small>Morgenbrief, nyheder og andre beskeder fra Fnug</small></span><button class="btn peach" id="sMsgs">Se</button></div>
-    <div class="shead">📱 Widget og vejr</div>
-    ${WB ? `<div class="acct"><span class="ic">📱</span><span class="nm">Fnug-widget<small>Ur, vejr og din dag på hjemmeskærmen</small></span><button class="btn peach" id="sWidget">Tilføj</button><span class="ok-pill" id="sWidgetOk" style="display:none">På skærmen ✓</span></div>
-      <div class="acct"><span class="ic">🌤️</span><span class="nm">Vejr i widgetten<small id="sWxSub">Min placering</small></span><button class="btn peach" id="sWx">Skift</button></div>` : ""}
-    <div class="shead">🐹 Fnug</div>
-    <div class="acct"><span class="ic">🔊</span><span class="nm">Læs svar højt<small>Fnug taler dansk</small></span><button class="sw ${prefs.speak ? "on" : ""}" id="sSpeak"></button></div>
-    <div class="acct" style="flex-wrap:wrap"><span class="ic">🎤</span><span class="nm">Fnugs stemme<small>Tryk for at høre den</small></span>
-      <div class="whenchips" style="width:100%;margin:6px 0 0">${[["Leda","Sød"],["Puck","Glad"],["Laomedeia","Frisk"],["Achird","Venlig"],["Sulafat","Varm"],["phone","Telefonens"]].map(([v,l]) => `<button class="wc ${(prefs.voice || "Leda") === v ? "on" : ""}" data-voice="${v}">${l}</button>`).join("")}</div></div>
-    <div class="acct" style="flex-wrap:wrap"><span class="ic">🌙</span><span class="nm">Udseende<small>Auto følger telefonens indstilling</small></span>
-      <div class="whenchips" style="width:100%;margin:6px 0 0">${[["auto","Auto"],["light","☀️ Lys"],["dark","🌙 Mørk"]].map(([v,l]) => `<button class="wc ${themePref() === v ? "on" : ""}" data-theme-set="${v}">${l}</button>`).join("")}</div></div>
-    <div class="acct"><span class="ic">🧠</span><span class="nm">Det Fnug husker<small>Se, ret eller slet alt</small></span><button class="btn peach" id="sMem">Se</button></div>
-    <div class="acct"><span class="ic">💡</span><span class="nm">Fnugs idéer<small>Forbedringer Fnug selv har tænkt sig til</small></span><button class="btn peach" id="sIdeas">Se</button></div>
-    <div class="acct"><span class="ic">🩺</span><span class="nm">Test alt<small>Ét tryk: SMS, Aqara, Govee, tilbud, browser, AI og helbred</small></span><button class="btn peach" id="sTest">Test</button></div>
-    <div class="acct"><span class="ic">🛠️</span><span class="nm">Systemstatus<small>Virker alt? Fejl og hvad Fnug har gjort</small></span><button class="btn peach" id="sDiag">Se</button></div>
-    <div class="rowb"><button class="btn no" id="sSetup">Skift worker</button><button class="btn yes" id="sClose">Luk</button></div>`);
-  $("#sheet").querySelectorAll("[data-on]").forEach((b) => (b.onclick = () => connect(b.dataset.on)));
-  $("#sheet").querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => {
-    if (!confirm("Fjern kontoen fra Fnug?")) return;
-    await call("/disconnect", { id: b.dataset.off }).catch(() => {}); await loadToday(true); openSettings();
-  }));
-  $("#sheet").querySelectorAll("[data-ren]").forEach((b) => (b.onclick = async () => {
-    const label = prompt("Navn på kontoen (fx Privat, PBM, Arbejde):", b.dataset.label);
-    if (!label) return;
-    await call("/accounts/rename", { id: b.dataset.ren, label }).catch(() => {}); await loadToday(true); openSettings();
-  }));
-  $("#sPush").onclick = enablePush;
-  $("#sDiag").onclick = openDiag;
-  $("#sTest").onclick = openSelfTest;
-  $("#sMem").onclick = openMemory;
-  $("#sIdeas").onclick = openIdeas;
-  $("#sMsgs").onclick = openMessages;
-  $("#sheet").querySelectorAll("[data-theme-set]").forEach((b) => (b.onclick = () => { setTheme(b.dataset.themeSet); openSettings(); }));
-  if (WB) {
-    $("#sWidget").onclick = pinWidget;
-    $("#sWx").onclick = openWeatherSetup;
-    if (WB.getWeatherConfig) WB.getWeatherConfig().then((c) => { $("#sWxSub").textContent = c.wxMode === "city" && c.cityName ? "🏙️ " + c.cityName : "📍 Min placering"; }).catch(() => {});
-    else $("#sWx").closest(".acct").querySelector("small").textContent = "Kræver ny app-version";
-  }
-  if (PB) {
-    $("#sPhone").onclick = phoneAccess;
-    PB.status().then((s) => { if (s && (s.calls || s.sms)) { $("#sPhone").style.display = "none"; $("#sPhoneOk").style.display = ""; } }).catch(() => {});
-  }
-  if (HB) {
-    $("#sHealth").onclick = connectHealth;
-    HB.status().then((s) => {
-      if (!s || !s.available || !s.granted) return;
-      if (s.total && s.granted < s.total) { $("#sHealth").textContent = "Mere adgang"; return; } // fx puls/søvn ikke givet endnu
-      $("#sHealth").style.display = "none"; $("#sHealthOk").style.display = "";
-    }).catch(() => {});
-  }
-  if (WB && WB.hasWidget) WB.hasWidget().then((r) => { if (r && r.count > 0) { $("#sWidget").style.display = "none"; $("#sWidgetOk").style.display = ""; } }).catch(() => {});
-  $("#sBrainGo").onclick = () => openApp("neuromatrix://quick");
-  $("#sAqara").onclick = openAqara;
-  $("#sLogins").onclick = openLogins;
-  $("#sSms").onclick = openSmsSetup;
-  $("#sSmsOk").onclick = openSmsSetup;
-  if ($("#trkSt")) call("/track/status", {}).then((t) => { $("#trkSt").textContent = t.provider ? (t.ok ? ` · ✅ ${t.provider} forbundet (${t.tracked} pakker)` : ` · ⚠️ ${t.provider}-nøglen virker ikke (${t.status})`) : " · Kun fragtmails (ingen sporingsnøgle)"; }).catch(() => {});
-  if ($("#sTryg")) $("#sTryg").onclick = () => { closeSheet(); FnugLys.open("rum"); };
-  if ($("#sBills")) $("#sBills").onclick = () => openBills();
-  if ($("#sKitchen")) $("#sKitchen").onclick = () => { location.href = "kitchen.html"; };
-  if ($("#sCam")) {
-    const camRefresh = async () => {
-      try {
-        const r = await WB.camStatus();
-        if (!r.enabled) { $("#sCamMode").style.display = ""; $("#sCamMode").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === r.mode)); $("#sCamTxt").textContent = "Venter på første kamera-besked fra MacroDroid"; return; }
-        $("#sCam").style.display = "none"; $("#sCamOk").style.display = ""; $("#sCamMode").style.display = "";
-        $("#sCamTxt").textContent = r.mode === "night" ? "Besked kun kl. 22–07 · alt logges" : r.mode === "off" ? "Ingen beskeder · bevægelse logges stadig" : "Besked ved bevægelse · Fnug husker hvad der skete";
-        $("#sCamMode").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === r.mode));
-      } catch { $("#sCamTxt").textContent = "Kræver nyeste Fnug-app"; }
-    };
-    $("#sCamMode").querySelectorAll("button").forEach((b) => (b.onclick = async () => { await WB.camMode({ mode: b.dataset.m }); camRefresh(); }));
-    $("#sCam").onclick = openCamSetup;
-    $("#sCamOk").onclick = openCam;
-    camRefresh();
-  }
-  $("#sEco").onclick = () => openLogin("ecovacs", "/ecovacs/status", "Lav en <b>AK</b> (Access Key) på <b>open.ecovacs.com</b> → Service overview, og indsæt den her. Så skal Fnug aldrig kende dit Ecovacs-kodeord.");
-  $("#sMel").onclick = $("#sMelOk").onclick = () => openLogin("melcloud", "/melcloud/status", "Samme login som i MELCloud-appen. Fnug spørger altid, før den ændrer noget.");
-  $("#sAnth").onclick = $("#sAnthOk").onclick = () => openLogin("anthbot", "/anthbot/status", "Tip: lav en ekstra Anthbot-konto og del klipperne med den – så bliver din egen app ikke logget ud. Landekoden er den, du vælger ved login i Anthbot-appen.");
-  for (const [path, btn, ok, txt] of [["/melcloud/status", "#sMel", "#sMelOk", "#sMelTxt"], ["/anthbot/status", "#sAnth", "#sAnthOk", "#sAnthTxt"]]) call(path, {}).then((r) => {
-    if (!r.configured) return;
-    if (r.error) { $(txt).textContent = "⚠️ " + r.error; return; }
-    $(btn).style.display = "none"; $(ok).style.display = "";
-    $(txt).textContent = r.text || "Ingen enheder fundet";
-  }).catch(() => {});
-  call("/ecovacs/status", {}).then((r) => {
-    if (!r.configured) return;
-    if (r.error) { $("#sEcoTxt").textContent = r.error; return; }
-    swap("#sEco", "#sEcoOk");
-    $("#sEcoTxt").textContent = r.robots.map((x) => `${x.name}: ${x.state}${x.battery != null ? " · " + x.battery + "%" : ""}`).join(" · ") || "Ingen robotter fundet";
-  }).catch(() => {});
-  $("#sAqaraOk").onclick = openAqara;
-  const swap = (btn, ok) => { $(btn).style.display = "none"; $(ok).style.display = ""; };
-  call("/sms/status", {}).then((r) => {
-    if (r.count) { swap("#sSms", "#sSmsOk"); $("#sSmsTxt").textContent = `${r.count} SMS modtaget · seneste ${msgTime(r.last)}`; }
-    else if (r.setup) $("#sSmsTxt").textContent = "Sat op – venter på første SMS";
-  }).catch(() => {});
-  // Hent konti frisk, så listen ikke er tom, hvis forsiden ikke nåede at hente dem
-  call("/status", {}).then((st) => {
-    if (!st || !st.accounts) return;
-    const changed = JSON.stringify(st.accounts) !== JSON.stringify(accounts.accounts || []);
-    accounts = st;
-    if (changed && $("#sAccRows")) openSettings(); // tegn igen med de rigtige konti
-    else if (!st.accounts.length && $("#sAccRows")) $("#sAccRows").innerHTML = `<div class="sub">Ingen konti forbundet endnu.</div>`;
-  }).catch(() => { const box = $("#sAccRows"); if (box && !(accounts.accounts || []).length) box.innerHTML = `<div class="sub">Kunne ikke hente konti lige nu</div>`; });
-  call("/aqara/status", {}).then((r) => { if (r.connected) { $("#sAqara").style.display = "none"; $("#sAqaraOk").style.display = ""; $("#sAqaraTxt").textContent = "Spørg fx: hvor varmt er der i stuen?"; } else if (!r.configured) $("#sAqaraTxt").textContent = "Kræver Aqara-nøgler i Cloudflare først"; }).catch(() => {});
-  $("#sBrain").querySelectorAll("button").forEach((b) => (b.onclick = async () => {
-    prefs.brain = Number(b.dataset.n); store.set("fnug.prefs", prefs);
-    $("#sBrain").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-    try { await call("/settings", { brain: prefs.brain }); toast(prefs.brain ? `🧠 ${prefs.brain} gange om dagen` : "🧠 Påmindelser slået fra"); } catch (err) { toast(err.message); }
-  }));
-  $("#sRoutines").onclick = openRoutines;
-  if ($("#sTv")) $("#sTv").onclick = () => openRemote();
-  $("#sWeekGo").onclick = () => { closeSheet(); openWeekStory(); };
-  for (const [id, k] of [["#sRain", "rain"], ["#sCheap", "cheap"], ["#sWeekly", "weekly"], ["#sMove", "move"], ["#sParcels", "parcels"], ["#sBdays", "bdays"]]) $(id).onclick = async (e) => {
-    prefs[k] = prefs[k] === false; store.set("fnug.prefs", prefs);
-    e.target.classList.toggle("on", prefs[k]);
-    try { await call("/settings", { [k]: prefs[k] }); } catch (err) { toast(err.message); }
-  };
-  $("#sNews").onclick = async (e) => {
-    prefs.newsAlerts = prefs.newsAlerts === false; store.set("fnug.prefs", prefs);
-    e.target.classList.toggle("on", prefs.newsAlerts);
-    try { await call("/settings", { newsAlerts: prefs.newsAlerts }); } catch (err) { toast(err.message); }
-  };
-  $("#sEnergy").onclick = async (e) => {
-    prefs.energyAlerts = prefs.energyAlerts === false; store.set("fnug.prefs", prefs);
-    e.target.classList.toggle("on", prefs.energyAlerts);
-    try { await call("/settings", { energyAlerts: prefs.energyAlerts }); } catch (err) { toast(err.message); }
-  };
-  $("#sMail").onclick = async (e) => {
-    prefs.mailAlerts = prefs.mailAlerts === false; store.set("fnug.prefs", prefs);
-    e.target.classList.toggle("on", prefs.mailAlerts);
-    try { await call("/settings", { mailAlerts: prefs.mailAlerts }); } catch (err) { toast(err.message); }
-  };
-  $("#sSpeak").onclick = (e) => { prefs.speak = !prefs.speak; store.set("fnug.prefs", prefs); e.target.classList.toggle("on", prefs.speak); if (prefs.speak) speak(`Hej ${NAME}! Nu kan du høre mig.`); else stopSpeak(); };
-  $("#sheet").querySelectorAll("[data-voice]").forEach((b) => (b.onclick = () => {
-    prefs.voice = b.dataset.voice; store.set("fnug.prefs", prefs);
-    $("#sheet").querySelectorAll("[data-voice]").forEach((x) => x.classList.toggle("on", x === b));
-    speak(`Hej ${NAME}! Sådan lyder jeg. Skal vi tage dagen sammen?`, true);
-  }));
-  if ($("#sClear")) $("#sClear").onclick = () => { convo = []; view = []; notes = []; save(); renderChat(); closeSheet(); };
-  $("#sSetup").onclick = openSetup;
-  $("#sClose").onclick = closeSheet;
-}
+// Indstillinger, "Huset" og "Mere" ligger i sider.js
 async function connect(provider) {
   if (isDemo()) { demo.accounts[provider] = { email: "demo-konto" }; await loadToday(true); openSettings(); return; }
   try { const r = await call("/auth/start", { provider }); if (/^https:\/\/(accounts\.google\.com|login\.microsoftonline\.com|c2ccdn\.coolkit\.cc)\//.test(r.url)) location.href = r.url; else toast("Ukendt login-adresse"); } catch (e) { toast(e.message); }
 }
-$("#gear").onclick = () => (cfg.url ? openSettings() : openSetup());
 
 /* ================= Demo ================= */
 const demoDevices = [
@@ -2587,6 +2429,8 @@ function demoCall(path, body) {
     if (path === "/wiz/sign") return ok({ msg: "" });
     if (path === "/devices/many") { for (const x of body.items) { const d = demo.devices.find((q) => q.id === x.id); if (d) { if (body.on !== undefined) d.on = body.on; if (body.bri) { d.on = true; d.bri = body.bri; } } } return ok({ ok: body.items.length, fail: [] }); }
     if (path === "/lys") return ok(demoLys.sims().then((sims) => ({ groups: demoLys.groups, plans: demoLys.plans, tryg: demoLys.tryg, sims, clock: demoLys.clock(), hasCam: true, home: true })));
+    if (path === "/home") return ok(demo.home || (demo.home = { heat: { set: true, list: [{ name: "Stuen", on: true, room: 21.5, target: 22, outdoor: 4 }] }, vac: { set: true, list: [{ name: "Deebot", state: "lader", battery: 100 }] }, mow: { set: true, list: [{ name: "Forhaven", status: "holder vinterpause", battery: 64 }] }, cam: { count: 2 } }));
+    if (path === "/home/do") return ok({ ok: true, message: { on: "Tændt", off: "Slukket", temp: `Sat til ${body.value}°`, start: "Starter", pause: "Holder pause", home: "Kører hjem", dock: "Kører hjem" }[body.action] });
     if (path === "/lys/plans") { demoLys.plans = body.plans; return ok({ plans: body.plans }); }
     if (path === "/tryg/set") { Object.assign(demoLys.tryg, body); if (body.on) demoLys.tryg.since = Date.now(); return ok(demoLys.sims().then((sims) => ({ ...demoLys.tryg, sims }))); }
     if (path === "/devices/set") { const d = demo.devices.find((x) => x.id === body.id); if (d) Object.assign(d, body.on !== undefined ? { on: body.on } : { bri: body.bri }); return ok({ ok: true }); }
@@ -3285,30 +3129,31 @@ async function openWeekStory() {
 function handleHash() {
   const hsh = location.hash;
   if (hsh === "#husk") setTab("vHusk");
-  else if (hsh === "#lys" || hsh === "#tryg") { history.replaceState(null, "", location.pathname); setTimeout(() => FnugLys.open(hsh === "#tryg" ? "vaek" : "rum"), 200); }
-  else if (hsh === "#snak") { history.replaceState(null, "", location.pathname); setTimeout(talkLoop, 500); }
+  else if (hsh === "#huset" || hsh === "#mere") { history.replaceState(history.state, "", location.pathname); setTab(hsh === "#mere" ? "vMere" : "vHuset"); }
+  else if (hsh === "#lys" || hsh === "#tryg") { history.replaceState(history.state, "", location.pathname); setTimeout(() => FnugLys.open(hsh === "#tryg" ? "vaek" : "rum"), 200); }
+  else if (hsh === "#snak") { history.replaceState(history.state, "", location.pathname); setTimeout(talkLoop, 500); }
   else if (hsh === "#lyt" || hsh === "#diktat") {
-    history.replaceState(null, "", location.pathname);
+    history.replaceState(history.state, "", location.pathname);
     setTimeout(() => { if (hsh === "#lyt") { setTab("vChat"); $("#micChat").click(); } else { setTab("vHusk"); $("#dictBtn").click(); } }, 400);
   }
-  else if (hsh === "#ideer") { history.replaceState(null, "", location.pathname); setTimeout(openIdeas, 300); }
-  else if (hsh === "#chat") { history.replaceState(null, "", location.pathname); setTab("vChat"); }
-  else if (hsh === "#indkob") { history.replaceState(null, "", location.pathname); openShop(); }
-  else if (hsh === "#nyheder") { history.replaceState(null, "", location.pathname); setTab("vToday"); }
-  else if (hsh.startsWith("#w=")) { const k = hsh.slice(3); history.replaceState(null, "", location.pathname); setTab("vToday"); setTimeout(() => openQuick(k), 350); }
-  else if (hsh.startsWith("#besked=")) { const id = hsh.slice(8); history.replaceState(null, "", location.pathname); setTab("vToday"); setTimeout(() => openMessage(id), 400); }
-  else if (hsh === "#beskeder") { history.replaceState(null, "", location.pathname); setTimeout(openMessages, 300); }
-  else if (hsh.startsWith("#rutine=")) { const id = hsh.slice(8); history.replaceState(null, "", location.pathname); setTimeout(() => confirmRoutine(id), 400); }
-  else if (hsh === "#tv") { history.replaceState(null, "", location.pathname); setTimeout(() => openRemote(), 300); }
-  else if (hsh === "#uge") { history.replaceState(null, "", location.pathname); setTimeout(openWeekStory, 300); }
-  else if (hsh === "#rutiner") { history.replaceState(null, "", location.pathname); setTimeout(openRoutines, 300); }
-  else if (hsh === "#bills") { history.replaceState(null, "", location.pathname); setTimeout(() => openBills(), 300); }
-  else if (hsh === "#diag") { history.replaceState(null, "", location.pathname); setTimeout(openDiag, 300); }
+  else if (hsh === "#ideer") { history.replaceState(history.state, "", location.pathname); setTimeout(openIdeas, 300); }
+  else if (hsh === "#chat") { history.replaceState(history.state, "", location.pathname); setTab("vChat"); }
+  else if (hsh === "#indkob") { history.replaceState(history.state, "", location.pathname); openShop(); }
+  else if (hsh === "#nyheder") { history.replaceState(history.state, "", location.pathname); setTab("vToday"); }
+  else if (hsh.startsWith("#w=")) { const k = hsh.slice(3); history.replaceState(history.state, "", location.pathname); setTab("vToday"); setTimeout(() => openQuick(k), 350); }
+  else if (hsh.startsWith("#besked=")) { const id = hsh.slice(8); history.replaceState(history.state, "", location.pathname); setTab("vToday"); setTimeout(() => openMessage(id), 400); }
+  else if (hsh === "#beskeder") { history.replaceState(history.state, "", location.pathname); setTimeout(openMessages, 300); }
+  else if (hsh.startsWith("#rutine=")) { const id = hsh.slice(8); history.replaceState(history.state, "", location.pathname); setTimeout(() => confirmRoutine(id), 400); }
+  else if (hsh === "#tv") { history.replaceState(history.state, "", location.pathname); setTimeout(() => openRemote(), 300); }
+  else if (hsh === "#uge") { history.replaceState(history.state, "", location.pathname); setTimeout(openWeekStory, 300); }
+  else if (hsh === "#rutiner") { history.replaceState(history.state, "", location.pathname); setTimeout(openRoutines, 300); }
+  else if (hsh === "#bills") { history.replaceState(history.state, "", location.pathname); setTimeout(() => openBills(), 300); }
+  else if (hsh === "#diag") { history.replaceState(history.state, "", location.pathname); setTimeout(openDiag, 300); }
   else if (hsh === "#chat") setTab("vChat");
   else if (hsh.startsWith("#mail=") || hsh.startsWith("#svar=")) {
     const reply = hsh.startsWith("#svar=");
     const [account, id, from, subject] = decodeURIComponent(hsh.slice(6)).split("|");
-    history.replaceState(null, "", location.pathname);
+    history.replaceState(history.state, "", location.pathname);
     setTimeout(() => send(reply
       ? `Hjælp mig med at svare på mailen fra ${from} med emnet "${subject}" (konto: ${account}, id: ${id}). Læs den og skriv et forslag til svar, som jeg kan godkende.`
       : `Læs og opsummer mailen fra ${from} med emnet "${subject}" (konto: ${account}, id: ${id}).`), 300);

@@ -132,14 +132,14 @@ const err = (e) => toast(e && e.message ? e.message : "Det lykkedes ikke. Prøv 
 
 /* ---- Hent og gem ---- */
 const merge = (old, fresh, k) => (fresh || []).map((n) => { const o = old.find((x) => x[k] === n[k]); if (!o) return n; for (const q in o) if (!(q in n)) delete o[q]; return Object.assign(o, n); });
-async function load() {
+async function load(quiet) {
   loading = true;
   const a = call("/lys", {}).then((r) => { if (!gT) S.groups = merge(S.groups, r.groups, "id"); if (!pT) S.plans = merge(S.plans, r.plans, "id"); if (!tT) S.tryg = r.tryg; Object.assign(S, { sims: r.sims, clock: r.clock, hasCam: r.hasCam, home: r.home }); render(); });
   const b = call("/devices", {}).then((r) => { S.items = merge(S.items, r.items, "key"); wizMerge(); S.scenes = r.scenes || []; S.errors = r.errors || []; S.hidden = r.hidden || []; S.stats = r.stats || {}; loading = false; render(); if (S.stats.wizOn) return wizScan().then(() => render()); });
   const c = rtLoad().then((r) => { rules = r.list || []; if (tab === "auto") render(); });
   const res = await Promise.allSettled([a, b, c]);
   loading = false;
-  const bad = res.slice(0, 2).find((x) => x.status === "rejected"); if (bad) err(bad.reason);
+  const bad = res.slice(0, 2).find((x) => x.status === "rejected"); if (bad && !quiet) err(bad.reason);
   cachePut(); render();
 }
 let gT = 0; const saveGroupsSoon = () => { cachePut(); clearTimeout(gT); const t = (gT = setTimeout(async () => { try { await call("/devices/groups", { groups: S.groups }); } catch (e) { err(e); } if (gT === t) gT = 0; }, 500)); };
@@ -622,10 +622,16 @@ function build() {
   addEventListener("popstate", () => { if (root.hidden || !openedHist) return; if (document.querySelector("#sheetBg.show")) { closeSheet(); history.pushState({ lys: 1 }, ""); return; } if ($1(".pn-bg").classList.contains("show")) { closePanel(); history.pushState({ lys: 1 }, ""); return; } openedHist = false; close(); });
 }
 function open(t) {
-  if (!root) build(); const c = cacheGet(); if (c) Object.assign(S, c); if (TABS.some((x) => x[0] === t)) tab = t; scrub = null; night = 0;
+  if (!root) build(); const c = cacheGet(); if (c) Object.assign(S, c); if (TABS.some((x) => x[0] === t)) tab = t; else if (t === "maerker") { tab = "rum"; setTimeout(brandsPanel, 350); } scrub = null; night = 0;
   root.hidden = false; document.documentElement.classList.add("lys-open"); root.classList.add("in"); setTimeout(() => root.classList.remove("in"), 320); main.scrollTop = 0; if (!openedHist) { history.pushState({ lys: 1 }, ""); openedHist = true; }
   render(); load(); clearInterval(open.t); open.t = setInterval(() => { S.clock.min = (S.clock.min + 1) % 1440; }, 60e3);
 }
-function close() { if (!root || root.hidden) return; play(false); clearInterval(open.t); $1(".pn-bg").classList.remove("show"); pnClose = null; root.hidden = true; document.documentElement.classList.remove("lys-open"); if (openedHist) { openedHist = false; history.back(); } }
-window.FnugLys = { open, close, wiz: wizDirect, sync: () => { if (root && !root.hidden && typeof RT === "object" && RT) { rules = RT.list || rules; if (tab === "auto") render(); } }, reload: () => root && !root.hidden && load() };
+function close() { if (!root || root.hidden) return; play(false); clearInterval(open.t); $1(".pn-bg").classList.remove("show"); pnClose = null; root.hidden = true; document.documentElement.classList.remove("lys-open"); if (openedHist) { openedHist = false; history.back(); } if (typeof renderHus === "function" && $1 && document.querySelector("#vHuset.on")) renderHus(); }
+let fresh = 0; const warm = () => { if (!S.items.length) { const c = cacheGet(); if (c) Object.assign(S, c); } };
+window.FnugLys = { open, close, wiz: wizDirect,
+  /** Til "Huset": hvad er tændt, uden at spørge lamperne igen */
+  peek: () => { warm(); return { total: S.items.length, on: S.items.filter((d) => d.on).length, rooms: S.groups.map((g) => ({ id: g.id, name: g.name, on: lampsOf(g).some((d) => d.on) })) }; },
+  /** Frisk status til "Huset", højst hvert 2. minut */
+  refresh: async () => { warm(); if (Date.now() - fresh < 120e3 || (root && !root.hidden)) return false; fresh = Date.now(); try { await load(true); return true; } catch { return false; } },
+  room: (id) => { warm(); const g = S.groups.find((x) => x.id === id); return g && toggleRoom(lampsOf(g), g.name); }, sync: () => { if (root && !root.hidden && typeof RT === "object" && RT) { rules = RT.list || rules; if (tab === "auto") render(); } }, reload: () => root && !root.hidden && load() };
 })();

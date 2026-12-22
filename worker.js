@@ -284,6 +284,11 @@ export default {
           await audit(env, { kind: "handling", what: "Login slettet: " + String(body.service || ""), why: "Trykket i appen", ok: true });
           return json(r, 200, cors);
         }
+        // 🏠 "Huset": alt på én gang. Lasses eget tryk er godkendelsen (som /devices/set); AI'en skal stadig have et kort.
+        case "/home":
+          return json(await homeState(env), 200, cors);
+        case "/home/do":
+          return json(await homeDo(env, body), 200, cors);
         case "/melcloud/status":
           if (!melConfigured(env)) return json({ configured: false }, 200, cors);
           { const r = await melList(env).then((list) => ({ list })).catch((e) => ({ error: e.message, list: [] })); return json({ configured: true, error: r.error, text: r.list.map(melText).join(" · ") }, 200, cors); }
@@ -2027,6 +2032,29 @@ async function lysState(env) {
   return { groups: withTypes(groups), plans, tryg: t, sims: simPreview(t, clock, groups), clock, hasCam: cams.length > 0, home: !!home,
     rules: routines.filter((r) => r.steps.some((x) => ["lights_off", "group", "scene"].includes(x.t))).map((r) => r.id) };
 }
+async function homeState(env) {
+  const get = async (set, area, f) => { if (!set) return { set: false, list: [] }; try { return { set: true, list: await f() }; } catch (e) { await logError(env, area, e); return { set: true, list: [], error: String(e.message).slice(0, 120) }; } };
+  const [heat, vac, mow, cam] = await Promise.all([
+    get(melConfigured(env), "melcloud", async () => (await melList(env)).map(({ name, on, offline, mode, room, target, outdoor }) => ({ name, on, offline, mode, room, target, outdoor }))),
+    get(ecoConfigured(env), "ecovacs", async () => (await ecoStatus(env)).robots.map(({ name, state, battery, error }) => ({ name, state, battery, error }))),
+    get(anthConfigured(env), "anthbot", async () => (await anthStatus(env)).map(({ name, status, battery, error }) => ({ name, status, battery, error }))),
+    camSummary(env, { hours: 24 }).catch(() => ({ count: 0 })),
+  ]);
+  return { heat, vac, mow, cam: { count: cam.count } };
+}
+const HOME_DO = { heat: ["on", "off", "temp"], vac: ["start", "pause", "home"], mow: ["start", "pause", "dock"] };
+async function homeDo(env, { what, name, action, value } = {}) {
+  if (!(HOME_DO[what] || []).includes(action)) throw new Error("Det kan jeg ikke gøre");
+  const n = String(name || "").slice(0, 60); let message;
+  try {
+    if (what === "heat") { const r = await melControl(env, { name: n, action, value: Number(value) }); message = `${r.name} er ${r.did}`; }
+    else if (what === "vac") { const r = await ecoControl(env, { robot: n, action }); message = `${r.robot} ${r.did}`; }
+    else message = (await anthControl(env, { name: n, action })).replace(/^\S+ /, "");
+  } catch (e) { await audit(env, { kind: "handling", what: `${n}: ${action} (fejlede)`, why: "Trykket i appen", ok: false, err: String(e.message).slice(0, 160) }); throw e; }
+  await audit(env, { kind: "handling", what: message, why: "Trykket i appen", ok: true });
+  return { ok: true, message };
+}
+
 async function lightsCron(env) {
   const [t, plans] = await Promise.all([trygGet(env), getPlans(env)]);
   if (!t.on && !plans.some((p) => p.on)) return [];

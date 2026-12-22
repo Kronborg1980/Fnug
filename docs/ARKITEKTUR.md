@@ -22,6 +22,7 @@ Fnug består af **tre dele**: appen på telefonen, en lille server i Cloudflare 
 |---|---|
 | `index.html` | Hele appen (I dag, Husk, Chat, Indstillinger, Systemstatus). Ét HTML-dokument. |
 | `fig.js` | De animerede træningsfigurer (fra MadBasen) i Fnugs farver. |
+| `sider.js` | Siderne **Huset** (lys, rutiner, varmepumpe, støvsuger, klipper, kamera, tv, strøm) og **Mere** + indstillinger i seks korte dele. Ikoner ligger i `ICO`. Bundmenuen er I dag, Husk, Fnug, Huset, Mere. Huset henter `/home` og styrer med `/home/do`. |
 | `lys.js` + `saira.woff2` | Lys-siden: rum med skydere og træk-og-slip, faste tider på et døgn, regler man klikker sammen, og "Vi er væk" med huset. Eget interface, åbnes med `FnugLys.open("rum" / "auto" / "vaek")` eller `#lys` / `#tryg`. Skrifttypen Saira er fri (SIL OFL 1.1). |
 | `sw.js` | Service worker: offline-skal, push-beskeder, henter altid nyeste HTML. |
 | `worker.js` | Serveren: login (OAuth), Gmail, kalender, AI-chat med værktøjer, godkendelser. |

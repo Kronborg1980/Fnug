@@ -137,6 +137,7 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - **Regnings-vagt** (`bills.mjs`): fund gemmes krypteret i KV `bills`. Scanner kun når Lasse åbner overblikket (højst 1 gang i timen). Farlige mails springes over.
 - **Køleskabs-Fnug** (`fridge.mjs`): billedet gemmes ikke; kun jpg/png/webp under 240 KB.
 - **Tryghedstilstand** (`tryghed.mjs`): AI kan kun slå den til/fra via godkendelseskort. KV skrives kun, når en lampe faktisk skifter.
+- **Huset** (`/home/do`): Lasses eget tryk er godkendelsen, som ved lys. Kun en fast liste handlinger (varmepumpe til/fra/grader, støvsuger og klipper start/pause/hjem). Klipperen skal trykkes to gange. AI'en skal stadig have et godkendelseskort.
 - **Lys-siden** (`lys.js`): Lasses eget tryk er godkendelsen. Alle kald kræver app-koden. AI'en kan ikke lave eller ændre faste tider.
 - **WiZ og hjemme-boksen** (`wiz.mjs`, `WizNet.java`): hjemmets WiZ-nøgle ligger krypteret på serveren og sendes aldrig ud. Appen og boksen får kun færdige, signerede beskeder, som pæren afviser efter 30 sekunder. Android-koden sender kun `setPilot` og kun til private adresser. Boksen spørger selv ud, så routeren skal ikke åbnes. Boksen har Fnugs app-kode: hav skærmlås på telefonen.
 - **Tuya og eWeLink** (`tuya.mjs`, `ewelink.mjs`): nøgler skrives i appen og ligger krypteret; adgangsnøglerne (`tuya:token`, `ewe:token`) ligger også krypteret. eWeLink-login sker på eWeLinks egen side og er beskyttet med engangs-`state`. Fnug læser og skifter kun tænd/sluk/lysstyrke.
