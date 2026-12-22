@@ -17,7 +17,7 @@ import { fetchNews, newsBrief } from "./news.mjs";
 import { controlLights, listLights, setLight } from "./lights.mjs";
 import { shopGet, shopSave, shopAdd, shopCompare, shopArea, setShopArea, nearbyStores } from "./shop.mjs";
 import { browseStart, browseRun, browseStop, saveLogin, loginList, deleteLogin } from "./browser.mjs";
-import { allDevices, getGroups, saveGroups, setDevice, findGroup, groupSet, resolveKeys, setMany, withTypes, devKey } from "./groups.mjs";
+import { allDevices, getGroups, saveGroups, setDevice, findGroup, groupSet, resolveKeys, setMany, withTypes, devKey, getNames, saveName } from "./groups.mjs";
 import { tuyaConfigured, tuyaDevices } from "./tuya.mjs";
 import { eweConnected, eweConfigured, eweLoginUrl, eweFinish, eweDevices } from "./ewelink.mjs";
 import { homeClock } from "./sol.mjs";
@@ -220,6 +220,8 @@ export default {
           return json({ groups: withTypes(groups) }, 200, cors);
         }
         // Et helt rum (eller alt) på én gang – ét kald og én linje i loggen
+        case "/devices/name":
+          return json({ names: await saveName(env, body.key, body.name) }, 200, cors);
         case "/devices/many": {
           const list = (Array.isArray(body.items) ? body.items : []).filter((d) => d && typeof d.id === "string").slice(0, 40);
           const bri = Math.round(Number(body.bri)), patch = { ...(body.on !== undefined ? { on: !!body.on } : {}), ...(body.bri != null && bri >= 1 && bri <= 100 ? { bri } : {}) };
@@ -2029,6 +2031,7 @@ async function mailSearchAll(env, query, max = 10) {
 // 💡 Lys-siden: rum, planer, "vi er væk" og husets klokke
 async function lysState(env) {
   const [groups, plans, t, clock, cams, routines, home] = await Promise.all([getGroups(env), getPlans(env), trygGet(env), homeClock(env), camList(env).catch(() => []), getRoutines(env), env.FNUG.get("home:loc")]);
+  const names = await getNames(env); t.lights = t.lights.map((l) => ({ ...l, name: names[devKey(l)] || l.name }));
   return { groups: withTypes(groups), plans, tryg: t, sims: simPreview(t, clock, groups), clock, hasCam: cams.length > 0, home: !!home,
     rules: routines.filter((r) => r.steps.some((x) => ["lights_off", "group", "scene"].includes(x.t))).map((r) => r.id) };
 }

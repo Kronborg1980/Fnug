@@ -32,7 +32,7 @@ export async function allDevices(env, logError = () => {}) {
     (await eweConnected(env)) ? eweDevices(env).catch((e) => (logError(env, "lights", e), { error: e.message })) : null,
     wizDevices(env).catch((e) => (logError(env, "lights", e), { items: [], total: 0 })),
   ]);
-  const items = [...((g && g.items) || []), ...((a && a.items) || []), ...((t && t.items) || []), ...((w && w.items) || []), ...z.items].map((d) => ({ ...d, key: devKey(d) }));
+  const items = applyNames([...((g && g.items) || []), ...((a && a.items) || []), ...((t && t.items) || []), ...((w && w.items) || []), ...z.items].map((d) => ({ ...d, key: devKey(d) })), await getNames(env));
   const hidden = [...((g && g.hidden) || []).map((h) => ({ ...h, kind: "govee" })), ...((a && a.hidden) || []).map((h) => ({ ...h, kind: "aqara" })), ...((t && t.hidden) || []).map((h) => ({ ...h, kind: "tuya" })), ...((w && w.hidden) || []).map((h) => ({ ...h, kind: "ewe" }))];
   const errors = [g && g.error && "Govee: " + g.error, a && a.error && "Aqara: " + a.error, t && t.error, w && w.error].filter(Boolean);
   if (a && a.error && a.items) logError(env, "aqara", a.error);
@@ -56,6 +56,21 @@ export function parseKey(key) {
   if (kind === "govee") return { kind, id: rest.replace(/:$/, ""), res: "" };
   if (kind === "aqara" || kind === "tuya" || kind === "ewe" || kind === "wiz") { const j = rest.indexOf(":"); return j > 0 ? { kind, id: rest.slice(0, j), res: rest.slice(j + 1) } : null; }
   return null;
+}
+// Lasses egne navne på lamper: KV "devnames" { nøgle: navn }. To lamper med samme navn får et nummer, så man kan kende dem.
+export async function getNames(env) { try { return JSON.parse((await env.FNUG.get("devnames")) || "{}"); } catch { return {}; } }
+export async function saveName(env, key, name) {
+  if (!parseKey(key)) throw new Error("Kender ikke lampen");
+  const all = await getNames(env), n = String(name || "").trim().slice(0, 40);
+  if (n) all[String(key)] = n; else delete all[String(key)];
+  await env.FNUG.put("devnames", JSON.stringify(all));
+  return all;
+}
+export function applyNames(items, names) {
+  const out = items.map((d) => ({ ...d, name: names[d.key] || d.name, ...(names[d.key] ? { orig: d.name } : {}) })), by = new Map();
+  for (const d of out) { const k = String(d.name).toLowerCase(); by.set(k, [...(by.get(k) || []), d]); }
+  for (const l of by.values()) if (l.length > 1) [...l].sort((a, b) => (a.key < b.key ? -1 : 1)).forEach((d, i) => { d.orig = d.orig || d.name; d.name = `${d.name} ${i + 1}`; });
+  return out;
 }
 const plain = (d) => (d.kind === "wiz" ? d : { ...d, name: { tuya: "Tuya-lys", ewe: "eWeLink" }[d.kind] || "Aqara", dim: d.res === "switch_led" });
 export async function resolveKeys(env, keys) {

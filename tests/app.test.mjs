@@ -48,9 +48,10 @@ test("sider.js: menu, sider og kald hænger sammen", () => {
 test("lys.js: klassenavne rammer ikke resten af appens udseende", () => {
   const css = (s) => new Set([...s.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1])), lys = read("lys.js"), html = read("index.html");
   const mine = css(lys.slice(lys.indexOf("const CSS = `"), lys.indexOf("`;\n"))), app = css([...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join(""));
-  // disse bruges kun som tilstand sammen med en af lys-sidens egne klasser
-  const ok = new Set(["busy", "cur", "go", "now", "off", "on", "over", "row", "show", "t", "toast"]);
-  assert.deepEqual([...mine].filter((c) => app.has(c) && !ok.has(c)), []);
+  // en klasse, begge steder kender, må kun bruges sammen med en af lys-sidens egne (.rm.on – aldrig .on alene)
+  const text = lys.slice(lys.indexOf("const CSS = `") + 13, lys.indexOf("`;\n")).replace(/\/\*[\s\S]*?\*\//g, "");
+  const bad = [...text.matchAll(/(?:^|[}\n])([^{}@]+)\{/g)].flatMap((m) => m[1].split(",")).map((x) => x.trim()).filter((x) => { const c = [...x.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]); return c.length && !x.startsWith(".ly") && c.every((k) => app.has(k)); });
+  assert.deepEqual(bad, []); assert.ok(mine.size > 50);
 });
 
 test("fig.js: alle 20 MadBasen-øvelser kan tegnes", () => {

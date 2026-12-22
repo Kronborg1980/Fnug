@@ -2,7 +2,8 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { homeClock, offsetMin, toHm } from "../sol.mjs";
 import { cleanPlan, savePlans, planCron, planActive, resolveTime, validTime } from "../lysplan.mjs";
-import { parseKey, setMany, saveGroups, withTypes, resolveKeys } from "../groups.mjs";
+import { parseKey, setMany, saveGroups, withTypes, resolveKeys, applyNames, saveName, getNames } from "../groups.mjs";
+import { guessRole } from "../tryghed.mjs";
 import { getRoutines, renameGroups, saveRoutines, eventsCron, cleanRoutine } from "../routines.mjs";
 import { tuyaSign, tuyaBri, tuyaDevices, tuyaSet } from "../tuya.mjs";
 import worker from "../worker.js";
@@ -192,4 +193,16 @@ test("slås 'vi er væk' til i appen, følger lamperne planen med det samme", as
   const env = makeEnv(TUYA), sent = []; fm = tuyaMock(DEV, sent);
   const { j } = await post(env, "/tryg/set", { on: true, lights: [{ id: "spectrum1", kind: "tuya", res: "switch_led", name: "Stue", dim: true }] });
   assert.equal(j.on, true); assert.equal(sent.length, 1); assert.equal(j.sims.length, 3);
+});
+
+/* ---- Navne ---- */
+test("lamper med samme navn får et fast nummer, og egne navne vinder", async () => {
+  const l = [{ key: "govee:C:", name: "Net Lights" }, { key: "govee:A:", name: "Net Lights" }, { key: "govee:B:", name: "Stander" }];
+  assert.deepEqual(applyNames(l, {}).map((d) => d.name), ["Net Lights 2", "Net Lights 1", "Stander"], "nummeret følger lampen, ikke rækkefølgen");
+  assert.deepEqual(applyNames(l, { "govee:C:": "Juletræ" }).map((d) => d.name), ["Juletræ", "Net Lights", "Stander"]);
+  const env = makeEnv(); await saveName(env, "govee:C:", "  Juletræ "); assert.deepEqual(await getNames(env), { "govee:C:": "Juletræ" });
+  await saveName(env, "govee:C:", ""); assert.deepEqual(await getNames(env), {}); await assert.rejects(saveName(env, "vrøvl", "x"), /Kender ikke/);
+});
+test("rum gættes også ud fra engelske fabriksnavne", () => {
+  for (const [n, r] of [["Driveway 6", "ude"], ["Outdoor Ground Lights", "ude"], ["Net Lights", "ude"], ["Cone Tree Lights", "ude"], ["Front Door left Top", "ude"], ["Living room light", "stue"], ["Bedroom lamp", "sove"], ["Projector", "andet"]]) assert.equal(guessRole(n), r, n);
 });

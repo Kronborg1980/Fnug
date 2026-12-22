@@ -18,12 +18,12 @@ const EMPTY = { on: false, auto: false, since: 0, bed: "22:45", liv: 1, morgen: 
 export const ROLES = ["stue", "koekken", "boern", "bad", "gang", "sove", "kontor", "ude", "andet"];
 export function guessRole(name) {
   const n = String(name || "").toLowerCase();
-  if (/\bude|udend|have(lys|lamp)|\bhaven?\b|terrasse|garage|carport|indkørsel|hoveddør|facade|altan/.test(n)) return "ude";
+  if (/\bude|udend|have(lys|lamp)|\bhaven?\b|terrasse|garage|carport|indkørsel|hoveddør|facade|altan|outdoor|garden|driveway|porch|patio|\byard|front (door|light)|tree light|net light|ground light/.test(n)) return "ude";
   if (/køk|koek|kitchen|emhætte|spise/.test(n)) return "koekken";
   if (/sove|seng|bedroom/.test(n)) return "sove";
-  if (/børn|barn|legerum|kids|pusle/.test(n)) return "boern";
+  if (/børn|barn|legerum|kids|nursery|pusle/.test(n)) return "boern";
   if (/\bbad|toilet|\bwc\b|bathroom/.test(n)) return "bad";
-  if (/gang|entr|trappe|bryggers|hall/.test(n)) return "gang";
+  if (/gang|entr|trappe|bryggers|hall|stair/.test(n)) return "gang";
   if (/kontor|office|arbejds|skrivebord/.test(n)) return "kontor";
   if (/stue|sofa|\btv\b|living|alrum/.test(n)) return "stue";
   return "andet";

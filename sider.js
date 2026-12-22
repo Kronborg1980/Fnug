@@ -1,6 +1,7 @@
 /* 🧭 Fnugs sider "Huset" og "Mere" + indstillinger i seks korte dele.
    Bruger $, esc, call, toast, prefs, store, openSheet m.fl. fra index.html (samme globale rum). */
 const ICO = {
+  ok: "M5 12.5l4.5 4.5L19 7.5", kopi: "M9 9h11v11H9zM5 15H4V4h11v1", sol: "M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2", batt: "M4 8h14v8H4zM21 11v2M7 11v2M10 11v2M13 11v2", toej: "M8 4l4 2 4-2 5 4-3 3-2-1v10H8V10l-2 1-3-3z",
   dag: "M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4", husk: "M9 6h11M9 12h11M9 18h11M4 6l1 1 1.8-2M4 12l1 1 1.8-2M4 18l1 1 1.8-2",
   hus: "M4 11l8-7 8 7v9H4zM10 20v-5h4v5", mere: "M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z", lys: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.7.6 1 1.3 1 2.1V16h5.6v-.3c0-.8.3-1.5 1-2.1A6 6 0 0 0 12 3z",
   varme: "M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 9v8", stoev: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9.5h.01M8 15c1.2 1 2.5 1.5 4 1.5s2.8-.5 4-1.5", klip: "M3 16h13a5 5 0 0 0-5-6H6zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM16 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM20 19v-4M22 19v-2",
@@ -91,7 +92,7 @@ function renderMere() {
   const seen = store.get("fnug.msgSeen", 0), n = msgList().filter((m) => m.at > seen).length;
   const T = [["beskeder", "klokke", "Beskeder"], ["uge", "uge", "Ugerapport"], ["regninger", "regn", "Regninger"], ["net", "net", "På nettet"], ["hukom", "hukom", "Hukommelse"], ["ideer", "ide", "Idéer"], ["hjerne", "hjerne", "Hjerne"], ["koek", "koek", "Køkken"]];
   $("#vMere").innerHTML = `<div class="card gr4">${T.map(([k, i, t]) => `<button data-m="${k}">${ico(i)}${t}${k === "beskeder" && n ? `<i>${n}</i>` : ""}</button>`).join("")}</div>
-    <div class="hdr2"><h2>Indstillinger</h2></div><div class="card lst">${Object.entries(SECS).filter(([k]) => k !== "widget" || WB).map(([k, [i, t]]) => `<button data-set="${k}">${ico(i)}<span><b>${t}</b><small>${esc(secSub(k))}</small></span>${ico("frem")}</button>`).join("")}</div>`;
+    <div class="hdr2"><h2>Indstillinger</h2></div><div class="card lst cl">${Object.entries(SECS).filter(([k]) => k !== "widget" || WB).map(([k, [i, t]]) => `<button data-set="${k}">${ico(i)}<span><b>${t}</b><small>${esc(secSub(k))}</small></span>${ico("frem")}</button>`).join("")}</div>`;
 }
 addEventListener("DOMContentLoaded", () => document.querySelector("#vMere").addEventListener("click", (e) => {
   const s = e.target.closest("[data-set]"), m = e.target.closest("[data-m]");
@@ -127,13 +128,14 @@ function setForbind() {
     ["Telefon og ur", [...(HB ? [["health", "ur", "Skridt og træning", "Fra uret via Health Connect"]] : []), ...(PB ? [["phone", "ring", "Opkald", "Så Fnug kan svare på, hvem der ringede"]] : []), ["sms", "sms", "SMS", "Nye SMS via MacroDroid"]]],
     ["Andet", [["logins", "noegle", "Gemte logins", "Når Fnug bruger hjemmesider for dig"], ["ifttt", "net", "IFTTT", "Til dine egne links"]]],
   ];
-  openSheet(`${setHead("forbind", "Tryk på en linje for at forbinde eller ændre.")}${G.map(([t, l]) => `<h4 class="sg">${t}</h4><div class="card lst">${l.map(([k, i, n, s]) => `<button data-c="${k}">${ico(i)}<span><b>${n}</b><small id="c_${k}">${s}</small></span><i class="st" id="s_${k}"></i>${ico("frem")}</button>${k === "cam" ? `<div class="seg" id="sCamMode" style="display:none">${[["off", "Fra"], ["always", "Altid"], ["night", "Kun nat"]].map(([m, x]) => `<button data-m="${m}">${x}</button>`).join("")}</div>` : ""}`).join("")}</div>`).join("")}`);
-  const ok = (k, txt) => { const s = $("#s_" + k), c = $("#c_" + k); if (s) { s.className = "st ok"; s.textContent = "Forbundet"; } if (c && txt) c.textContent = txt; }, bad = (k, txt) => { const s = $("#s_" + k), c = $("#c_" + k); if (s) { s.className = "st bad"; s.textContent = "Fejl"; } if (c && txt) c.textContent = txt; };
+  openSheet(`${setHead("forbind")}<div class="gp"><b id="gpT">Ser efter…</b><span><i id="gpB"></i></span></div>${G.map(([t, l], gi) => `<h4 class="sg">${t}</h4><div class="card lst t${gi}">${l.map(([k, i, n, s]) => `<button data-c="${k}">${ico(i)}<span><b>${n}</b><small id="c_${k}">${s}</small></span><i class="st" id="s_${k}">Forbind</i></button>${k === "cam" ? `<div class="seg" id="sCamMode" style="display:none">${[["off", "Fra"], ["always", "Altid"], ["night", "Kun nat"]].map(([m, x]) => `<button data-m="${m}">${x}</button>`).join("")}</div>` : ""}`).join("")}</div>`).join("")}`);
+  const all = G.reduce((n, g) => n + g[1].length, 0) - 1; $("#s_logins").textContent = "Se"; $("#s_logins").className = "st see";
+  const count = () => { const n = $("#sheet").querySelectorAll(".st.ok").length; if ($("#gpT")) { $("#gpT").textContent = n === all ? "Alt er forbundet" : `${n} af ${all} er forbundet`; $("#gpB").style.width = (n / all) * 100 + "%"; } };
+  setTimeout(count, 1200);
+  const ok = (k, txt) => { const s = $("#s_" + k), c = $("#c_" + k); if (s) { s.className = "st ok"; s.innerHTML = ico("ok"); s.setAttribute("aria-label", "Forbundet"); count(); } if (c && txt) c.textContent = txt; }, bad = (k, txt) => { const s = $("#s_" + k), c = $("#c_" + k); if (s) { s.className = "st bad"; s.textContent = "Fejl"; } if (c && txt) c.textContent = txt; };
   const go = {
     lys: () => { closeSheet(); FnugLys.open("maerker"); }, aqara: openAqara, logins: openLogins, sms: openSmsSetup, health: () => connectHealth(), phone: () => phoneAccess(), cam: () => ($("#s_cam").classList.contains("ok") ? openCam() : openCamSetup()),
-    ifttt: () => openLogin("ifttt", null, "Find nøglen på ifttt.com/maker_webhooks under Documentation."),
-    mel: () => openLogin("melcloud", "/melcloud/status", "Samme login som i MELCloud-appen."), eco: () => openLogin("ecovacs", "/ecovacs/status", "Lav en <b>AK</b> (Access Key) på <b>open.ecovacs.com</b> under Service overview, og indsæt den her. Så skal Fnug aldrig kende dit Ecovacs-kodeord."),
-    anth: () => openLogin("anthbot", "/anthbot/status", "Tip: lav en ekstra Anthbot-konto, og del klipperne med den. Så bliver din egen app ikke logget ud. Landekoden er den, du vælger i Anthbot-appen."),
+    ifttt: GUIDES.ifttt, mel: GUIDES.mel, eco: GUIDES.eco, anth: GUIDES.anth,
   };
   tap("[data-c]", (b) => go[b.dataset.c]());
   const l = window.FnugLys && FnugLys.peek(); if (l && l.total) ok("lys", `${l.total} lys og stik`);
@@ -182,3 +184,90 @@ function setHjaelp() {
   openSheet(`${setHead("hjaelp")}<div class="card lst"><button id="sTest">${ico("play")}<span><b>Test alt</b><small>Ét tryk: SMS, lys, mail, browser og helbred</small></span>${ico("frem")}</button><button id="sDiag">${ico("hjaelp")}<span><b>Status og fejl</b><small>Hvad virker, og hvad har Fnug gjort</small></span>${ico("frem")}</button>${WB ? `<button id="sUpd">${ico("tlf")}<span><b>Ny app-version?</b><small>Se efter en opdatering</small></span>${ico("frem")}</button>` : ""}<button id="sSetup">${ico("net")}<span><b>Adresse og app-kode</b><small>Skift, hvor Fnug bor</small></span>${ico("frem")}</button></div>`);
   $("#sTest").onclick = openSelfTest; $("#sDiag").onclick = openDiag; $("#sSetup").onclick = openSetup; if ($("#sUpd")) $("#sUpd").onclick = () => checkAppUpdate(true);
 }
+
+/* ================= OPSÆTNING: ét trin ad gangen =================
+   steps: { h, p, go:[tekst, adresse], copy:[[navn, værdi]], fields:"tjeneste", test:"/sti", ok(r), run:[tekst, fn] }
+   Trinnet huskes, så man kan hoppe over i en anden app og komme tilbage til samme sted. */
+const openWeb = (u) => { try { window.open(u, window.Capacitor ? "_system" : "_blank", "noopener"); } catch { toast(u); } };
+const copyText = async (t) => { try { await navigator.clipboard.writeText(t); toast("Kopieret"); } catch { toast("Hold på teksten for at kopiere"); } };
+async function guide(id, title, steps, at) {
+  let i = Math.min(at ?? store.get("fnug.guide." + id, 0), steps.length - 1), creds = null;
+  const draw = async () => {
+    store.set("fnug.guide." + id, i); const x = steps[i], last = i === steps.length - 1;
+    if (x.fields && !creds) { try { creds = (await call("/creds", {})).services; } catch (e) { return toast(e.message); } }
+    const sv = x.fields && creds[x.fields];
+    openSheet(`<h3>${title}</h3>${steps.length > 1 ? `<div class="gd" aria-label="Trin ${i + 1} af ${steps.length}">${steps.map((_, n) => `<i${n <= i ? ' class="on"' : ""}></i>`).join("")}</div>` : ""}
+      <div class="gs"><h4>${x.h}</h4>${x.p ? `<p>${x.p}</p>` : ""}
+      ${sv && sv.set ? `<p class="gok">${ico("ok")}Login er gemt. Skriv nyt for at skifte.</p>` : ""}
+      ${(x.copy || []).map(([n, v]) => `<button class="gc" data-gc="${esc(v)}"><span><b>${esc(n)}</b><small>${esc(v)}</small></span>${ico("kopi")}</button>`).join("")}
+      ${sv ? Object.entries(sv.fields).map(([k, l]) => `<label>${esc(l)}</label><input data-cf="${k}" type="${/PASSWORD|SECRET|_KEY|_AK$/.test(k) ? "password" : /AREA$/.test(k) ? "number" : /EMAIL|USER$/.test(k) ? "email" : "text"}" autocomplete="off" autocapitalize="off" spellcheck="false"${/AREA$/.test(k) ? ' value="45"' : ""}>`).join("") : ""}
+      ${x.go ? `<button class="btn peach gb" data-go>${esc(x.go[0])}</button>` : ""}${x.run ? `<button class="btn peach gb" data-run>${esc(x.run[0])}</button>` : ""}<div id="gOut"></div></div>
+      ${x.fields ? `<p class="gl">Krypteres med det samme. Kan ikke ses igen.</p>` : ""}
+      <div class="rowb">${i ? `<button class="btn no" data-back>Tilbage</button>` : sv && sv.where === "app" ? `<button class="btn no" data-del>Slet login</button>` : ""}<button class="btn yes" data-next>${x.fields ? "Forbind" : last ? "Færdig" : x.next || "Videre"}</button></div>`);
+    tap("[data-gc]", (b) => copyText(b.dataset.gc)); tap("[data-go]", () => openWeb(x.go[1])); tap("[data-run]", (b) => x.run[1](b));
+    tap("[data-back]", () => { i--; draw(); });
+    tap("[data-del]", async (b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tryk igen"; return; } try { await call("/creds/delete", { service: x.fields }); toast("Login er slettet"); done(); } catch (e) { toast(e.message); } });
+    tap("[data-next]", async (b) => { if (x.fields) return save(b, x, sv); if (last) return done(); i++; draw(); });
+    $("#sheet").querySelectorAll("[data-cf]").forEach((n) => (n.onkeydown = (e) => { if (e.key === "Enter") $("#sheet [data-next]").click(); }));
+  };
+  const done = () => { store.set("fnug.guide." + id, 0); HUS.at = 0; openSettings("forbind"); };
+  const save = async (b, x, sv) => {
+    const f = {}; $("#sheet").querySelectorAll("[data-cf]").forEach((n) => { if (n.value.trim()) f[n.dataset.cf] = n.value.trim(); });
+    if (!Object.keys(f).filter((k) => !/AREA$/.test(k)).length) { if (sv.set && x.after) return x.after(); $("#gOut").innerHTML = `<p class="gbad">Udfyld felterne først</p>`; const n = $("#sheet [data-cf]"); return n && n.focus(); }
+    b.disabled = true; b.textContent = "Forbinder…";
+    try {
+      await call("/creds/save", { service: x.fields, fields: f });
+      const r = x.test ? await call(x.test, {}).catch((e) => ({ error: e.message })) : {};
+      if (r.error) { $("#gOut").innerHTML = `<p class="gbad">${esc(r.error)}</p>`; b.disabled = false; b.textContent = "Prøv igen"; return; }
+      store.set("fnug.guide." + id, 0); HUS.at = 0;
+      if (x.after) return x.after();
+      openSheet(`<div class="gdone"><span>${ico("ok")}</span><h3>${title} er forbundet</h3><p>${esc((x.ok ? x.ok(r) : r.text) || "Alt er klar.")}</p><button class="btn yes" data-end>Færdig</button></div>`);
+      tap("[data-end]", () => (x.end ? (closeSheet(), x.end()) : done()));
+    } catch (e) { toast(e.message); b.disabled = false; b.textContent = "Forbind"; }
+  };
+  draw();
+}
+const play = (pkg) => "https://play.google.com/store/apps/details?id=" + pkg;
+const GUIDES = {
+  mel: () => guide("mel", "Varmepumpe", [{ h: "Log ind med MELCloud", p: "Brug samme mail og kode som i MELCloud-appen.", fields: "melcloud", test: "/melcloud/status" }]),
+  anth: () => guide("anth", "Plæneklipper", [{ h: "Lav en ekstra konto", p: "Opret en ny konto i Anthbot-appen, og del klipperne med den. Så bliver din egen app ikke logget ud, når Fnug er på." }, { h: "Log ind med den nye konto", p: "Landekoden er den, du valgte i Anthbot-appen. Danmark er 45, Færøerne er 298.", fields: "anthbot", test: "/anthbot/status" }]),
+  eco: () => guide("eco", "Robotstøvsuger", [{ h: "Hent en nøgle hos Ecovacs", p: "Log ind, og vælg <b>Service overview</b>. Lav en <b>AK</b> (Access Key), og kopiér den. Så kender Fnug aldrig dit kodeord.", go: ["Åbn Ecovacs", "https://open.ecovacs.com"] }, { h: "Sæt nøglen ind", fields: "ecovacs", test: "/ecovacs/status", ok: (r) => (r.robots || []).map((x) => x.name).join(", ") }]),
+  ifttt: () => guide("ifttt", "IFTTT", [{ h: "Find din nøgle", p: "Tryk på <b>Documentation</b>. Nøglen står øverst på siden.", go: ["Åbn IFTTT", "https://ifttt.com/maker_webhooks"] }, { h: "Sæt nøglen ind", fields: "ifttt" }]),
+  tuya: () => guide("tuya", "Spectrum, LDV og Nedis", [
+    { h: "Flyt pærerne til Smart Life", p: "Alle tre mærker virker i den samme app. Tilføj dem der, som du gjorde første gang.", go: ["Åbn Smart Life", play("com.tuya.smartlife")], next: "Pærerne er flyttet" },
+    { h: "Lav en gratis konto hos Tuya", p: "Det er firmaet bag Smart Life. Gør det helst på en computer.", go: ["Åbn Tuya", "https://platform.tuya.com"] },
+    { h: "Lav et projekt", p: "Vælg <b>Cloud</b> og <b>Create Cloud Project</b>. Vælg <b>Smart Home</b> og datacenter <b>Central Europe</b>. Sig ja til de tjenester, den foreslår." },
+    { h: "Kobl Smart Life på", p: "I projektet: <b>Devices</b>, <b>Link App Account</b>, <b>Add App Account</b>. Scan koden med Smart Life under <b>Mig</b>, øverst til højre." },
+    { h: "Sæt nøglerne ind", p: "De står på projektets forside, <b>Overview</b>.", fields: "tuya", test: "/tuya/status", end: () => FnugLys.open("rum") }]),
+  ewe: () => guide("ewe", "eWeLink", [
+    { h: "Lav en udvikler-konto", p: "Det er gratis. Det kan tage 1 til 2 hverdage at få den godkendt.", go: ["Åbn eWeLink", "https://dev.ewelink.cc"], next: "Den er godkendt" },
+    { h: "Lav en app", p: "Kald den Fnug. Sæt denne adresse ind som <b>Redirect URL</b>.", copy: [["Redirect URL", cfg.url.replace(/\/+$/, "") + "/auth/ewelink/callback"]] },
+    { h: "Sæt nøglerne ind", p: "Bagefter logger du ind på eWeLinks egen side.", fields: "ewelink", after: () => connect("ewelink") }]),
+};
+
+/* ================= HIV NED FOR AT OPDATERE =================
+   Lytter kun (passivt), så almindelig rulning er lige så glat som før. */
+function pullRefresh(el, host, run) {
+  const tag = document.createElement("div"); tag.className = "pull"; tag.setAttribute("role", "status"); tag.innerHTML = `<img src="fnug3d/happy_base.webp" alt=""><span></span>`; host.appendChild(tag);
+  const GO = 74; let x0 = 0, y0 = 0, d = 0, on = false, busy = false;
+  const put = (y, t) => { tag.style.transform = `translate(-50%, ${y - 62}px)`; tag.style.opacity = Math.min(1, y / 40); if (t !== undefined) tag.lastChild.textContent = t; };
+  const home = () => { tag.classList.remove("hold", "bob"); put(0); on = false; d = 0; };
+  el.addEventListener("touchstart", (e) => { on = !busy && e.touches.length === 1 && el.scrollTop <= 0; d = 0; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener("touchmove", (e) => {
+    if (!on) return; const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    if (el.scrollTop > 0 || dy < -4 || (!d && Math.abs(dx) > Math.max(12, dy)) || document.querySelector(".ghost,.rm.drag")) return home(); // man ruller, dæmper eller flytter noget
+    if (dy < 12) return; d = Math.min(96, (dy - 12) * .5); tag.classList.add("hold"); put(d, d >= GO * .8 ? "Slip for at opdatere" : "Hiv ned");
+  }, { passive: true });
+  const end = async (e) => {
+    if (!on) return; on = false; tag.classList.remove("hold"); if (e.type !== "touchend" || d < GO * .8) return home();
+    busy = true; tag.classList.add("bob"); put(70, "Opdaterer…"); try { navigator.vibrate && navigator.vibrate(12); } catch {}
+    const t = Date.now(); try { await run(); } catch (x) { toast(x.message); } await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - t)))); busy = false; home();
+  };
+  el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
+}
+addEventListener("DOMContentLoaded", () => {
+  const host = document.querySelector(".views"), at = (id, run) => pullRefresh(document.querySelector("#" + id), host, run);
+  at("vToday", () => loadToday()); at("vMere", async () => { await loadToday(true); renderMere(); });
+  at("vHusk", () => ($("#shopPane").style.display === "none" ? loadReminders() : loadShop()));
+  at("vHuset", async () => { FnugLys.stale(); await Promise.all([loadHus(true), loadToday(true)]); renderHus(); });
+});

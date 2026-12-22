@@ -22,12 +22,12 @@ Fnug består af **tre dele**: appen på telefonen, en lille server i Cloudflare 
 |---|---|
 | `index.html` | Hele appen (I dag, Husk, Chat, Indstillinger, Systemstatus). Ét HTML-dokument. |
 | `fig.js` | De animerede træningsfigurer (fra MadBasen) i Fnugs farver. |
-| `sider.js` | Siderne **Huset** (lys, rutiner, varmepumpe, støvsuger, klipper, kamera, tv, strøm) og **Mere** + indstillinger i seks korte dele. Ikoner ligger i `ICO`. Bundmenuen er I dag, Husk, Fnug, Huset, Mere. Huset henter `/home` og styrer med `/home/do`. |
+| `sider.js` | Siderne **Huset** (lys, rutiner, varmepumpe, støvsuger, klipper, kamera, tv, strøm) og **Mere** + indstillinger i seks korte dele. Ikoner ligger i `ICO`. Bundmenuen er I dag, Husk, Fnug, Huset, Mere. Huset henter `/home` og styrer med `/home/do`. Opsætning af forbindelser er trin-guides (`GUIDES`): ét trin pr. skærm, og trinnet huskes. |
 | `lys.js` + `saira.woff2` | Lys-siden: rum med skydere og træk-og-slip, faste tider på et døgn, regler man klikker sammen, og "Vi er væk" med huset. Eget interface, åbnes med `FnugLys.open("rum" / "auto" / "vaek")` eller `#lys` / `#tryg`. Skrifttypen Saira er fri (SIL OFL 1.1). |
 | `sw.js` | Service worker: offline-skal, push-beskeder, henter altid nyeste HTML. |
 | `worker.js` | Serveren: login (OAuth), Gmail, kalender, AI-chat med værktøjer, godkendelser. |
 | `extras.mjs` | Husk-liste, elpriser, Growatt, bil, push, GitHub, sprog og alle baggrundsjob. |
-| `groups.mjs` | Alle lys og stik samlet (Govee, Aqara, Tuya, eWeLink) og Lasses rum. `setMany` styrer mange på én gang. |
+| `groups.mjs` | Alle lys og stik samlet (Govee, Aqara, Tuya, eWeLink) og Lasses rum. `setMany` styrer mange på én gang. Egne navne i KV `devnames`; ens navne får et nummer. |
 | `lysplan.mjs` | Lys på faste tider ("Stuen fra solnedgang til 22:30"). Kører hvert 5. minut. |
 | `tryghed.mjs` | "Vi er væk": laver en ny, naturlig aften hver dag ud fra datoen. Appen viser præcis det samme som serveren gør – samme fil. |
 | `sol.mjs` | Husets eget ur og sol (huset kan ligge i en anden tidszone end `TIMEZONE`). |

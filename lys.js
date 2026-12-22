@@ -1,5 +1,5 @@
 /* 💡 Lys-siden: rum, automatik og "vi er væk". Eget interface oven på Fnug (vanilla JS).
-   Bruger call(), esc(), toast(), rtLoad(), rtSave(), editRoutine(), openLogin(), connect() fra index.html.
+   Bruger call(), esc(), toast(), rtLoad(), rtSave(), editRoutine(), connect() fra index.html og GUIDES fra sider.js.
    Alt kan gøres ved at trække – og alt kan også gøres med almindelige tryk. */
 (() => {
 "use strict";
@@ -16,7 +16,7 @@ const CSS = `
 .ly-top .rb{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto}.ly-top .rb:active{background:#ffffff14}
 .ly-top h2{flex:1;margin:0;min-width:0;font-weight:600;font-size:22px;line-height:1.1}.ly-top h2 small{display:block;font-weight:450;font-size:14px;color:var(--dim);margin-top:3px}
 .ly-main{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 14px 28px;overscroll-behavior:contain;scrollbar-width:none}.ly-main::-webkit-scrollbar{display:none}
-.ly-tabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);margin:0 14px calc(12px + env(safe-area-inset-bottom));background:#0A102699;border-radius:20px;padding:5px}
+.ly-pull{position:relative;height:0;z-index:6}.ly-pull .pull{background:#EEF2FF;color:#0D1530}.ly-tabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);margin:0 14px calc(12px + env(safe-area-inset-bottom));background:#0A102699;border-radius:20px;padding:5px}
 .ly-tabs button{position:relative;z-index:1;height:50px;border-radius:15px;color:var(--dim);font-weight:600;font-size:15px;transition:color .2s}.ly-tabs button[aria-selected=true]{color:var(--ink)}
 .ly-tabs i{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/3);border-radius:15px;background:var(--n2);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
 .ly h3{font-weight:600;font-size:18px;margin:26px 2px 4px}.ly h3:first-child{margin-top:6px}.ly .nt2{color:var(--dim);font-size:15px;margin:0 2px 12px;max-width:44ch}
@@ -34,17 +34,19 @@ const CSS = `
 .rm.lit.dimmable .rm-fill::after{opacity:1}.rm.drag .rm-fill{transition:none}
 .rm-ic{position:relative;color:var(--dim);transition:color .3s}.rm.lit .rm-ic{color:var(--glow)}
 .rm-tx{position:relative;flex:1;min-width:0}.rm-tx b{display:block;font-weight:600;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rm-tx small{color:var(--dim);font-size:14px}.rm.lit .rm-tx small{color:var(--pale)}
-.rm-pct{position:relative;font-weight:300;font-size:30px;font-variant-numeric:tabular-nums}.rm-pct sup{font-size:.5em;font-weight:500;margin-left:2px;vertical-align:.7em}
+.rm-pct{position:relative;font-weight:300;font-size:30px;font-variant-numeric:tabular-nums}.rm-pct{opacity:0;transition:opacity .15s;text-shadow:0 1px 10px #0009}.rm.drag .rm-pct{opacity:1}.rm-pct sup{font-size:.5em;font-weight:500;margin-left:2px;vertical-align:.7em}
 .rm-more{position:relative;width:44px;height:60px;display:grid;place-items:center;color:var(--dim)}
 .lamps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 4px;padding:8px 8px 14px}
 .lamps:empty::after{content:"Træk en lampe herind";grid-column:1/-1;color:var(--dim);text-align:center;padding:14px;border:1.5px dashed var(--line);border-radius:16px;margin:0 6px;font-size:15px}
 .lp{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;touch-action:pan-y}
 .lp i{position:relative;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;color:var(--dim);background:#0D153099;box-shadow:inset 0 0 0 1.5px var(--line);transition:background .3s,box-shadow .3s,color .3s,transform .16s}
 .lp.on i{color:#3B2408;background:radial-gradient(circle at 50% 42%,#E9A24B,#C97F33);box-shadow:0 0 calc(10px + var(--l)*26px) rgba(255,190,100,calc(.25 + var(--l)*.55))}.lp i::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 38%,#FFF6E4,#FFCB7A 62%,#F5AE4E);opacity:0;transition:opacity .3s}.lp.on i::before{opacity:var(--l)}.lp i .i{position:relative}
-.lp:active i{transform:scale(.93)}.lp span{max-width:100%;font-size:13px;letter-spacing:-.012em;line-height:1.2;hyphens:auto;text-align:center;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lp.on span{color:var(--ink)}
+.lp:active i{transform:scale(.93)}.lp span{max-width:100%;font-size:13px;letter-spacing:-.012em;line-height:1.2;text-align:center;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lp.on span{color:var(--ink)}
 .lp.gone i{box-shadow:inset 0 0 0 1.5px #E88A8A88;opacity:.6}.lp.gone span::after{content:" svarer ikke";color:#F0A3A3}.lp.home i{box-shadow:inset 0 0 0 1.5px var(--line)}.lp.home span{-webkit-line-clamp:3;white-space:pre-line}.lp.home span::after{content:"\\Akun hjemme";color:var(--dim)}.lp.busy i{animation:lyb 1s infinite alternate}@keyframes lyb{to{opacity:.55}}
 .lp.lift i,.rm.lift{opacity:.25}
 .ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;will-change:transform}.ghost .lp i{width:66px;height:66px;box-shadow:0 14px 34px #0009,0 0 26px #7FD6C277}.ghost .rm{width:300px;box-shadow:0 20px 44px #000A,0 0 0 2px var(--mint);background:#1B2850}.ghost .chip2{box-shadow:0 14px 34px #0009,0 0 0 2px var(--mint);background:#22305C!important}
+.offl{margin:16px 0 14px;border-radius:26px;background:#0A102677;box-shadow:0 0 0 1px var(--line);padding:0 16px}.offl summary{display:flex;align-items:center;gap:12px;min-height:66px;cursor:pointer;list-style:none}.offl summary::-webkit-details-marker{display:none}.offl summary span{flex:1}.offl b{display:block;font-weight:600}.offl small{color:var(--dim);font-size:14px}.offl summary .i{color:var(--dim);transition:transform .2s}.offl[open] summary small{display:none}.offl[open] summary .i{transform:rotate(180deg)}
+.offl>button:not(.big2){display:flex;align-items:center;gap:14px;width:100%;min-height:56px;text-align:left;border-top:1px solid var(--line);color:var(--dim)}.offl>button b{color:var(--ink)}.offl .nt2{margin:14px 0}.offl .big2{margin-bottom:16px}.chip2.mute{opacity:.5}
 .drops{position:absolute;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:12;display:grid;grid-template-columns:1fr 1fr;gap:10px;transform:translateY(140%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
 .drops.show{transform:none}.drops div{height:66px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;background:#1B2850;border:1.5px dashed #7FD6C299}.drops div.over{background:#2C6D62;border-style:solid}
 .big2{width:100%;min-height:54px;border-radius:20px!important;font-weight:600!important;background:var(--n2)!important}.big2.go{background:var(--mint)!important;color:#0C2A25!important}.big2.warm{background:linear-gradient(90deg,#FFB65A,#FFD699)!important;color:#38230A!important}
@@ -63,7 +65,7 @@ const CSS = `
 .day{position:relative;border-radius:26px;overflow:hidden;box-shadow:0 0 0 1px var(--line);background:#0A102688;padding-bottom:10px;transition:box-shadow .2s}
 .sky{position:relative;height:74px}.sky b{position:absolute;bottom:6px;transform:translateX(-50%);font-weight:500;font-size:13px;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #0008}.sky b:first-of-type{transform:none;left:10px!important}.sky b:last-of-type{transform:none;left:auto!important;right:10px}
 .sky u{position:absolute;top:8px;transform:translateX(-50%);text-decoration:none;color:#FFE1B0;display:grid;justify-items:center;font-size:12px;font-weight:550}.sky u .i{width:20px!important;height:20px!important}
-.now{position:absolute;top:0;bottom:10px;z-index:0;width:2px;background:#7FD6C288;pointer-events:none}.now::before{content:"";position:absolute;top:0;left:-4px;width:10px;height:10px;border-radius:50%;background:var(--mint)}
+.lynow{position:absolute;top:0;bottom:10px;z-index:0;width:2px;background:#7FD6C288;pointer-events:none}.lynow::before{content:"";position:absolute;top:0;left:-4px;width:10px;height:10px;border-radius:50%;background:var(--mint)}
 .pl{position:relative;z-index:1;padding:12px 0 2px}.pl-t{position:relative;height:44px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 12.5%)}
 .pl-b{position:absolute;top:0;bottom:0;border-radius:15px;background:linear-gradient(90deg,#FFB65A,#FFD699);color:#38230A;display:flex;align-items:center;justify-content:center;min-width:26px;touch-action:none;box-shadow:0 0 22px -4px #FFC56E99;overflow:visible;cursor:grab;font-weight:600;font-size:14px;white-space:nowrap}
 .pl.off .pl-b{background:#3A4A7E;color:var(--ink);box-shadow:none}.pl-b span{overflow:hidden;text-overflow:ellipsis;padding:0 13px}.pl-b s{position:absolute;top:-6px;bottom:-6px;width:30px;text-decoration:none;touch-action:none;cursor:ew-resize}.pl-b s::after{content:"";position:absolute;top:18px;bottom:18px;width:3px;border-radius:3px;background:#38230A99}.pl.off s::after{background:#EEF2FF99!important}
@@ -81,7 +83,7 @@ const CSS = `
 .hse .play{position:absolute;right:16px;top:14px;width:52px;height:52px;border-radius:50%;background:#EEF2FF!important;color:#0D1530!important;display:grid;place-items:center}
 .hus .w{transition:fill-opacity .35s}
 .scr{position:relative;padding:12px 0 4px;touch-action:pan-y;cursor:ew-resize}.la{position:relative;height:26px;display:flex;align-items:center}.la span{width:96px;flex:0 0 auto;font-size:14px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:8px}.la div{position:relative;flex:1;height:10px;border-radius:5px;background:#0A1026AA}.la div i{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--glow)}
-.cur{position:absolute;top:4px;bottom:20px;width:3px;margin-left:-1.5px;border-radius:3px;background:#fff;box-shadow:0 0 12px #fff9;z-index:3;pointer-events:none}.cur::before{content:"";position:absolute;top:-8px;left:-9px;width:21px;height:21px;border-radius:50%;background:#fff}
+.lycur{position:absolute;top:4px;bottom:20px;width:3px;margin-left:-1.5px;border-radius:3px;background:#fff;box-shadow:0 0 12px #fff9;z-index:3;pointer-events:none}.lycur::before{content:"";position:absolute;top:-8px;left:-9px;width:21px;height:21px;border-radius:50%;background:#fff}
 .axis{display:flex;justify-content:space-between;margin-left:96px;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums;padding-top:4px}
 .seg3{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#0A102699;border-radius:18px;padding:4px;margin:6px 0}.seg3 button{min-height:46px;border-radius:14px;font-weight:600;color:var(--dim)}.seg3 button[aria-pressed=true]{background:var(--n2);color:var(--ink)}
 .st8{border-radius:26px;padding:16px;margin:14px 0 6px;background:var(--n1);box-shadow:0 0 0 1px var(--line)}.st8.on{background:linear-gradient(135deg,#1F5A50,#1A3F4E);box-shadow:0 0 0 1px #7FD6C266,0 14px 40px -16px #7FD6C299}.st8 b{font-weight:600;font-size:19px;display:block}.st8 p{margin:2px 0 14px;color:var(--dim);font-size:15px}.st8.on p{color:#CDEFE7}
@@ -91,7 +93,7 @@ const CSS = `
 .pn{width:100%;max-height:88%;overflow-y:auto;background:#15204A;border-radius:28px 28px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);scrollbar-width:none}.pn-bg.show .pn{transform:none}
 .pn h4{margin:0 50px 12px 0;font-weight:600;font-size:22px;line-height:1.2}.pn>.x2{position:absolute;right:14px;top:auto;margin-top:-6px}.pn label{display:block;color:var(--dim);margin:18px 0 8px;font-size:15px}
 .pn input[type=text]{width:100%;height:54px;border-radius:18px;border:0;background:#0A1026AA;box-shadow:inset 0 0 0 1.5px var(--line);padding:0 16px;font-size:18px;outline:none}.pn input[type=text]:focus{box-shadow:inset 0 0 0 2px var(--mint)}
-.step{display:flex;align-items:center;gap:6px}.step b{flex:1;text-align:center;font-weight:400;font-size:26px;font-variant-numeric:tabular-nums}.step button{width:52px;height:52px;border-radius:18px;background:var(--n2);display:grid;place-items:center}.dys{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.dys .chip2{padding:0!important;justify-content:center}.wr{display:flex;gap:10px;align-items:center;margin-bottom:10px}.wr input{flex:1;min-width:0}.fil{display:grid!important;place-items:center;color:var(--ink)!important;margin:0!important;font-size:16px!important;cursor:pointer}.fil input{position:absolute;opacity:0;width:1px;height:1px}.fil:focus-within{outline:2px solid var(--mint);outline-offset:3px}.act2{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:22px}.act2 .big2{padding:0 20px}
+.step{display:flex;align-items:center;gap:6px}.step b{flex:1;text-align:center;font-weight:400;font-size:26px;font-variant-numeric:tabular-nums}.step button{width:52px;height:52px;border-radius:18px;background:var(--n2);display:grid;place-items:center}.dys{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.dys .chip2{padding:0!important;justify-content:center}.mo{border-top:1px solid var(--line)}.mo summary{display:flex;align-items:center;gap:12px;min-height:66px;cursor:pointer;list-style:none}.mo summary::-webkit-details-marker{display:none}.mo summary span{flex:1}.mo b{display:block;font-weight:600}.mo small{color:var(--dim);font-size:14px}.mo .i{color:var(--dim);transition:transform .2s}.mo[open] summary .i{transform:rotate(180deg)}.mo .big2{margin-bottom:16px!important}.mo:first-of-type{margin-top:16px}.wr{display:flex;gap:10px;align-items:center;margin-bottom:10px}.wr input{flex:1;min-width:0}.fil{display:grid!important;place-items:center;color:var(--ink)!important;margin:0!important;font-size:16px!important;cursor:pointer}.fil input{position:absolute;opacity:0;width:1px;height:1px}.fil:focus-within{outline:2px solid var(--mint);outline-offset:3px}.act2{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:22px}.pn>.act2:last-child{position:sticky;bottom:0;margin:22px -18px calc(-22px - env(safe-area-inset-bottom));padding:14px 18px calc(18px + env(safe-area-inset-bottom));background:linear-gradient(#15204A00,#15204A 22%);z-index:2}.act2 .big2{padding:0 20px}
 @media (min-width:480px){.lamps{grid-template-columns:repeat(5,1fr)}}
 @media (prefers-reduced-motion:reduce){.ly *,.ly{animation:none!important;transition:none!important}}
 `;
@@ -106,7 +108,7 @@ const P = {
   bad: "M4 12h16v2a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM7 12V6a2 2 0 0 1 4 0M8 19l-1 2M16 19l1 2", gang: "M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18M14 12h.01", kontor: "M4 5h16v10H4zM9 20h6M12 15v5",
   ude: "M12 21v-6M12 15c-4 0-6-2.4-6-5.4C6 6 9 3 12 3s6 3 6 6.6c0 3-2 5.4-6 5.4zM8 21h8", andet: "M4 11l8-7 8 7v9H4zM10 20v-5h4v5",
   home_enter: "M4 11l8-7 8 7v9H4zM9 14l2.2 2.2L15.5 12", home_leave: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9", cam: "M4 8h11v8H4zM15 11l5-3v8l-5-3", rain: "M7 15a4 4 0 0 1 .5-8A5 5 0 0 1 17 8.5 3.3 3.3 0 0 1 17 15zM8 18l-1 2M12 18l-1 2M16 18l-1 2", cheap: "M13 3L6 13h5l-1 8 7-10h-5z", time: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
-  scene: "M12 4l1.8 4.7L18.5 10l-4.7 1.8L12 16.5l-1.8-4.7L5.5 10l4.7-1.3zM18 16l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z", play: "M8 5l11 7-11 7z", pause: "M8 5v14M16 5v14", gear: "M4 7h9M17 7h3M4 17h3M11 17h9M15 9.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4zM9 19.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z",
+  down: "M6 9l6 6 6-6", scene: "M12 4l1.8 4.7L18.5 10l-4.7 1.8L12 16.5l-1.8-4.7L5.5 10l4.7-1.3zM18 16l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z", play: "M8 5l11 7-11 7z", pause: "M8 5v14M16 5v14", gear: "M4 7h9M17 7h3M4 17h3M11 17h9M15 9.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4zM9 19.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z",
 };
 const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || P.bulb}"/></svg>`;
 const TYPES = [["stue", "Stue"], ["koekken", "Køkken"], ["sove", "Soveværelse"], ["boern", "Børn"], ["bad", "Bad"], ["gang", "Entré"], ["kontor", "Kontor"], ["ude", "Ude"], ["andet", "Andet"]];
@@ -125,7 +127,8 @@ const mins = (t) => { const [h, m] = String(t).split(":").map(Number); return h 
 const cacheGet = () => { try { return JSON.parse(localStorage.getItem("fnug.lys") || "null"); } catch { return null; } };
 const cachePut = () => { try { localStorage.setItem("fnug.lys", JSON.stringify({ items: S.items, groups: S.groups, plans: S.plans, tryg: S.tryg, sims: S.sims, clock: S.clock, scenes: S.scenes })); } catch {} };
 const byKey = (k) => S.items.find((d) => d.key === k);
-const lampsOf = (g) => g.members.map(byKey).filter(Boolean);
+const lampsOf = (g) => g.members.map(byKey).filter(Boolean), live = (l) => l.filter((d) => d.online !== false); // de tavse bor for sig selv nederst
+const lampIc = (d) => ((d.plug || d.kind === "aqara") && !/light|lys|lamp|pære|bulb|\bled\b/i.test(d.name) ? "plug" : "bulb");
 const level = (d) => (d.on ? (d.dim ? clamp((d.bri || 100) / 100, .02, 1) : 1) : 0);
 const roomLevel = (list) => { const on = list.filter((d) => d.on); return on.length ? on.reduce((a, d) => a + level(d), 0) / on.length : 0; };
 const err = (e) => toast(e && e.message ? e.message : "Det lykkedes ikke. Prøv igen.");
@@ -190,10 +193,10 @@ const toggleRoom = (list, name) => setLamps(list, { on: !list.some((d) => d.on) 
 /* ---- Visning ---- */
 const TABS = [["rum", "Rum"], ["auto", "Automatik"], ["vaek", "Vi er væk"]];
 function status() {
-  const on = S.items.filter((d) => d.on).length;
+  const l = live(S.items), on = l.filter((d) => d.on).length;
   if (loading && !S.items.length) return "Finder dine lamper…";
   if (!S.items.length) return "Ingen lamper endnu";
-  return on ? `${on} af ${S.items.length} tændt` : "Alt er slukket";
+  return on ? `${on} af ${l.length} tændt` : l.length ? "Alt er slukket" : "Ingen lamper svarer";
 }
 function render() {
   if (!root || root.hidden || held) return;
@@ -204,21 +207,24 @@ function render() {
   main.innerHTML = tab === "rum" ? roomsHtml() : tab === "auto" ? autoHtml() : awayHtml();
   main.scrollTop = y; if (tab === "vaek") paintHouse();
 }
-const lampHtml = (d) => `<button class="lp${d.on ? " on" : ""}${d.online === false ? (d.local ? " gone home" : " gone") : ""}${d.busy ? " busy" : ""}" data-l="${esc(d.key)}" style="--l:${level(d)}" aria-pressed="${!!d.on}" aria-label="${esc(d.name)}${d.on ? ", tændt" : ", slukket"}"><i>${ic(d.plug || (d.kind === "aqara") ? "plug" : "bulb")}</i><span>${esc(d.name)}</span></button>`;
-function roomBar(g, list) {
+const lampHtml = (d) => `<button class="lp${d.on ? " on" : ""}${d.online === false ? (d.local ? " gone home" : " gone") : ""}${d.busy ? " busy" : ""}" data-l="${esc(d.key)}" style="--l:${level(d)}" aria-pressed="${!!d.on}" aria-label="${esc(d.name)}${d.on ? ", tændt" : ", slukket"}"><i>${ic(lampIc(d))}</i><span>${esc(d.name)}</span></button>`;
+function roomBar(g, list, mute) {
   const b = roomLevel(list), n = list.filter((d) => d.on).length, dim = list.some((d) => d.dim);
   return `<div class="rm-bar" role="slider" tabindex="0" aria-label="Lys i ${esc(g.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(b * 100)}"><i class="rm-fill"></i><span class="rm-ic">${ic(g.type || "andet")}</span>
-    <span class="rm-tx"><b>${esc(g.name)}</b><small>${roomText(list, n)}</small></span><span class="rm-pct">${dim && n ? Math.round(b * 100) + "<sup>%</sup>" : ""}</span><button class="rm-more" data-room="${esc(g.id)}" aria-label="Ret ${esc(g.name)}">${ic("more")}</button></div>`;
+    <span class="rm-tx"><b>${esc(g.name)}</b><small>${mute ? "Lamperne svarer ikke lige nu" : roomText(list, n)}</small></span><span class="rm-pct">${dim && n ? Math.round(b * 100) + "<sup>%</sup>" : ""}</span><button class="rm-more" data-room="${esc(g.id)}" aria-label="Ret ${esc(g.name)}">${ic("more")}</button></div>`;
 }
-const roomText = (list, n) => (!list.length ? "Tomt rum" : !n ? "Slukket" : n === list.length ? "Alt er tændt" : `${n} af ${list.length} tændt`);
+const roomText = (list, n) => (!list.length ? "Tomt rum" : !n ? "Slukket" : (n === list.length ? "Alt er tændt" : `${n} af ${list.length} tændt`) + (list.some((d) => d.dim) ? `, ${Math.round(roomLevel(list) * 100)} %` : ""));
+const BRANDS = { govee: "Govee", aqara: "Aqara", tuya: "Smart Life", ewe: "eWeLink", wiz: "WiZ" }; let offOpen = false;
 function roomsHtml() {
-  const used = new Set(S.groups.flatMap((g) => g.members)), rest = S.items.filter((d) => !used.has(d.key));
+  const used = new Set(S.groups.flatMap((g) => g.members)), rest = live(S.items).filter((d) => !used.has(d.key)), gone = S.items.filter((d) => d.online === false).sort((a, b) => a.name.localeCompare(b.name, "da", { numeric: true }));
   let h = "";
   if (!S.items.length && !loading) return `<h3>Forbind dine lamper</h3><p class="nt2">Når et mærke er forbundet, dukker lamperne op her af sig selv.</p>${(S.errors || []).map((e) => `<p class="nt2">${esc(e)}</p>`).join("")}<button class="big2 go" data-do="brands">Vælg mærke</button>`;
-  if (!S.groups.length && S.items.length) h += `<div class="st8"><b>Skal jeg lave rum for dig?</b><p>Jeg ser på lampernes navne og samler dem. Du kan altid flytte rundt bagefter.</p><button class="big2 warm" data-do="guess">Lav rum</button></div>`;
+  const plan = S.groups.length ? new Map() : roomPlan();
+  if (!S.groups.length && S.items.length) h += `<div class="st8"><b>Skal jeg lave rum for dig?</b><p>${plan.size ? `Jeg foreslår ${[...plan.keys()].join(", ").replace(/, ([^,]*)$/, " og $1")}. ` : ""}Du kan altid flytte rundt bagefter.</p><button class="big2 warm" data-do="guess">Lav rum</button></div>`;
   else if (!localStorage.getItem("fnug.lys.tip") && S.items.length) h += `<div class="lytip"><p class="nt2">Træk hen over et rum for at dæmpe. Hold på en lampe for at flytte den.</p><button class="lnk2" data-do="tip">Forstået</button></div>`;
-  for (const g of S.groups) { const l = lampsOf(g); h += `<section class="rm${l.some((d) => d.on) ? " lit" : ""}${l.some((d) => d.dim) ? " dimmable" : ""}" data-g="${esc(g.id)}" style="--b:${roomLevel(l)}">${roomBar(g, l)}<div class="lamps">${l.map(lampHtml).join("")}</div></section>`; }
+  for (const g of S.groups) { const every = lampsOf(g), l = live(every), mute = every.length && !l.length; h += `<section class="rm${l.some((d) => d.on) ? " lit" : ""}${l.some((d) => d.dim) ? " dimmable" : ""}" data-g="${esc(g.id)}" style="--b:${roomLevel(l)}">${roomBar(g, l, mute)}${mute ? "" : `<div class="lamps">${l.map(lampHtml).join("")}</div>`}</section>`; }
   if (rest.length) h += `<h3>${S.groups.length ? "Uden rum" : "Dine lamper"}</h3>${S.groups.length ? `<p class="nt2">Hold på en lampe, og træk den op i et rum.</p>` : ""}<section class="rm" data-g=""><div class="lamps" style="padding-top:16px">${rest.map(lampHtml).join("")}</div></section>`;
+  if (gone.length) h += `<details class="offl"${offOpen ? " open" : ""}><summary><span><b>${gone.length} svarer ikke</b><small>Tryk for at se dem</small></span>${ic("down")}</summary>${gone.map((d) => { const g = S.groups.find((x) => x.members.includes(d.key)); return `<button data-off="${esc(d.key)}">${ic(lampIc(d))}<span><b>${esc(d.name)}</b><small>${[d.local ? "Kun på wi-fi hjemme" : BRANDS[d.kind] || "", g ? g.name : d.room || ""].filter(Boolean).map(esc).join(", ")}</small></span></button>`; }).join("")}<p class="nt2">Tjek, om de har strøm og wi-fi. De flytter selv op igen, når de svarer.</p><button class="big2" data-do="again">Prøv igen</button></details>`;
   if (S.scenes.length) h += `<h3>Scener</h3><div class="chips2">${S.scenes.map((s, i) => `<button class="chip2" data-scene="${i}">${ic("scene")}${esc(s.name)}</button>`).join("")}</div>`;
   if (S.items.length) h += `<button class="big2" data-do="newroom" style="margin-top:18px">Nyt rum</button>`;
   return h;
@@ -228,7 +234,7 @@ function paint() { // kun tal og lys – elementerne bliver stående, så finger
   if (!S.tryg.on) $1(".ly-top small").textContent = status();
   if (tab !== "rum") return;
   $$1(".lp", main).forEach((el) => { const d = byKey(el.dataset.l); if (!d) return; el.classList.toggle("on", !!d.on); el.classList.toggle("busy", !!d.busy); el.style.setProperty("--l", level(d)); el.setAttribute("aria-pressed", String(!!d.on)); });
-  $$1(".rm[data-g]", main).forEach((el) => { const g = S.groups.find((x) => x.id === el.dataset.g); if (!g) return; const l = lampsOf(g), n = l.filter((d) => d.on).length, b = roomLevel(l), dim = l.some((d) => d.dim);
+  $$1(".rm[data-g]", main).forEach((el) => { const g = S.groups.find((x) => x.id === el.dataset.g); if (!g) return; const l = live(lampsOf(g)); if (!l.length) return; const n = l.filter((d) => d.on).length, b = roomLevel(l), dim = l.some((d) => d.dim);
     el.classList.toggle("lit", n > 0); el.style.setProperty("--b", b); $1("small", el).textContent = roomText(l, n); $1(".rm-pct", el).innerHTML = dim && n ? Math.round(b * 100) + "<sup>%</sup>" : ""; $1(".rm-bar", el).setAttribute("aria-valuenow", Math.round(b * 100)); });
 }
 
@@ -250,7 +256,7 @@ function autoHtml() {
   const mine = rules.map((r, i) => [r, i]).filter(([r]) => r.steps.some((x) => ["lights_off", "group", "scene"].includes(x.t)));
   return `<h3>Lys på faste tider</h3><p class="nt2">${S.groups.length ? "Træk et rum ned på døgnet, eller tryk på det. Træk i enderne for at ændre tiden." : "Lav et rum først. Så kan du trække det ned på døgnet."}</p><div class="chips2 row">${chips}</div>
   <div class="day" data-day><div class="sky" style="background:${skyCss()}"><u style="left:${X(set) * 100}%">${ic("set")}${hm(set)}</u><u style="left:${X(rise) * 100}%">${ic("rise")}${hm(rise)}</u>${[0, 25, 50, 75, 100].map((x, i) => `<b style="left:${x}%">${["12", "18", "00", "06", "12"][i]}</b>`).join("")}</div>
-    <i class="now" style="left:${X(S.clock.min) * 100}%"></i>${S.plans.map((p) => `<div class="pl${p.on ? "" : " off"}" data-p="${esc(p.id)}"><div class="pl-t">${barHtml(p)}</div><small>${planLine(p)}</small></div>`).join("") || `<p class="nt2" style="padding:22px 16px 10px;margin:0;text-align:center;max-width:none">Ingen faste tider endnu</p>`}</div>
+    <i class="lynow" style="left:${X(S.clock.min) * 100}%"></i>${S.plans.map((p) => `<div class="pl${p.on ? "" : " off"}" data-p="${esc(p.id)}"><div class="pl-t">${barHtml(p)}</div><small>${planLine(p)}</small></div>`).join("") || `<p class="nt2" style="padding:22px 16px 10px;margin:0;text-align:center;max-width:none">Ingen faste tider endnu</p>`}</div>
   ${S.clock.tz && S.clock.tz !== Intl.DateTimeFormat().resolvedOptions().timeZone ? `<p class="nt2" style="margin-top:10px">Tiderne er husets egen tid. Klokken er ${hm(S.clock.min)} derhjemme.</p>` : ""}
   ${S.stats.wizOn && !S.stats.wizBox ? `<p class="nt2" style="margin-top:10px">WiZ-lamper følger først de faste tider, når der er en hjemme-boks. <button class="lnk2" data-do="wiz">Se hvordan</button></p>` : ""}
   <h3>Når noget sker</h3><p class="nt2">Klik to dele sammen: hvad der sker, og hvad lyset gør.</p>
@@ -275,14 +281,14 @@ function awayHtml() {
   const since = t.since ? new Date(t.since).toLocaleString("da-DK", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
   const ticks = []; for (let m = a; m <= b; m += Math.max(60, Math.ceil((b - a) / 60 / 5) * 60)) ticks.push(hm(m));
   return `<div class="hse">${HOUSE}<div class="tm"></div><div class="cap"></div>${lanes.length ? `<button class="play" data-do="play" aria-label="Afspil aftenen">${ic("play")}</button>` : ""}</div>
-  ${lanes.length ? `<div class="scr" data-scr role="slider" tabindex="0" aria-label="Tidspunkt på aftenen" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${Math.round(scrub)}">${lanes.map((l) => `<div class="la"><span>${esc(l.name)}</span><div>${l.segs.filter((x) => x[0] >= 840).map((x) => `<i style="left:${pc(x[0])}%;width:${Math.max(1.2, pc(x[1]) - pc(x[0]))}%;opacity:${x[2] ? .35 + x[2] / 155 : .95}"></i>`).join("")}</div></div>`).join("")}<div class="axis">${ticks.map((x) => `<span>${x}</span>`).join("")}</div><i class="cur"></i></div>
+  ${lanes.length ? `<div class="scr" data-scr role="slider" tabindex="0" aria-label="Tidspunkt på aftenen" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${Math.round(scrub)}">${lanes.map((l) => `<div class="la"><span>${esc(l.name)}</span><div>${l.segs.filter((x) => x[0] >= 840).map((x) => `<i style="left:${pc(x[0])}%;width:${Math.max(1.2, pc(x[1]) - pc(x[0]))}%;opacity:${x[2] ? .35 + x[2] / 155 : .95}"></i>`).join("")}</div></div>`).join("")}<div class="axis">${ticks.map((x) => `<span>${x}</span>`).join("")}</div><i class="lycur"></i></div>
     <div class="seg3">${S.sims.map((x, i) => `<button data-night="${i}" aria-pressed="${i === night}">${NIGHTN(x.day, i)}</button>`).join("")}</div>${mor.length ? `<p class="nt2" style="margin-top:8px">Om morgenen er der lys fra ${hm(mor[0][1][0])} til ${hm(Math.max(...mor.map((x) => x[1][1])))}.</p>` : ""}` : `<p class="nt2" style="margin:14px 2px">Vælg de lamper, der skal være med. Så laver Fnug en ny, naturlig aften hver dag.</p><button class="big2 warm" data-do="suggest">Vælg for mig</button>`}
   ${lanes.length || t.on ? `<div class="st8${t.on ? " on" : ""}"><b>${t.on ? "Huset ser beboet ud" : "Klar, når I tager afsted"}</b><p>${t.on ? `Slået til ${esc(since)}. ${S.hasCam ? "Du får besked med det samme, hvis kameraet ser noget." : "Kameraet er ikke forbundet, så der kommer ingen alarmer."}` : "De valgte lamper følger aftenen herover. Resten kører videre på deres faste tider."}</p><button class="big2 ${t.on ? "" : "go"}" data-do="away">${t.on ? "Vi er hjemme igen" : "Vi tager afsted"}</button></div>` : ""}
   <div class="lnr"><div><b>Slå til af sig selv</b><small>${S.home ? "Når min telefon forlader huset, og fra igen når jeg er hjemme" : "Kræver, at du sætter Mit hjem under Rutiner"}</small></div><button class="sw2" role="switch" aria-checked="${!!t.auto}" data-tg="auto" aria-label="Slå til af sig selv"></button></div>
   <div class="lnr"><div><b>Lys om morgenen</b><small>Kun mens det er mørkt</small></div><button class="sw2" role="switch" aria-checked="${!!t.morgen}" data-tg="morgen" aria-label="Lys om morgenen"></button></div>
   <h3>Sengetid</h3><div class="sl cool" data-sl="bed" style="--v:${bedV(t.bed)}" role="slider" tabindex="0" aria-label="Sengetid" aria-valuetext="${t.bed}"><i></i><span>Omkring<em>${t.bed}</em></span></div><p class="nt2">Tiden skifter lidt hver aften og bliver senere fredag og lørdag.</p>
   <h3>Liv i huset</h3><div class="seg3">${["Roligt", "Normalt", "Livligt"].map((x, i) => `<button data-liv="${i}" aria-pressed="${t.liv === i}">${x}</button>`).join("")}</div>
-  <h3>Lamper, der er med</h3><p class="nt2">Vælg højst 12. Lyset ude og i stuen gør mest.</p><div class="chips2">${S.items.map((d) => `<button class="chip2 m" data-in="${esc(d.key)}" aria-pressed="${chosen.has(d.key)}">${ic(d.plug || d.kind === "aqara" ? "plug" : "bulb")}${esc(d.name)}</button>`).join("") || `<p class="nt2">Ingen lamper fundet endnu.</p>`}</div>
+  <h3>Lamper, der er med</h3><p class="nt2">Vælg højst 12. Lyset ude og i stuen gør mest.</p><div class="chips2">${S.items.filter((d) => d.online !== false || chosen.has(d.key)).map((d) => `<button class="chip2 m" data-in="${esc(d.key)}" aria-pressed="${chosen.has(d.key)}">${ic(lampIc(d))}${esc(d.name)}</button>`).join("") || `<p class="nt2">Ingen lamper fundet endnu.</p>`}</div>
   ${lanes.length ? `<button class="big2" data-do="try" style="margin-top:20px">Prøv på de rigtige lamper</button>` : ""}`;
 }
 const BED0 = 21 * 60, BED1 = 24 * 60 + 30, bedV = (t) => { let m = mins(t); if (m < 720) m += 1440; return clamp((m - BED0) / (BED1 - BED0), 0, 1); };
@@ -312,7 +318,7 @@ function paintHouse() {
   $$1("[data-w]", h).forEach((g) => { const v = lv[g.dataset.w] || 0; $1(".f", g).style.fillOpacity = v; $1(".g", g).style.fillOpacity = v * (.35 + t2 * .65); });
   $$1("[data-s]", h).forEach((e) => (e.style.fillOpacity = (lv[e.dataset.s] || 0) * .16 * t2));
   $1(".tm", h).textContent = hm(m); $1(".cap", h).textContent = !lanes.length ? "Sådan ser et tomt hus ud" : names.length ? (names.length > 3 ? `${names.length} lamper er tændt` : names.join(", ")) : "Alt er slukket";
-  const scr = $1("[data-scr]", main); if (scr) { const [a, b] = range(), w = scr.clientWidth - 96; $1(".cur", scr).style.left = 96 + ((m - a) / (b - a)) * w + "px"; scr.setAttribute("aria-valuenow", Math.round(m)); scr.setAttribute("aria-valuetext", hm(m)); }
+  const scr = $1("[data-scr]", main); if (scr) { const [a, b] = range(), w = scr.clientWidth - 96; $1(".lycur", scr).style.left = 96 + ((m - a) / (b - a)) * w + "px"; scr.setAttribute("aria-valuenow", Math.round(m)); scr.setAttribute("aria-valuetext", hm(m)); }
 }
 function play(on = !playing) {
   cancelAnimationFrame(playing); playing = 0; const btn = $1(".play", main);
@@ -349,8 +355,11 @@ function lampPanel(d) {
   const inTryg = () => S.tryg.lights.some((l) => [l.kind, l.id, l.res || ""].join(":") === d.key), B = { govee: "Govee", aqara: "Aqara", tuya: "Tuya (Spectrum, LDV, Nedis)", ewe: "eWeLink", wiz: "WiZ" };
   panel(`<h4>${esc(d.name)}</h4>${d.dim ? slider("lp", (d.bri || 100) / 100, "Lysstyrke", (d.bri || 100) + " %") : `<button class="big2 ${d.on ? "" : "warm"}" data-x="tog">${d.on ? "Sluk" : "Tænd"}</button>`}
     <label>Rum</label><div class="chips2">${S.groups.map((g) => `<button class="chip2" data-rm="${esc(g.id)}" aria-pressed="${g.members.includes(d.key)}">${ic(g.type)}${esc(g.name)}</button>`).join("")}<button class="chip2" data-rm="+">${ic("plus")}Nyt rum</button></div>
+    <label>Navn</label><input type="text" maxlength="40" id="lyNm" value="${esc(d.name)}" aria-label="Lampens navn">
     <div class="lnr" style="margin-top:14px;border:0"><div><b>Med, når vi er væk</b><small>${esc(B[d.kind] || d.kind)}</small></div><button class="sw2" role="switch" aria-checked="${inTryg()}" data-x="tryg" aria-label="Med, når vi er væk"></button></div>`, (pn) => {
-    const sl = $1("[data-sl]", pn); let v = (d.bri || 100) / 100;
+    const sl = $1("[data-sl]", pn), nm = $1("#lyNm", pn); let v = (d.bri || 100) / 100;
+    nm.onkeydown = (e) => { if (e.key === "Enter") nm.blur(); };
+    nm.onchange = async () => { const n = nm.value.trim(); if (n === d.name) return; try { await call("/devices/name", { key: d.key, name: n }); d.name = n || d.orig || d.name; $1("h4", pn).textContent = d.name; cachePut(); toast(n ? "Navnet er gemt" : "Lampen har sit gamle navn igen"); } catch (e) { err(e); } };
     if (sl) wireSlider(sl, { get: () => v, set: (x) => { v = Math.max(.01, x); return Math.round(v * 100) + " %"; }, done: () => setLamps([d], { bri: Math.max(1, Math.round(v * 100)) }) });
     pn.onclick = (e) => {
       const rm = e.target.closest("[data-rm]"), x = e.target.closest("[data-x]");
@@ -360,11 +369,12 @@ function lampPanel(d) {
     };
   });
 }
-function toggleTryg(d) { const k = (l) => [l.kind, l.id, l.res || ""].join(":"), has = S.tryg.lights.some((l) => k(l) === d.key); if (!has && S.tryg.lights.length >= 12) return toast("Højst 12 lamper"); if (!has && d.kind === "wiz" && !S.stats.wizBox) return toast("WiZ kan først være med, når der er en hjemme-boks. Se under WiZ."); saveTryg({ lights: has ? S.tryg.lights.filter((l) => k(l) !== d.key) : [...S.tryg.lights, trygLamp(d)] }); }
+function toggleTryg(d) { const k = (l) => [l.kind, l.id, l.res || ""].join(":"), has = S.tryg.lights.some((l) => k(l) === d.key); if (!has && S.tryg.lights.length >= 12) return toast("Højst 12 lamper"); if (!has && d.kind === "wiz" && !S.stats.wizBox) return toast("WiZ kan først være med, når der er en hjemme-boks. Den sætter du op under WiZ."); saveTryg({ lights: has ? S.tryg.lights.filter((l) => k(l) !== d.key) : [...S.tryg.lights, trygLamp(d)] }); }
 const newGroup = (members = [], name = "Nyt rum", type) => { const g = { id: "g" + Date.now().toString(36) + Math.floor(Math.random() * 99), name, members, type: type || "andet" }; S.groups.push(g); saveGroupsSoon(); return g; };
 function roomPanel(g, fresh) {
+  const rank = (d) => (g.members.includes(d.key) ? 0 : 1) + (S.groups.some((x) => x !== g && x.members.includes(d.key)) ? 2 : 0) + (d.online === false ? 4 : 0); // de ledige først
   panel(`<h4>${fresh ? "Nyt rum" : esc(g.name)}</h4><input type="text" maxlength="30" aria-label="Rummets navn" value="${fresh ? "" : esc(g.name)}" placeholder="Fx Stuen" id="lyName"><label>Hvilken slags rum er det?</label><div class="chips2">${TYPES.map(([k, l]) => `<button class="chip2" data-ty="${k}" aria-pressed="${g.type === k}">${ic(k)}${l}</button>`).join("")}</div>
-    <label>Lamper</label><div class="chips2">${S.items.map((d) => `<button class="chip2 m" data-me="${esc(d.key)}" aria-pressed="${g.members.includes(d.key)}">${esc(d.name)}</button>`).join("")}</div>
+    <label>Lamper</label><div class="chips2">${[...S.items].sort((a, b) => rank(a) - rank(b)).map((d) => `<button class="chip2 m${d.online === false ? " mute" : ""}" data-me="${esc(d.key)}" aria-pressed="${g.members.includes(d.key)}">${esc(d.name)}</button>`).join("")}</div>
     <div class="act2"><button class="big2" data-x="del">Slet rum</button><button class="big2 go" data-x="ok">Færdig</button></div>`, (pn) => {
     const inp = $1("#lyName", pn); let named = !fresh;
     inp.oninput = () => { named = true; g.name = inp.value.trim().slice(0, 30) || "Rum"; saveGroupsSoon(); };
@@ -440,8 +450,7 @@ async function brandsPanel() {
 function brandLogin(k) {
   if (k === "wiz") return wizPanel();
   if (k === "aqara") return openAqara();
-  if (k === "tuya") return openLogin("tuya", "/tuya/status", "1. Flyt pærerne over i appen <b>Smart Life</b> (tilføj dem på ny).<br>2. Lav et gratis projekt på <b>platform.tuya.com</b> → Cloud, vælg <b>Central Europe</b> og <b>Smart Home</b>.<br>3. Devices → <b>Link App Account</b>, og scan koden med Smart Life.<br>4. Kopiér Access ID og Access Secret hertil.");
-  if (k === "ewe") return openLogin("ewelink", null, "Lav en app på <b>dev.ewelink.cc</b>. Skriv denne adresse som redirect URL:<br><b style=\"word-break:break-all\">" + esc(cfg.url.replace(/\/+$/, "")) + "/auth/ewelink/callback</b><br>Gem nøglerne her. Bagefter logger du ind på eWeLinks egen side.", () => connect("ewelink"));
+  if (GUIDES[k]) return GUIDES[k]();
 }
 
 /** WiZ-appens fil fra "Local integrations": hjemmets nøgle og pærernes navne. Læses tolerant – filen er ikke beskrevet felt for felt. */
@@ -461,15 +470,17 @@ async function wizPanel() {
   if (N) try { box = await N.box({}); } catch {}
   const all = () => { const m = new Map(st.lamps.map((l) => [l.id, l])); for (const l of found || []) m.set(l.id, { id: l.id, dim: !l.known || !!l.bri, live: true }); return [...m.values()]; };
   const ago = () => { const m = Math.max(0, Math.round((Date.now() - st.box.seen) / 60e3)); return m < 2 ? "lige nu" : `for ${m} min siden`; };
+  const mo = {}, needKey = () => !st.key && Object.values(wz).some((x) => x.need || x.signed);
   const draw = () => { const l = all(); panel(`<h4>WiZ</h4>${found === undefined ? `<p class="nt2">Leder efter pærer på wi-fi'et…</p>` : found === null ? `<p class="nt2">Åbn Fnug-appen på telefonen derhjemme, og hent den nyeste version. Den kan finde pærerne på jeres wi-fi.</p>` : !found.length ? `<p class="nt2">Ingen pærer svarede. Er telefonen på samme wi-fi som pærerne? I WiZ-appen skal lokal styring være tilladt under Settings, Security.</p>` : `<p class="nt2">Tryk Blink for at se, hvilken pære det er, og giv den et navn.</p>`}
     ${l.map((x) => `<div class="wr"><input type="text" maxlength="40" data-wn="${x.id}" value="${esc(names[x.id] || "")}" placeholder="Fx Sofalampe" aria-label="Navn på pæren"><button class="chip2" data-bl="${x.id}"${x.live ? "" : " disabled style=opacity:.4"}>Blink</button></div>`).join("")}
     ${found && N ? `<div class="act2" style="margin-top:4px"><button class="big2" data-x="scan">Led igen</button><button class="big2 go" data-x="save"${l.length ? "" : " disabled style=opacity:.45"}>Gem pærer</button></div>` : ""}
-    <label>Navne og nøgle fra WiZ-appen</label><p class="nt2">${st.key ? "Nøglen er gemt." : "Nyere pærer kræver hjemmets nøgle. I WiZ-appen: Settings, Integrations, Local integrations. Åbn linket i browseren, og vælg filen her. Så kommer navnene også med."}</p><label class="big2 fil">Vælg filen fra WiZ<input type="file" accept=".json,application/json"></label>
-    <label>Når I er væk</label><p class="nt2">${st.box ? (st.box.alive ? `Hjemme-boksen virker. Den meldte sig ${ago()}.` : "Hjemme-boksen svarer ikke. Tjek, at telefonen derhjemme har strøm og wi-fi.") : "WiZ virker kun på jeres eget wi-fi. Læg en gammel Android-telefon i opladeren derhjemme, installér Fnug på den, og tryk på knappen her på den telefon."}</p>
-    ${box ? `<button class="big2" data-x="box">${box.on ? "Stop hjemme-boksen på denne telefon" : "Gør denne telefon til hjemme-boks"}</button>` : ""}`, wire, { keep: first++ }); };
+    <details class="mo" data-mo="key"${mo.key ?? (needKey() ? true : false) ? " open" : ""}><summary><span><b>${needKey() ? "Dine pærer skal bruge en nøgle" : "Hent navne fra WiZ-appen"}</b><small>${st.key ? "Nøglen er gemt" : needKey() ? "Den ligger i WiZ-appen" : "Så slipper du for at skrive dem"}</small></span>${ic("down")}</summary><p class="nt2">1. Åbn WiZ-appen: Settings, Integrations, Local integrations.<br>2. Åbn linket i browseren. Så hentes en fil.<br>3. Vælg filen her.</p><label class="big2 fil">Vælg filen<input type="file" accept=".json,application/json"></label></details>
+    <details class="mo" data-mo="box"${mo.box ? " open" : ""}><summary><span><b>Lys, når I er væk</b><small>${st.box ? (st.box.alive ? `Virker. Meldte sig ${ago()}` : "Telefonen derhjemme svarer ikke") : "Kræver en gammel Android-telefon"}</small></span>${ic("down")}</summary><p class="nt2">${st.box ? (st.box.alive ? "Alt er, som det skal være." : "Tjek, at den har strøm og wi-fi.") : "1. Læg telefonen i opladeren derhjemme.<br>2. Installér Fnug på den.<br>3. Åbn denne side på den, og tryk på knappen."}</p>
+    ${box ? `<button class="big2" data-x="box">${box.on ? "Stop hjemme-boksen på denne telefon" : "Gør denne telefon til hjemme-boks"}</button>` : ""}</details>`, wire, { keep: first++ }); };
   const scan = async () => { found = undefined; draw(); found = await wizScan(2600); if ($1(".pn-bg").classList.contains("show")) draw(); };
   const save = () => call("/wiz/save", { lamps: all().map((x) => ({ id: x.id, name: names[x.id], dim: x.dim })) });
   const wire = (pn) => {
+    $$1(".mo", pn).forEach((d) => (d.ontoggle = () => (mo[d.dataset.mo] = d.open)));
     $$1("[data-wn]", pn).forEach((i) => (i.oninput = () => (names[i.dataset.wn] = i.value)));
     $1("input[type=file]", pn).onchange = async (e) => {
       try {
@@ -559,11 +570,17 @@ function scrubDown(e, el) {
 }
 
 /* ---- Tryk ---- */
+// Steder, man kan gætte ud fra navnet – på dansk og engelsk, for mange lamper hedder "Driveway 1" fra fabrikken
+const SPOTS = [[/driveway|indkørsel|garage|carport/i, "ude", "Indkørslen"], [/\bfront|facade|hoveddør|porch/i, "ude", "Foran huset"], [/\bude|\bhave|terrasse|altan|outdoor|garden|yard|patio|\btree|net light|ground|lawn|projector/i, "ude", "Haven"], [/køk|spise|kitchen|dining/i, "koekken", "Køkkenet"], [/sove|seng|bedroom/i, "sove", "Soveværelset"], [/børn|barn|kids|nursery/i, "boern", "Børneværelset"], [/\bbad|toilet|bath/i, "bad", "Badeværelset"], [/gang|entr|bryggers|hall|stair/i, "gang", "Entréen"], [/kontor|office|desk/i, "kontor", "Kontoret"], [/stue|sofa|\btv\b|living|lounge/i, "stue", "Stuen"]];
+function roomPlan() { // navn → { t, m }: rum fra mærkets egen app først, ellers gæt
+  const by = new Map(), spot = (s) => SPOTS.find(([r]) => r.test(s)), put = (n, t, d) => { if (!by.has(n)) by.set(n, { t, m: [] }); by.get(n).m.push(d.key); }, later = [];
+  for (const d of S.items) { const s = spot(d.name) || (d.room && spot(d.room)); if (s) put(s[2], s[1], d); else later.push(d); }
+  for (const d of later) if (d.room && !/default|standard|^(mit )?hjem$|^(my )?home$/i.test(d.room)) put(cap1(d.room), "andet", d);
+  return by;
+}
 function guessRooms() {
-  const re = [[/\bude|\bhave|terrasse|garage|carport/i, "ude"], [/køk|spise/i, "koekken"], [/sove|seng/i, "sove"], [/børn|barn/i, "boern"], [/\bbad|toilet/i, "bad"], [/gang|entr|bryggers/i, "gang"], [/kontor/i, "kontor"], [/stue|sofa|\btv\b/i, "stue"]], by = new Map();
-  for (const d of S.items) { const t = (re.find(([r]) => r.test(d.name + " " + (d.room || ""))) || [])[1], n = d.room || (t && TYPES.find((x) => x[0] === t)[1]); if (!n) continue; if (!by.has(n)) by.set(n, { t: t || "andet", m: [] }); by.get(n).m.push(d.key); }
-  if (!by.size) { newGroup([], "Nyt rum"); toast("Navnene sagde mig ikke nok, så her er et tomt rum"); return render(); }
-  for (const [n, x] of by) newGroup(x.m, n, x.t); render(); toast(`${by.size} rum er klar`);
+  const by = roomPlan(); if (!by.size) { newGroup([], "Nyt rum"); toast("Navnene sagde mig ikke nok, så her er et tomt rum"); return render(); }
+  for (const [n, x] of by) newGroup(x.m, n, x.t); main.scrollTop = 0; render(); toast(`${by.size} rum er klar`);
 }
 function suggest() { // én lampe pr. slags rum først – det ligner et hus med liv i
   const typeOf = (d) => (S.groups.find((g) => g.members.includes(d.key)) || {}).type || "andet", order = ["stue", "koekken", "sove", "ude", "bad", "gang", "boern", "kontor", "andet"], l = S.items.filter((d) => d.online !== false && !(d.kind === "wiz" && !S.stats.wizBox) && !(d.plug && /kaffe|tv|frys|køl|server|router/i.test(d.name))), out = [];
@@ -574,6 +591,8 @@ async function onClick(e) {
   const q = (s) => e.target.closest(s); let b;
   if ((b = q(".ly-tabs button"))) { play(false); tab = b.dataset.t; main.scrollTop = 0; return render(); }
   if (q("[data-back]")) return close();
+  if ((b = q("[data-off]"))) { const d = byKey(b.dataset.off); return d && lampPanel(d); }
+  if (b = q(".offl summary")) { offOpen = !b.parentNode.open; return; }
   if ((b = q("[data-room]"))) return roomPanel(S.groups.find((g) => g.id === b.dataset.room));
   if ((b = q("[data-l]")) && main.contains(b)) { if (e.detail === 0) { const d = byKey(b.dataset.l); d && setLamps([d], { on: !d.on }); } return; }
   if ((b = q(".rm-bar"))) { if (e.detail === 0) { const g = S.groups.find((x) => x.id === b.closest(".rm").dataset.g); toggleRoom(lampsOf(g), g.name); } return; }
@@ -589,7 +608,7 @@ async function onClick(e) {
   if (!(b = q("[data-do]"))) return;
   const k = b.dataset.do;
   if (k === "alloff") { const on = S.items.filter((d) => d.on); return on.length ? setLamps(on, { on: false }, "Alt lys") : toast("Alt er allerede slukket"); }
-  if (k === "brands") return brandsPanel(); if (k === "wiz") return wizPanel(); if (k === "guess") return guessRooms(); if (k === "newroom") return roomPanel(newGroup(), true); if (k === "newrule") return rulePanel(null); if (k === "suggest") return suggest(); if (k === "play") return play(); if (k === "try") return tryReal();
+  if (k === "again") { toast("Spørger lamperne igen…"); return load(); } if (k === "brands") return brandsPanel(); if (k === "wiz") return wizPanel(); if (k === "guess") return guessRooms(); if (k === "newroom") return roomPanel(newGroup(), true); if (k === "newrule") return rulePanel(null); if (k === "suggest") return suggest(); if (k === "play") return play(); if (k === "try") return tryReal();
   if (k === "tip") { try { localStorage.setItem("fnug.lys.tip", "1"); } catch {} return render(); }
   if (k === "away") { const on = !S.tryg.on; saveTryg({ on }, true); S.tryg.since = Date.now(); render(); toast(on ? "Fnug passer på huset. God tur!" : "Velkommen hjem"); if (typeof loadToday === "function") setTimeout(() => loadToday(true), 1500); }
 }
@@ -616,7 +635,7 @@ function build() {
   root = document.createElement("div"); root.className = "ly"; root.hidden = true; root.setAttribute("role", "dialog"); root.setAttribute("aria-label", "Lys");
   root.innerHTML = `<div class="ly-top"><button class="rb" data-back aria-label="Tilbage">${ic("back")}</button><h2>Lys<small></small></h2><button class="rb" data-do="brands" aria-label="Lysmærker">${ic("gear")}</button><button class="rb" data-do="alloff" aria-label="Sluk alt lys">${ic("off")}</button></div><div class="ly-main"></div><div class="ly-tabs" role="tablist"><i></i>${TABS.map(([k, l]) => `<button role="tab" data-t="${k}">${l}</button>`).join("")}</div>
     <div class="drops"><div data-drop="none">Tag ud af rummet</div><div data-drop="new">${ic("plus")}Nyt rum</div></div><div class="pn-bg"><div class="pn" role="dialog"></div></div>`;
-  document.body.appendChild(root); main = $1(".ly-main");
+  document.body.appendChild(root); main = $1(".ly-main"); if (typeof pullRefresh === "function") { const h = document.createElement("div"); h.className = "ly-pull"; root.insertBefore(h, main); pullRefresh(main, h, () => load()); }
   root.addEventListener("click", onClick); root.addEventListener("pointerdown", onDown); root.addEventListener("keydown", onKey); root.addEventListener("contextmenu", (e) => { if (!e.target.closest("input")) e.preventDefault(); });
   $1(".pn-bg").addEventListener("click", (e) => { if (e.target.classList.contains("pn-bg")) closePanel(); });
   addEventListener("popstate", () => { if (root.hidden || !openedHist) return; if (document.querySelector("#sheetBg.show")) { closeSheet(); history.pushState({ lys: 1 }, ""); return; } if ($1(".pn-bg").classList.contains("show")) { closePanel(); history.pushState({ lys: 1 }, ""); return; } openedHist = false; close(); });
@@ -630,8 +649,9 @@ function close() { if (!root || root.hidden) return; play(false); clearInterval(
 let fresh = 0; const warm = () => { if (!S.items.length) { const c = cacheGet(); if (c) Object.assign(S, c); } };
 window.FnugLys = { open, close, wiz: wizDirect,
   /** Til "Huset": hvad er tændt, uden at spørge lamperne igen */
-  peek: () => { warm(); return { total: S.items.length, on: S.items.filter((d) => d.on).length, rooms: S.groups.map((g) => ({ id: g.id, name: g.name, on: lampsOf(g).some((d) => d.on) })) }; },
+  peek: () => { warm(); const l = live(S.items); return { total: l.length, gone: S.items.length - l.length, on: l.filter((d) => d.on).length, rooms: S.groups.map((g) => ({ id: g.id, name: g.name, on: live(lampsOf(g)).some((d) => d.on) })) }; },
   /** Frisk status til "Huset", højst hvert 2. minut */
+  stale: () => { fresh = 0; },
   refresh: async () => { warm(); if (Date.now() - fresh < 120e3 || (root && !root.hidden)) return false; fresh = Date.now(); try { await load(true); return true; } catch { return false; } },
   room: (id) => { warm(); const g = S.groups.find((x) => x.id === id); return g && toggleRoom(lampsOf(g), g.name); }, sync: () => { if (root && !root.hidden && typeof RT === "object" && RT) { rules = RT.list || rules; if (tab === "auto") render(); } }, reload: () => root && !root.hidden && load() };
 })();
