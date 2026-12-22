@@ -136,5 +136,7 @@ Fnug har adgang til din mail og kalender. Her står, hvordan den er beskyttet �
 - **Phishing-vagt** (`phish.mjs`): regler (afsenderdomæne vs. kendte firmaer, SPF/DKIM/DMARC, Reply-To, links) + AI. Mails er stadig kun data.
 - **Regnings-vagt** (`bills.mjs`): fund gemmes krypteret i KV `bills`. Scanner kun når Lasse åbner overblikket (højst 1 gang i timen). Farlige mails springes over.
 - **Køleskabs-Fnug** (`fridge.mjs`): billedet gemmes ikke; kun jpg/png/webp under 240 KB.
-- **Tryghedstilstand** (`tryghed.mjs`): AI kan kun slå den til/fra via godkendelseskort. Lys styres uden KV-skriv pr. kvarter.
+- **Tryghedstilstand** (`tryghed.mjs`): AI kan kun slå den til/fra via godkendelseskort. KV skrives kun, når en lampe faktisk skifter.
+- **Lys-siden** (`lys.js`): Lasses eget tryk er godkendelsen. Alle kald kræver app-koden. AI'en kan ikke lave eller ændre faste tider.
+- **Tuya og eWeLink** (`tuya.mjs`, `ewelink.mjs`): nøgler skrives i appen og ligger krypteret; adgangsnøglerne (`tuya:token`, `ewe:token`) ligger også krypteret. eWeLink-login sker på eWeLinks egen side og er beskyttet med engangs-`state`. Fnug læser og skifter kun tænd/sluk/lysstyrke.
 - **Køkkenskærm** (`kitchen.html`): samme CSP; app-koden gemmes kun lokalt på skærmen. Handlinger kræver stadig Ja.

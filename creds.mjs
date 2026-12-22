@@ -8,6 +8,8 @@ export const SERVICES = {
   melcloud: { label: "Varmepumpe (MELCloud)", fields: { MELCLOUD_EMAIL: "E-mail", MELCLOUD_PASSWORD: "Adgangskode" }, user: "MELCLOUD_EMAIL", reset: ["mel:token"] },
   anthbot: { label: "Plæneklipper (Anthbot)", fields: { ANTHBOT_USER: "Bruger (e-mail)", ANTHBOT_PASSWORD: "Adgangskode", ANTHBOT_AREA: "Landekode (fx 45 eller 298)" }, user: "ANTHBOT_USER", reset: ["anth:token"] },
   ecovacs: { label: "Robotstøvsuger (Ecovacs)", fields: { ECOVACS_AK: "Access Key fra open.ecovacs.com" }, user: null, reset: [] },
+  tuya: { label: "Spectrum, LDV og Nedis (Tuya)", fields: { TUYA_ID: "Access ID", TUYA_SECRET: "Access Secret" }, user: null, reset: ["tuya:token"] },
+  ewelink: { label: "eWeLink (Sonoff)", fields: { EWELINK_ID: "APP ID", EWELINK_SECRET: "APP Secret" }, user: null, reset: ["ewe:token"] },
   ifttt: { label: "IFTTT", fields: { IFTTT_KEY: "Webhooks-nøgle" }, user: null, reset: [] },
 };
 const ALL = Object.values(SERVICES).flatMap((s) => Object.keys(s.fields));

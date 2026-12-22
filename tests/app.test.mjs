@@ -19,6 +19,27 @@ test("sw.js kan kompileres og cacher fig.js", () => {
   assert.match(sw, /fig\.js/);
 });
 
+test("lys.js: kan læses, ligger i offline-skallen, og alle dens kald findes i både worker og demo", () => {
+  const lys = read("lys.js"), sw = read("sw.js"), html = read("index.html"), w = read("worker.js"), r = read("routines.mjs");
+  new vm.Script(lys);
+  for (const f of ["lys.js", "saira.woff2"]) assert.ok(sw.includes(`"./${f}"`), f + " mangler i sw.js");
+  assert.match(html, /<script src="lys\.js"><\/script>/);
+  const demo = html.slice(html.indexOf("const demo = (() => {"));
+  const paths = new Set([...lys.matchAll(/call\("(\/[^"]+)"/g)].map((m) => m[1]));
+  assert.ok(paths.size >= 6);
+  for (const p of paths) { assert.ok(w.includes(`case "${p}"`), "workeren mangler " + p); assert.ok(demo.includes(`"${p}"`), "demoen mangler " + p); }
+  // hændelserne, man kan klikke sammen, skal findes i rutine-motoren
+  const when = lys.match(/const WHEN = (\[[\s\S]*?\]);\n/)[1];
+  for (const [k, , ev] of vm.runInNewContext(when)) if (k !== "time") assert.ok(new RegExp(`\\b${ev || k}: \\{`).test(r), "ukendt hændelse " + (ev || k));
+});
+test("lys.js: klassenavne rammer ikke resten af appens udseende", () => {
+  const css = (s) => new Set([...s.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1])), lys = read("lys.js"), html = read("index.html");
+  const mine = css(lys.slice(lys.indexOf("const CSS = `"), lys.indexOf("`;\n"))), app = css([...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join(""));
+  // disse bruges kun som tilstand sammen med en af lys-sidens egne klasser
+  const ok = new Set(["busy", "cur", "go", "now", "off", "on", "over", "row", "show", "t", "toast"]);
+  assert.deepEqual([...mine].filter((c) => app.has(c) && !ok.has(c)), []);
+});
+
 test("fig.js: alle 20 MadBasen-øvelser kan tegnes", () => {
   const ctx = { window: {}, performance: { now: () => 0 }, requestAnimationFrame: () => 0, document: { querySelectorAll: () => [] } };
   vm.runInNewContext(read("fig.js"), ctx);

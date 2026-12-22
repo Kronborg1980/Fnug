@@ -601,6 +601,7 @@ html[data-theme=dark] .dock{background:rgba(28,24,36,.92)}
 <div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet"></div></div>
 
 <script src="fig.js"></script>
+<script src="lys.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const store = {
@@ -840,7 +841,7 @@ function renderToday() {
   const evToday = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) <= todayStr && String(e.end || e.start).slice(0, 10) >= todayStr);
   const evTom = (d.events || []).filter((e) => !e.error && String(e.start).slice(0, 10) === tomStr);
   let html = updateBannerHtml();
-  if (d.tryg) html += `<div class="card tgb"><span>🛡️</span><div><b>Tryghedstilstand er slået til</b><small>Jeg passer på huset, mens I er væk</small></div><button class="btn no" data-tryg>Åbn</button></div>`;
+  if (d.tryg) html += `<div class="card tgb"><span>🛡️</span><div><b>Vi er væk er slået til</b><small>Jeg passer på huset og får det til at se beboet ud</small></div><button class="btn no" data-tryg>Åbn</button></div>`;
   html += `<div class="shortcuts">
     <button data-sc="shop"><span>🛒</span>Indkøb</button>
     <button data-sc="lights"><span>💡</span>Lys</button>
@@ -974,7 +975,7 @@ function renderToday() {
   v.querySelectorAll("[data-sc]").forEach((el) => (el.onclick = () => {
     const k = el.dataset.sc;
     if (k === "shop") openShop();
-    else if (k === "lights") { setTab("vChat"); send("Vis mine lys og stik"); }
+    else if (k === "lights") FnugLys.open("rum");
     else if (k === "web") { setTab("vChat"); input.value = "Find på nettet: "; input.focus(); }
     else if (k === "week") { setTab("vChat"); send("Hvad har jeg i kalenderen resten af ugen?"); }
     else if (k === "brain") openApp("neuromatrix://quick");
@@ -1858,6 +1859,7 @@ function openQuick(kind) {
   }));
 }
 /* ================= Enheder (lys + stik) – Lasse trykker selv ================= */
+const BRAND = { govee: "Govee", aqara: "Aqara", tuya: "Tuya", ewe: "eWeLink" };
 function devicesCard(v) {
   const el = document.createElement("div");
   el.className = "devc";
@@ -1883,7 +1885,7 @@ async function loadDevices(el, query) {
     if (rowEl) {
       rowEl.querySelector(".sw").classList.toggle("on", !!d.on);
       const sm = rowEl.querySelector(".dn small");
-      if (sm) sm.textContent = [d.room, d.kind === "aqara" ? "Aqara" : "Govee", d.online === false ? "offline" : d.on ? "tændt" : "slukket"].filter(Boolean).join(" · ");
+      if (sm) sm.textContent = [d.room, BRAND[d.kind] || "Lys", d.online === false ? "offline" : d.on ? "tændt" : "slukket"].filter(Boolean).join(" · ");
     }
     list.querySelectorAll(".dgrp").forEach((g) => {
       const rows = [...g.querySelectorAll(".drow")].map((r) => all.find((x) => x.key === r.dataset.k)).filter(Boolean);
@@ -1900,8 +1902,8 @@ async function loadDevices(el, query) {
     rowEl && rowEl.classList.remove("busy");
   };
   const row = (d) => `<div class="drow${d.online === false ? " off" : ""}" data-k="${esc(d.key)}">
-      <span class="di">${d.kind === "aqara" ? "🔌" : "💡"}</span>
-      <div class="dn"><b>${esc(d.name)}</b><small>${[d.room, d.kind === "aqara" ? "Aqara" : "Govee", d.online === false ? "offline" : d.on == null ? "ukendt" : d.on ? "tændt" : "slukket"].filter(Boolean).map(esc).join(" · ")}</small>
+      <span class="di">${d.kind === "aqara" || d.plug ? "🔌" : "💡"}</span>
+      <div class="dn"><b>${esc(d.name)}</b><small>${[d.room, BRAND[d.kind] || "Lys", d.online === false ? "offline" : d.on == null ? "ukendt" : d.on ? "tændt" : "slukket"].filter(Boolean).map(esc).join(" · ")}</small>
         ${d.dim && d.on ? `<input type="range" min="1" max="100" value="${d.bri || 100}" class="dbri">` : ""}</div>
       <button class="sw ${d.on ? "on" : ""}" aria-label="Tænd/sluk"></button></div>`;
   const section = (title, list2, gid) => {
@@ -1910,7 +1912,7 @@ async function loadDevices(el, query) {
     return `<div class="dgrp"><div class="dgh"><b>${esc(title)}</b><span>${list2.filter((d) => d.on).length}/${list2.length} tændt</span>${gid !== undefined ? `<button class="sw ${on ? "on" : ""}" data-g="${gid}" aria-label="Hele gruppen"></button>` : ""}</div>${list2.map(row).join("")}</div>`;
   };
   let html = "";
-  if (!items.length) html = `<div class="sub">${(r.errors || []).map(esc).join("<br>") || "Ingen enheder fundet. Forbind Govee eller Aqara først."}</div>`;
+  if (!items.length) html = `<div class="sub">${(r.errors || []).map(esc).join("<br>") || "Ingen enheder fundet. Forbind et lysmærke på lys-siden først."}</div>`;
   else if (onlyGroup) html = section(onlyGroup.name, items, 0);
   else {
     const used = new Set();
@@ -1920,11 +1922,11 @@ async function loadDevices(el, query) {
   }
   const sections = onlyGroup ? [items] : [...groups.map((g) => items.filter((d) => g.members.includes(d.key))), items.filter((d) => !groups.some((g) => g.members.includes(d.key)))];
   const st = r.stats || {};
-  const info = [st.goveeOn ? `Govee: ${(r.items || []).filter((d) => d.kind === "govee").length} af ${st.govee ?? "?"}` : "Govee ikke forbundet", st.aqaraOn ? `Aqara: ${(r.items || []).filter((d) => d.kind === "aqara").length} af ${st.aqara ?? "?"}` : "Aqara ikke forbundet"].join(" · ");
+  const info = [st.goveeOn ? `Govee: ${(r.items || []).filter((d) => d.kind === "govee").length} af ${st.govee ?? "?"}` : "Govee ikke forbundet", st.aqaraOn ? `Aqara: ${(r.items || []).filter((d) => d.kind === "aqara").length} af ${st.aqara ?? "?"}` : "Aqara ikke forbundet", ...[["tuya", "Tuya"], ["ewe", "eWeLink"]].filter(([k]) => st[k + "On"]).map(([k, n]) => `${n}: ${(r.items || []).filter((d) => d.kind === k).length}`)].join(" · ");
   const hidden = r.hidden || [];
   if ((r.scenes || []).length && !onlyGroup) html += `<div class="dgrp"><div class="dgh"><b>Aqara-scener</b></div><div class="scn">${r.scenes.map((x, i) => `<button class="btn no" data-scene="${i}">▶ ${esc(x.name)}</button>`).join("")}</div></div>`;
   html += items.length ? `<div class="rowb" style="margin-top:8px"><button class="btn no" data-all="0">Sluk alle</button><button class="btn yes" data-all="1">Tænd alle</button></div>` : "";
-  html += `<div class="dfoot"><span>${esc(info)}</span><button class="lnk" data-edit="1">✏️ Grupper</button></div>`;
+  html += `<div class="dfoot"><span>${esc(info)}</span><button class="lnk" data-edit="1">Åbn lys-siden</button></div>`;
   if (hidden.length || (r.errors || []).length) html += `<details class="dhid"${(r.errors || []).length ? " open" : ""}><summary>Vises ikke (${hidden.length})</summary>${(r.errors || []).map((e) => `<div class="dhr">⚠️ ${esc(e)}</div>`).join("")}${hidden.map((h) => `<div class="dhr"><b>${esc(h.name)}</b> – ${esc(h.why)}</div>`).join("")}${st.aqaraOn ? `<div class="dhr"><button class="lnk" data-aqdbg="1">🔧 Vis Aqara-detaljer</button></div>` : ""}${st.goveeOn ? `<div class="dhr">Govee-lys der kun bruger Bluetooth, og grupper fra Govee-appen, kan Govee ikke dele med andre apps.</div>` : ""}</details>`;
   list.innerHTML = html;
   list.querySelectorAll(".drow").forEach((rowEl) => {
@@ -1954,34 +1956,8 @@ async function loadDevices(el, query) {
     try { const j = await call("/aqara/debug", {}); openSheet(`<h3>🔧 Aqara-detaljer</h3><p class="sub">Send et billede af dette til Claude</p><pre style="white-space:pre-wrap;font-size:11px;line-height:1.35;max-height:60vh;overflow:auto">${esc(JSON.stringify(j, null, 1))}</pre><div class="rowb"><button class="btn yes" id="dbgC">Luk</button></div>`); $("#dbgC").onclick = closeSheet; }
     catch (e) { toast(e.message); }
   };
-  list.querySelector("[data-edit]").onclick = () => editGroups(all, groups, () => loadDevices(el, query));
+  list.querySelector("[data-edit]").onclick = () => FnugLys.open("rum");
 }
-
-// Lasse laver selv sine grupper: navn + vælg enheder
-function editGroups(all, groups, done) {
-  let gs = JSON.parse(JSON.stringify(groups));
-  const draw = () => {
-    openSheet(`<h3>✏️ Mine grupper</h3><p class="sub">Fx "Stuen" eller "Godnat". Sig bagefter "sluk stuen" til Fnug.</p>
-      ${gs.map((g, i) => `<div class="gedit"><div class="geh"><input value="${esc(g.name)}" data-gn="${i}" placeholder="Navn på gruppe"><button class="btn no" data-gdel="${i}">🗑️</button></div>
-        <div class="gchk">${all.map((d) => `<label><input type="checkbox" data-gi="${i}" value="${esc(d.key)}" ${g.members.includes(d.key) ? "checked" : ""}> ${d.kind === "aqara" ? "🔌" : "💡"} ${esc(d.name)}</label>`).join("") || "<small>Ingen enheder</small>"}</div></div>`).join("")}
-      <button class="btn peach" id="gAdd" style="width:100%;margin-top:8px">➕ Ny gruppe</button>
-      <div class="rowb"><button class="btn no" id="gCancel">Annullér</button><button class="btn yes" id="gSave">Gem</button></div>`);
-    const sync = () => {
-      $("#sheet").querySelectorAll("[data-gn]").forEach((x) => (gs[Number(x.dataset.gn)].name = x.value));
-      gs.forEach((g, i) => (g.members = [...$("#sheet").querySelectorAll(`[data-gi="${i}"]:checked`)].map((c) => c.value)));
-    };
-    $("#gAdd").onclick = () => { sync(); gs.push({ name: "", members: [] }); draw(); };
-    $("#sheet").querySelectorAll("[data-gdel]").forEach((b) => (b.onclick = () => { sync(); gs.splice(Number(b.dataset.gdel), 1); draw(); }));
-    $("#gCancel").onclick = closeSheet;
-    $("#gSave").onclick = async () => {
-      sync();
-      try { await call("/devices/groups", { groups: gs.filter((g) => g.name.trim()) }); toast("✅ Grupper gemt"); closeSheet(); done(); }
-      catch (e) { toast(e.message); }
-    };
-  };
-  draw();
-}
-
 
 /* ================= 🌐 Fnug på nettet ================= */
 function browserCard(v) {
@@ -2336,7 +2312,7 @@ function openSheet(html) {
   $("#sheet").scrollTop = 0;
   $("#sheetBg").classList.add("show");
 }
-function closeSheet() { $("#sheetBg").classList.remove("show"); }
+function closeSheet() { $("#sheetBg").classList.remove("show"); window.FnugLys && FnugLys.sync(); }
 $("#sheetBg").addEventListener("click", (e) => { if (e.target.id === "sheetBg" && cfg.url) closeSheet(); });
 function openSetup() {
   openSheet(`<h3>Velkommen til Fnug 🐹</h3>
@@ -2370,7 +2346,7 @@ function openSettings() {
     ${WB ? `<div class="acct"><span class="ic">📷</span><span class="nm">Kamera-vagt<small id="sCamTxt">Besked fra Fnug når Eufy- eller Aqara-kameraet ser bevægelse</small><span class="seg" id="sCamMode" style="display:none">${[["off", "Fra"], ["always", "Altid"], ["night", "Kun nat"]].map(([k, l]) => `<button data-m="${k}">${l}</button>`).join("")}</span></span><button class="btn peach" id="sCam">Opsæt</button><span class="ok-pill" id="sCamOk" style="display:none">Forbundet ✓</span></div>` : ""}
     <div class="acct"><span class="ic">🍳</span><span class="nm">Køkkenskærm<small>Åbn kronborg1980.github.io/Fnug/kitchen.html på en tablet: kalender, vejr, indkøb, strøm – og "Hey Fnug"</small></span><button class="btn peach" id="sKitchen">Åbn</button></div>
     <div class="acct"><span class="ic">💳</span><span class="nm">Regnings-vagt<small>Abonnementer, prisstigninger og fornyelser fra din Gmail</small></span><button class="btn peach" id="sBills">Åbn</button></div>
-    <div class="acct"><span class="ic">🛡️</span><span class="nm">Tryghedstilstand<small>Når I er væk: kamera-alarm, lys der tænder og slukker, "Alt roligt" om aftenen</small></span><button class="btn peach" id="sTryg">Åbn</button></div>
+    <div class="acct"><span class="ic">💡</span><span class="nm">Lys<small>Rum, automatik, "vi er væk" og dine mærker: Govee, Aqara, Spectrum, LDV, Nedis og eWeLink</small></span><button class="btn peach" id="sTryg">Åbn</button></div>
     <div class="acct"><span class="ic">🌡️</span><span class="nm">Varmepumpe<small id="sMelTxt">Mitsubishi via MELCloud – temperatur, tænd/sluk</small></span><button class="btn peach" id="sMel">Opsæt</button><span class="ok-pill" id="sMelOk" style="display:none">Forbundet ✓</span></div>
     <div class="acct"><span class="ic">🌱</span><span class="nm">Plæneklipper<small id="sAnthTxt">Anthbot – status, start, pause, send hjem</small></span><button class="btn peach" id="sAnth">Opsæt</button><span class="ok-pill" id="sAnthOk" style="display:none">Forbundet ✓</span></div>
     <div class="acct"><span class="ic">🧹</span><span class="nm">Robotstøvsuger<small id="sEcoTxt">Ecovacs Deebot – start, pause, send hjem</small></span><button class="btn peach" id="sEco">Opsæt</button><span class="ok-pill" id="sEcoOk" style="display:none">Forbundet ✓</span></div>
@@ -2447,7 +2423,7 @@ function openSettings() {
   $("#sSms").onclick = openSmsSetup;
   $("#sSmsOk").onclick = openSmsSetup;
   if ($("#trkSt")) call("/track/status", {}).then((t) => { $("#trkSt").textContent = t.provider ? (t.ok ? ` · ✅ ${t.provider} forbundet (${t.tracked} pakker)` : ` · ⚠️ ${t.provider}-nøglen virker ikke (${t.status})`) : " · Kun fragtmails (ingen sporingsnøgle)"; }).catch(() => {});
-  if ($("#sTryg")) $("#sTryg").onclick = openTryg;
+  if ($("#sTryg")) $("#sTryg").onclick = () => { closeSheet(); FnugLys.open("rum"); };
   if ($("#sBills")) $("#sBills").onclick = () => openBills();
   if ($("#sKitchen")) $("#sKitchen").onclick = () => { location.href = "kitchen.html"; };
   if ($("#sCam")) {
@@ -2535,16 +2511,24 @@ function openSettings() {
 }
 async function connect(provider) {
   if (isDemo()) { demo.accounts[provider] = { email: "demo-konto" }; await loadToday(true); openSettings(); return; }
-  try { const r = await call("/auth/start", { provider }); if (/^https:\/\/(accounts\.google\.com|login\.microsoftonline\.com)\//.test(r.url)) location.href = r.url; else toast("Ukendt login-adresse"); } catch (e) { toast(e.message); }
+  try { const r = await call("/auth/start", { provider }); if (/^https:\/\/(accounts\.google\.com|login\.microsoftonline\.com|c2ccdn\.coolkit\.cc)\//.test(r.url)) location.href = r.url; else toast("Ukendt login-adresse"); } catch (e) { toast(e.message); }
 }
 $("#gear").onclick = () => (cfg.url ? openSettings() : openSetup());
 
 /* ================= Demo ================= */
 const demoDevices = [
-  { kind: "govee", id: "A", sku: "x", name: "Stue loftslys", on: true, bri: 60, dim: true, online: true },
-  { kind: "govee", id: "B", sku: "x", name: "Køkken strip", on: false, dim: true, online: true },
-  { kind: "aqara", id: "D", res: "4.1.85", name: "Kaffemaskine", room: "Køkken", on: false, online: true },
-];
+  ["A", "Stue loftslys", true, 80], ["B", "Stander i stuen", true, 45], ["C", "TV baglys", false, 60], ["E", "Køkkenbord", true, 100], ["F", "Køkken strip", false, 70],
+  ["G", "Sengelampe", false, 30], ["H", "Børneværelse", false, 60], ["I", "Badeværelse", false, 90], ["J", "Entré", true, 55], ["K", "Havelys", false, 100],
+].map(([id, name, on, bri]) => ({ kind: "govee", id, sku: "x", name, on, bri, dim: true, online: true })).concat([
+  { kind: "aqara", id: "D", res: "4.1.85", name: "Kaffemaskine", room: "Køkken", on: false, online: true, plug: true },
+]);
+const demoLys = {
+  groups: [["g1", "Stuen", "stue", "ABC"], ["g2", "Køkkenet", "koekken", "EF"], ["g3", "Ovenpå", "sove", "GHI"]].map(([id, name, type, m]) => ({ id, name, type, members: [...m].map((x) => "govee:" + x + ":") })),
+  plans: [{ id: "p1", on: true, g: "g1", from: "set", to: "22:30", days: [], bri: 70 }, { id: "p2", on: true, g: "g2", from: "06:30", to: "07:45", days: [1, 2, 3, 4, 5], bri: null }],
+  tryg: { on: false, auto: true, since: 0, bed: "22:45", liv: 1, morgen: true, lights: ["A", "B", "E", "G", "H", "I", "J", "K"].map((id) => { const d = demoDevices.find((x) => x.id === id); return { kind: "govee", id, sku: "x", res: "", name: d.name, dim: true }; }) },
+  clock() { const n = new Date(); return { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, day: localStr(n).slice(0, 10), min: n.getHours() * 60 + n.getMinutes(), hm: localStr(n).slice(11, 16), weekday: n.getDay(), sun: { rise: "08:52", set: "15:37" } }; },
+  async sims() { const m = await import("./tryghed.mjs"); return m.simPreview(this.tryg, this.clock(), this.groups); }, // samme motor som serveren
+};
 const demo = (() => {
   const n = new Date();
   const L = (h, m = 0, off = 0) => { const d = new Date(n); d.setDate(d.getDate() + off); d.setHours(h, m, 0, 0); return localStr(d).replace("T", " "); };
@@ -2579,11 +2563,12 @@ const demo = (() => {
   };
 })();
 // Demo: rutiner (samme form som workerens /routines)
-const demoRoutines = { hook: { base: "https://fnug.dit-navn.workers.dev/r/", key: "demo" }, ifttt: false, vacuum: true, heat: false, mower: false, car: true, energy: true, home: false, groups: [], scenes: [],
+const demoRoutines = { hook: { base: "https://fnug.dit-navn.workers.dev/r/", key: "demo" }, ifttt: false, vacuum: true, heat: false, mower: false, car: true, energy: true, home: false, groups: ["Stuen", "Køkkenet", "Ovenpå"], scenes: [],
   events: { home_enter: { icon: "🏡", label: "Jeg kommer hjem" }, home_leave: { icon: "👋", label: "Jeg tager hjemmefra" }, sunset: { icon: "🌅", label: "Solnedgang" }, cheap: { icon: "⚡", label: "Strømmen er billigst" }, battery_low: { icon: "🪫", label: "Husbatteriet er under", unit: "%", def: 20 }, rain: { icon: "☔", label: "Det begynder at regne" } },
   list: [
     { id: "godnat", icon: "🌙", name: "Godnat", words: "godnat, sove", mode: "ask", on: true, when: { type: "time", at: "22:00", days: [] }, steps: [{ t: "lights_off" }, { t: "car_cheap", until: "07:00" }, { t: "tomorrow" }] },
     { id: "kommerhjem", icon: "🏡", name: "Jeg kommer hjem", words: "kommer hjem", mode: "ask", on: true, when: { type: "event", event: "home_enter", days: [] }, steps: [{ t: "vacuum", action: "home" }, { t: "shop" }] },
+    { id: "lys1", icon: "💡", name: "Lys når jeg kommer hjem", words: "", mode: "auto", on: true, when: { type: "event", event: "home_enter", days: [] }, steps: [{ t: "group", group: "Stuen", on: true, bri: 60 }, { t: "group", group: "Køkkenet", on: true }] },
   ] };
 function demoCall(path, body) {
   return new Promise((ok) => setTimeout(() => {
@@ -2594,8 +2579,13 @@ function demoCall(path, body) {
     if (path === "/shop/save") { demo.shop = body.list; return ok({ list: body.list }); }
     if (path === "/shop/compare") return ok({ area: "Hirtshals", items: ["Mælk", "Kaffe", "Æg"], note: "Priserne er ugens tilbud fra tilbudsaviserne.", plan: { one: { stores: ["Netto"], found: 2, sum: 49.9, by: { Netto: [{ item: "Mælk", title: "Arla letmælk", size: "1 l", price: 9.95, till: "2026-12-14" }, { item: "Kaffe", title: "BKI Java 400 g", price: 39.95, till: "2026-12-14" }] } }, two: { stores: ["Netto", "Rema 1000"], found: 3, sum: 64.9, by: { Netto: [{ item: "Mælk", title: "Arla letmælk", size: "1 l", price: 9.95, till: "2026-12-14" }, { item: "Kaffe", title: "BKI Java 400 g", price: 39.95, till: "2026-12-14" }], "Rema 1000": [{ item: "Æg", title: "Æg 10 stk", price: 15, till: "2026-12-13" }] } }, missing: [] } });
     if (path === "/browse/continue") return ok({ type: "browser", sid: body.sid, status: "done", task: "Demo", answer: "Demo: billigste fly er 1.295 kr. fredag kl. 07:45 (Atlantic Airways).", steps: ["Åbnede atlantic.fo", "Søgte Vágar → København", "Sammenlignede 3 afgange"] });
-    if (path === "/devices") return ok({ items: demo.devices.map((d) => ({ ...d, key: d.kind + ":" + d.id + ":" + (d.res || "") })), errors: [], groups: demo.groups || (demo.groups = []), hidden: [{ name: "Badeværelse sensor", why: "sensor – kan ikke tændes/slukkes" }], stats: { goveeOn: true, aqaraOn: true, govee: 2, aqara: 2 } });
-    if (path === "/devices/groups") { demo.groups = body.groups; return ok({ groups: body.groups }); }
+    if (path === "/devices") return ok({ items: demo.devices.map((d) => ({ ...d, key: d.kind + ":" + d.id + ":" + (d.res || "") })), errors: [], groups: demoLys.groups, hidden: [{ name: "Badeværelse sensor", why: "sensor – kan ikke tændes/slukkes" }], stats: { goveeOn: true, aqaraOn: true, govee: 2, aqara: 2 } });
+    if (path === "/devices/groups") { demoLys.groups = body.groups; return ok({ groups: body.groups }); }
+    if (path === "/aqara/scene") return ok({ ok: true });
+    if (path === "/devices/many") { for (const x of body.items) { const d = demo.devices.find((q) => q.id === x.id); if (d) { if (body.on !== undefined) d.on = body.on; if (body.bri) { d.on = true; d.bri = body.bri; } } } return ok({ ok: body.items.length, fail: [] }); }
+    if (path === "/lys") return ok(demoLys.sims().then((sims) => ({ groups: demoLys.groups, plans: demoLys.plans, tryg: demoLys.tryg, sims, clock: demoLys.clock(), hasCam: true, home: true })));
+    if (path === "/lys/plans") { demoLys.plans = body.plans; return ok({ plans: body.plans }); }
+    if (path === "/tryg/set") { Object.assign(demoLys.tryg, body); if (body.on) demoLys.tryg.since = Date.now(); return ok(demoLys.sims().then((sims) => ({ ...demoLys.tryg, sims }))); }
     if (path === "/devices/set") { const d = demo.devices.find((x) => x.id === body.id); if (d) Object.assign(d, body.on !== undefined ? { on: body.on } : { bri: body.bri }); return ok({ ok: true }); }
     if (path === "/reminders") return ok({ reminders: demo.reminders });
     if (path === "/reminders/add") { const r = { id: "d" + Date.now(), text: body.text, due: body.due, done: false }; demo.reminders.push(r); return ok(r); }
@@ -2827,32 +2817,8 @@ async function openBills(scan = false) {
   $("#blScan").onclick = () => openBills(true);
 }
 
-// 🛡️ Tryghedstilstand
-async function openTryg() {
-  openSheet(`<h3>🛡️ Tryghedstilstand</h3><p class="sub">Når I er væk: besked med det samme, hvis kameraet ser noget, lys der tænder og slukker om aftenen som om I er hjemme, og "Alt roligt" kl. 21:30.</p><div id="tgBody"><div class="sub">⏳ Henter…</div></div>`);
-  let t;
-  try { t = await call("/tryg", { withLights: true }); } catch (e) { $("#tgBody").innerHTML = `<div class="sub">${esc(e.message)}</div>`; return; }
-  const save = async (patch) => {
-    try { const r = await call("/tryg/set", patch); Object.assign(t, r); draw(); } catch (e) { toast(e.message); }
-  };
-  const draw = () => {
-    const sel = new Set((t.lights || []).map((l) => l.id));
-    $("#tgBody").innerHTML = `
-      <button class="btn ${t.on ? "no" : "peach"}" id="tgOn" style="width:100%;margin:4px 0 12px;padding:14px;font-size:16px">${t.on ? "Slå fra – vi er hjemme 🏡" : "Slå til – vi er væk 🛡️"}</button>
-      <label class="tgl"><input type="checkbox" id="tgAuto" ${t.auto ? "checked" : ""}><span>Automatisk, når jeg tager hjemmefra – og fra igen, når jeg kommer hjem${t.home ? "" : `<small>Kræver at "Mit hjem" er sat under Rutiner</small>`}</span></label>
-      ${t.hasCam ? "" : `<p class="sub">📷 Kamera-vagt er ikke sat op endnu, så der kommer ingen kamera-alarmer.</p>`}
-      <div class="shead">💡 Lys der tænder og slukker (højst 6)</div>
-      ${(t.allLights || []).length ? t.allLights.map((l) => `<label class="tgl"><input type="checkbox" data-l="${esc(l.id)}" ${sel.has(l.id) ? "checked" : ""}><span>${esc(l.name)}</span></label>`).join("") : `<div class="sub">Ingen Govee-lys fundet.</div>`}`;
-    $("#tgOn").onclick = () => save({ on: !t.on }).then(() => toast(t.on ? "🛡️ Jeg passer på huset" : "Velkommen hjem 🏡"));
-    $("#tgAuto").onchange = (e) => save({ auto: e.target.checked });
-    $("#tgBody").querySelectorAll("[data-l]").forEach((el) => (el.onchange = () => {
-      const ids = [...$("#tgBody").querySelectorAll("[data-l]:checked")].map((x) => x.dataset.l);
-      if (ids.length > 6) { el.checked = false; return toast("Højst 6 lys"); }
-      save({ lights: t.allLights.filter((l) => ids.includes(l.id)) });
-    }));
-  };
-  draw();
-}
+// 🛡️ "Vi er væk" bor på lys-siden (lys.js)
+function openTryg() { closeSheet(); FnugLys.open("vaek"); }
 
 function updateBannerHtml() {
   if (!appUpdate) return "";
@@ -2993,13 +2959,13 @@ function tvCard(v) {
 
 /* ================= 🔐 Logins i appen ================= */
 // Skrives her, krypteres i Fnugs backend og vises aldrig igen. testPath = status-kald der viser om det virker.
-async function openLogin(service, testPath, intro = "") {
+async function openLogin(service, testPath, intro = "", after = null) {
   if (isDemo()) return toast("Ikke i demo-tilstand");
   let st;
   try { st = await call("/creds", {}); } catch (e) { return toast(e.message); }
   const sv = st.services[service];
   if (!sv) return toast("Ukendt");
-  const secret = (k) => /PASSWORD|_KEY|_AK$/.test(k);
+  const secret = (k) => /PASSWORD|SECRET|_KEY|_AK$/.test(k);
   openSheet(`<h3>🔐 ${esc(sv.label)}</h3>${intro ? `<p class="sub">${intro}</p>` : ""}
     ${sv.set ? `<p class="sub">✅ Login er gemt${sv.user ? " (" + esc(sv.user) + ")" : ""}${sv.where === "cloudflare" ? " i Cloudflare" : ""}. Skriv nyt for at skifte.</p>` : ""}
     ${Object.entries(sv.fields).map(([k, l]) => `<p class="sub" style="margin:10px 0 4px">${esc(l)}</p><input data-cf="${k}" type="${secret(k) ? "password" : k.endsWith("AREA") ? "number" : k.includes("EMAIL") || k.endsWith("USER") ? "email" : "text"}" autocomplete="off" autocapitalize="off" spellcheck="false"${k.endsWith("AREA") ? ' value="45"' : ""}>`).join("")}
@@ -3026,7 +2992,7 @@ async function openLogin(service, testPath, intro = "") {
         msg = r.error ? `⚠️ Gemt, men det virker ikke endnu: ${esc(r.error)}` : `✅ Forbundet! ${esc(r.text || "")}`;
       }
       $("#lgOut").innerHTML = `<p class="sub" style="margin-top:8px">${msg}</p>`;
-      $("#lgSave").textContent = "Færdig"; $("#lgSave").disabled = false; $("#lgSave").onclick = () => { closeSheet(); openSettings(); };
+      $("#lgSave").textContent = after ? "Fortsæt" : "Færdig"; $("#lgSave").disabled = false; $("#lgSave").onclick = () => { closeSheet(); if (after) return after(); if (["tuya", "ewelink"].includes(service)) return FnugLys.reload(); openSettings(); };
     } catch (e) { toast(e.message); $("#lgSave").disabled = false; $("#lgSave").textContent = "Gem og test"; }
   };
 }
@@ -3044,7 +3010,7 @@ const RT_ACTIONS = [
 ];
 const HF = (() => { const C = window.Capacitor; return C && ((C.Plugins && C.Plugins.HomeFence) || (C.registerPlugin ? C.registerPlugin("HomeFence") : null)); })();
 function rtStepText(x) {
-  return ({ lights_off: "💡 Sluk alle lys", group: `${x.on ? "💡 Tænd" : "🌑 Sluk"} ${x.group}`, scene: `✨ ${x.name || "Aqara-scene"}`,
+  return ({ lights_off: "💡 Sluk alle lys", group: `${x.on ? "💡 Tænd" : "🌑 Sluk"} ${x.group}${x.on && x.bri ? ` (${x.bri} %)` : ""}`, scene: `✨ ${x.name || "Aqara-scene"}`,
     vacuum: x.action === "home" ? "🏠 Send støvsugeren hjem" : "🧹 Start støvsugeren",
     heat: ({ on: "🌡️ Tænd varmepumpen", off: "❄️ Sluk varmepumpen", temp: `🌡️ Varmepumpen til ${x.value}°`, warmer: `🌡️ Varmepumpen ${x.value || 1}° op`, cooler: `🌡️ Varmepumpen ${x.value || 1}° ned` })[x.action],
     mower: ({ start: "🌱 Start plæneklipperen", pause: "🌱 Pause plæneklipperen", dock: "🏡 Send plæneklipperen hjem" })[x.action], car_cheap: `🚗 Lad bilen billigt (klar kl. ${x.until || "07:00"})`,
@@ -3158,7 +3124,7 @@ function editRoutine(idx) {
     if (view === "arg") {
       const [k, ic, l, kind] = pending;
       const sel = (opts) => `<select id="rtArg" class="itSel">${opts}</select>`;
-      const field = kind === "group" ? ((RT.groups || []).length ? sel(RT.groups.map((g) => `<option>${esc(g)}</option>`).join("")) : `<p class="sub">Lav først en lys-gruppe under Enheder → ✏️ Grupper</p>`)
+      const field = kind === "group" ? ((RT.groups || []).length ? sel(RT.groups.map((g) => `<option>${esc(g)}</option>`).join("")) : `<p class="sub">Lav først et rum på 💡 Lys-siden</p>`)
         : kind === "scene" ? ((RT.scenes || []).length ? sel(RT.scenes.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")) : `<p class="sub">Ingen Aqara-scener fundet</p>`)
         : kind === "time" ? `<p class="sub">Bilen skal være klar kl.</p><input id="rtArg" type="time" value="07:00">`
         : kind === "temp" ? `<p class="sub">Grader</p><input id="rtArg" type="number" inputmode="decimal" min="10" max="31" step="0.5" value="21">`
@@ -3316,6 +3282,7 @@ async function openWeekStory() {
 function handleHash() {
   const hsh = location.hash;
   if (hsh === "#husk") setTab("vHusk");
+  else if (hsh === "#lys" || hsh === "#tryg") { history.replaceState(null, "", location.pathname); setTimeout(() => FnugLys.open(hsh === "#tryg" ? "vaek" : "rum"), 200); }
   else if (hsh === "#snak") { history.replaceState(null, "", location.pathname); setTimeout(talkLoop, 500); }
   else if (hsh === "#lyt" || hsh === "#diktat") {
     history.replaceState(null, "", location.pathname);
@@ -3359,7 +3326,8 @@ if ("serviceWorker" in navigator) {
 (async function init() {
   mood(baseMood());
   const p = new URLSearchParams(location.search);
-  if (p.get("connected")) toast(p.get("connected") === "google" ? "Gmail & Kalender forbundet! 🎉" : "Outlook forbundet! 🎉");
+  if (p.get("connected")) toast({ google: "Gmail & Kalender forbundet! 🎉", ewelink: "eWeLink er forbundet! 🎉" }[p.get("connected")] || "Outlook forbundet! 🎉");
+  if (p.get("connected") === "ewelink") setTimeout(() => FnugLys.open("rum"), 600);
   if (p.get("error")) toast("Login mislykkedes – prøv igen");
   if (p.toString()) history.replaceState(null, "", location.pathname + location.hash);
   handleHash();

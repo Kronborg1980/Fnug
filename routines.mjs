@@ -7,6 +7,7 @@ import { aqaraRunScene } from "./aqara.mjs";
 import { melConfigured, melControl } from "./melcloud.mjs";
 import { anthConfigured, anthControl } from "./anthbot.mjs";
 import { safeEqual } from "./core.mjs";
+import { offsetMin, toMin, toHm } from "./sol.mjs";
 
 // Hvis …: det Fnug selv kan opdage. cd = hvor ofte samme regel højst må køre ("day" = én gang pr. dag)
 export const EVENTS = {
@@ -47,7 +48,7 @@ const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 function cleanStep(x) {
   const t = String(x && x.t);
   if (!STEP_TYPES.includes(t)) return null;
-  if (t === "group") return s(x.group, 30) ? { t, group: s(x.group, 30), on: x.on !== false } : null;
+  if (t === "group") { const b = Math.round(Number(x.bri)); return s(x.group, 30) ? { t, group: s(x.group, 30), on: x.on !== false, ...(x.on !== false && x.bri != null && b >= 1 && b <= 100 ? { bri: b } : {}) } : null; }
   if (t === "scene") return s(x.id, 60) ? { t, id: s(x.id, 60), name: s(x.name, 40) } : null;
   if (t === "vacuum") return { t, action: x.action === "home" ? "home" : "start" };
   if (t === "heat") { const action = ["on", "off", "temp", "warmer", "cooler"].includes(x.action) ? x.action : "on"; const value = Number(x.value); return { t, action, ...(action === "temp" ? { value: isFinite(value) ? Math.max(10, Math.min(31, value)) : 21 } : action === "warmer" || action === "cooler" ? { value: isFinite(value) && value > 0 ? Math.min(5, value) : 1 } : {}) }; }
@@ -93,6 +94,16 @@ export async function saveRoutines(env, list) {
   return clean;
 }
 
+// Får et rum nyt navn, skal reglerne stadig finde det (de peger på navnet)
+export async function renameGroups(env, before, after) {
+  const map = new Map(before.map((g) => [g.name, (after.find((x) => x.id === g.id) || g).name]).filter(([a, b]) => a !== b));
+  if (!map.size) return false;
+  const list = await getRoutines(env); let hit = false;
+  for (const r of list) for (const x of r.steps) if (x.t === "group" && map.has(x.group)) { x.group = map.get(x.group); hit = true; }
+  if (hit) await saveRoutines(env, list);
+  return hit;
+}
+
 const norm = (x) => String(x || "").toLowerCase().replace(/[^\wæøå ]/g, " ").replace(/\s+/g, " ").trim();
 export function findRoutine(list, name) {
   const n = norm(name);
@@ -109,7 +120,7 @@ export function findRoutine(list, name) {
 export function stepText(x, env = {}) {
   switch (x.t) {
     case "lights_off": return "💡 Sluk alle lys og stik der er tændt";
-    case "group": return `💡 ${x.on ? "Tænd" : "Sluk"} ${x.group}`;
+    case "group": return `💡 ${x.on ? "Tænd" : "Sluk"} ${x.group}${x.on && x.bri ? ` (${x.bri} %)` : ""}`;
     case "scene": return `✨ Aqara-scene: ${x.name || x.id}`;
     case "vacuum": return x.action === "home" ? "🧹 Send robotstøvsugeren hjem" : "🧹 Start robotstøvsugeren";
     case "heat": return { on: "🌡️ Tænd varmepumpen", off: "🌡️ Sluk varmepumpen", temp: `🌡️ Varmepumpen til ${x.value}°`, warmer: `🌡️ Varmepumpen ${x.value || 1}° op`, cooler: `🌡️ Varmepumpen ${x.value || 1}° ned` }[x.action];
@@ -153,7 +164,7 @@ export async function runRoutine(env, r, deps = {}) {
       } else if (x.t === "group") {
         const g = await d.findGroup(env, x.group);
         if (!g) throw new Error(`gruppen "${x.group}" findes ikke`);
-        done.push(await d.groupSet(env, g, x.on));
+        done.push(await d.groupSet(env, g, x.on, x.bri));
       } else if (x.t === "scene") {
         await d.aqaraRunScene(env, x.id);
         done.push(`✨ ${x.name || "Scene"} kørt`);
@@ -285,8 +296,11 @@ export async function eventsCron(env, { day, hm, weekday }, deps) {
       const l = sun ? null : await loc();
       if (!sun && l) {
         const r = await get(`https://api.open-meteo.com/v1/forecast?latitude=${l.lat}&longitude=${l.lon}&daily=sunrise,sunset&forecast_days=1&timezone=auto`, { signal: AbortSignal.timeout(8000) });
-        const d = (await r.json()).daily || {};
+        const j = await r.json(), d = j.daily || {};
         sun = { rise: String(d.sunrise?.[0] || "").slice(11, 16), set: String(d.sunset?.[0] || "").slice(11, 16) };
+        // Solen kommer i husets lokale tid – reglerne kører i Fnugs tidszone (fx Færøerne, mens huset står i Danmark)
+        const off = Number(j.utc_offset_seconds) / 60, here = offsetMin(Date.now(), deps.tz || env.TIMEZONE || "Atlantic/Faroe");
+        if (j.utc_offset_seconds != null && off !== here) for (const k of ["rise", "set"]) if (sun[k]) sun[k] = toHm(toMin(sun[k]) + here - off);
         await env.FNUG.put("sun:" + day, JSON.stringify(sun), { expirationTtl: 2 * 86400 });
       }
       if (sun?.rise && near(sun.rise)) out.push(...(await fire("sunrise")));

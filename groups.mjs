@@ -1,6 +1,9 @@
 // Lasses egne grupper af lys og stik (fx "Stuen", "Godnat"). Gemmes i KV "devgroups" – skrives kun når han gemmer.
-import { lightsPanel, setLight } from "./lights.mjs";
+import { lightsPanel, listLights, setLight } from "./lights.mjs";
 import { aqaraSwitches, aqaraSet, aqaraConfigured, aqaraSceneList } from "./aqara.mjs";
+import { tuyaConfigured, tuyaDevices, tuyaSet } from "./tuya.mjs";
+import { eweConnected, eweDevices, eweSet } from "./ewelink.mjs";
+import { ROLES, guessRole } from "./tryghed.mjs";
 
 export const devKey = (d) => [d.kind, d.id, d.res || ""].join(":");
 
@@ -13,28 +16,66 @@ export async function saveGroups(env, groups) {
     id: String(g.id || "g" + Date.now() + i).slice(0, 30),
     name: String(g.name || "").trim().slice(0, 30),
     members: [...new Set((Array.isArray(g.members) ? g.members : []).map(String))].slice(0, 40).map((m) => m.slice(0, 120)),
+    ...(ROLES.includes(g.type) ? { type: g.type } : {}), // rum-type (stue, køkken …) – uden den gættes ud fra navnet
   })).filter((g) => g.name);
   await env.FNUG.put("devgroups", JSON.stringify(clean));
   return clean;
 }
 
-// Alle enheder fra Govee + Aqara, med forklaring på dem der ikke kan styres
+// Alle enheder fra Govee + Aqara + Tuya (Spectrum, LDV, Nedis) + eWeLink, med forklaring på dem der ikke kan styres
 export async function allDevices(env, logError = () => {}) {
-  const [g, a] = await Promise.all([
+  const [g, a, t, w] = await Promise.all([
     env.GOVEE_API_KEY ? lightsPanel(env).catch((e) => (logError(env, "lights", e), { error: e.message })) : null,
     aqaraConfigured(env) && (await env.FNUG.get("aqara:token")) ? aqaraSwitches(env).catch((e) => (logError(env, "aqara", e), { error: e.message })) : null,
+    tuyaConfigured(env) ? tuyaDevices(env).catch((e) => (logError(env, "lights", e), { error: e.message })) : null,
+    (await eweConnected(env)) ? eweDevices(env).catch((e) => (logError(env, "lights", e), { error: e.message })) : null,
   ]);
-  const items = [...((g && g.items) || []), ...((a && a.items) || [])].map((d) => ({ ...d, key: devKey(d) }));
-  const hidden = [...((g && g.hidden) || []).map((h) => ({ ...h, kind: "govee" })), ...((a && a.hidden) || []).map((h) => ({ ...h, kind: "aqara" }))];
-  const errors = [g && g.error && "Govee: " + g.error, a && a.error && "Aqara: " + a.error].filter(Boolean);
+  const items = [...((g && g.items) || []), ...((a && a.items) || []), ...((t && t.items) || []), ...((w && w.items) || [])].map((d) => ({ ...d, key: devKey(d) }));
+  const hidden = [...((g && g.hidden) || []).map((h) => ({ ...h, kind: "govee" })), ...((a && a.hidden) || []).map((h) => ({ ...h, kind: "aqara" })), ...((t && t.hidden) || []).map((h) => ({ ...h, kind: "tuya" })), ...((w && w.hidden) || []).map((h) => ({ ...h, kind: "ewe" }))];
+  const errors = [g && g.error && "Govee: " + g.error, a && a.error && "Aqara: " + a.error, t && t.error, w && w.error].filter(Boolean);
   if (a && a.error && a.items) logError(env, "aqara", a.error);
   const scenes = a && !a.error ? await aqaraSceneList(env) : [];
-  const stats = { govee: g && !g.error ? g.total : null, aqara: a && !a.error ? a.total : null, goveeOn: !!env.GOVEE_API_KEY, aqaraOn: !!a };
+  const stats = { govee: g && !g.error ? g.total : null, aqara: a && !a.error ? a.total : null, goveeOn: !!env.GOVEE_API_KEY, aqaraOn: !!a, tuya: t && !t.error ? t.total : null, tuyaOn: !!t, ewe: w && !w.error ? w.total : null, eweOn: !!w };
   return { items, hidden, errors, stats, scenes };
 }
 
 export async function setDevice(env, d, patch) {
+  if (d.kind === "ewe") return eweSet(env, { id: d.id, res: d.res, ...patch });
+  if (d.kind === "tuya") return tuyaSet(env, { id: d.id, res: d.res, ...patch });
   return d.kind === "aqara" ? aqaraSet(env, { id: d.id, res: d.res, ...patch }) : setLight(env, { id: d.id, sku: d.sku, ...patch });
+}
+
+export const withTypes = (groups) => groups.map((g) => ({ ...g, type: g.type || guessRole(g.name) }));
+
+// "govee:AA:BB:" / "aqara:lumi.1:4.1.85" → det, der skal til for at styre lampen. Govee kræver modelnummer (ét opslag for alle).
+export function parseKey(key) {
+  const k = String(key), i = k.indexOf(":"), kind = k.slice(0, i), rest = k.slice(i + 1);
+  if (kind === "govee") return { kind, id: rest.replace(/:$/, ""), res: "" };
+  if (kind === "aqara" || kind === "tuya" || kind === "ewe") { const j = rest.indexOf(":"); return j > 0 ? { kind, id: rest.slice(0, j), res: rest.slice(j + 1) } : null; }
+  return null;
+}
+const plain = (d) => ({ ...d, name: { tuya: "Tuya-lys", ewe: "eWeLink" }[d.kind] || "Aqara", dim: d.res === "switch_led" });
+export async function resolveKeys(env, keys) {
+  const list = keys.map(parseKey).filter(Boolean);
+  if (!list.some((d) => d.kind === "govee")) return list.map(plain);
+  const all = env.GOVEE_API_KEY ? await listLights(env) : [];
+  return list.map((d) => {
+    if (d.kind !== "govee") return plain(d);
+    const g = all.find((x) => x.device === d.id);
+    return g && { ...d, sku: g.sku, name: g.deviceName || g.sku, dim: (g.capabilities || []).some((c) => c.instance === "brightness") };
+  }).filter(Boolean);
+}
+// Mange lamper på én gang – højst 5 ad gangen. Lamper uden dæmper tændes bare.
+export async function setMany(env, list, patch, set = setDevice) {
+  const fail = []; let ok = 0, next = 0;
+  await Promise.all(Array.from({ length: Math.min(5, list.length) }, async () => {
+    while (next < list.length) {
+      const d = list[next++], p = { ...patch };
+      if (p.bri !== undefined && !d.dim) { delete p.bri; if (p.on === undefined) p.on = true; }
+      try { await set(env, d, p); ok++; } catch { fail.push(d.name || d.id); }
+    }
+  }));
+  return { ok, fail };
 }
 
 const norm = (s) => String(s || "").toLowerCase().trim().replace(/(en|et|n)$/, "");
@@ -43,10 +84,10 @@ export async function findGroup(env, name) {
   if (!q) return null;
   return (await getGroups(env)).find((g) => norm(g.name) === q) || null;
 }
-export async function groupSet(env, group, on) {
-  const { items } = await allDevices(env);
-  const targets = items.filter((d) => group.members.includes(d.key));
+export async function groupSet(env, group, on, bri) {
+  const targets = await resolveKeys(env, group.members);
   if (!targets.length) throw new Error(`Gruppen "${group.name}" har ingen enheder, der kan styres`);
-  await Promise.all(targets.map((d) => setDevice(env, d, { on })));
-  return `💡 ${group.name}: ${targets.length} ${targets.length === 1 ? "enhed" : "enheder"} ${on ? "tændt" : "slukket"}`;
+  const r = await setMany(env, targets, on && bri ? { on: true, bri } : { on });
+  if (!r.ok) throw new Error(`${group.name} svarer ikke lige nu`);
+  return `💡 ${group.name}: ${r.ok} ${r.ok === 1 ? "enhed" : "enheder"} ${on ? "tændt" + (bri ? ` (${bri} %)` : "") : "slukket"}${r.fail.length ? ` · svarer ikke: ${r.fail.join(", ")}` : ""}`;
 }

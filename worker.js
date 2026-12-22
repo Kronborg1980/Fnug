@@ -17,12 +17,16 @@ import { fetchNews, newsBrief } from "./news.mjs";
 import { controlLights, listLights, setLight } from "./lights.mjs";
 import { shopGet, shopSave, shopAdd, shopCompare, shopArea, setShopArea, nearbyStores } from "./shop.mjs";
 import { browseStart, browseRun, browseStop, saveLogin, loginList, deleteLogin } from "./browser.mjs";
-import { allDevices, getGroups, saveGroups, setDevice, findGroup, groupSet } from "./groups.mjs";
+import { allDevices, getGroups, saveGroups, setDevice, findGroup, groupSet, resolveKeys, setMany, withTypes, devKey } from "./groups.mjs";
+import { tuyaConfigured, tuyaDevices } from "./tuya.mjs";
+import { eweConnected, eweConfigured, eweLoginUrl, eweFinish, eweDevices } from "./ewelink.mjs";
+import { homeClock } from "./sol.mjs";
+import { getPlans, savePlans, planCron } from "./lysplan.mjs";
 import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl, aqaraDebug, aqaraRunScene } from "./aqara.mjs";
 import { outfitFor } from "./outfit.mjs";
 import { selfTest } from "./selftest.mjs";
 import { camAdd, camSummary, camList } from "./cam.mjs";
-import { findRoutine, describeRoutine, runRoutine, getRoutines, saveRoutines, routineCron, routineHook, hookKey, stepText, STEP_TYPES, EVENTS, fireEvent, eventsCron } from "./routines.mjs";
+import { findRoutine, describeRoutine, runRoutine, getRoutines, saveRoutines, routineCron, renameGroups, routineHook, hookKey, stepText, STEP_TYPES, EVENTS, fireEvent, eventsCron } from "./routines.mjs";
 import { ecoConfigured, ecoStatus, ecoControl } from "./ecovacs.mjs";
 import { birthdayCron } from "./birthdays.mjs";
 import { withCreds, credStatus, credSave, credDelete } from "./creds.mjs";
@@ -36,7 +40,7 @@ import { addFeedback, detectMiss, logMiss, getIdeas, dropIdea } from "./learning
 import { phishCheck, phishMessage } from "./phish.mjs";
 import { fridgeIdeas } from "./fridge.mjs";
 import { billsScan, billsReport, billsMessage } from "./bills.mjs";
-import { trygGet, trygSet, trygOnPresence, trygCamAlert, trygCron } from "./tryghed.mjs";
+import { trygGet, trygSet, trygOnPresence, trygCamAlert, trygCron, trygApply, simPreview } from "./tryghed.mjs";
 import { checkAuth, authBlocked, authFailed, readBody, SECURITY_HEADERS, sealedKV, seal, unseal, isSealed, logError, markHealth, guard, heartbeat, brokenToAlert, audit, diagnose, everyMinutes } from "./core.mjs";
 
 const GOOGLE_SCOPES = [
@@ -71,7 +75,8 @@ export default {
           await env.FNUG.put("bills:push", day, { expirationTtl: 40 * 86400 });
           return [billsMessage(billsReport(b.items, day))];
         })) || []));
-        msgs.push(...((await guard(env, "tryg", () => trygCron(env, { day, hm }, { setDevice, camSummary, logError }))) || []));
+        // 🕯️ Lys-planer og 🛡️ "vi er væk" – begge i husets egen tid
+        msgs.push(...((await guard(env, "tryg", () => lightsCron(env))) || []));
         msgs.push(...((await guard(env, "ai", () => birthdayCron(env, { day, hm }, { listEvents: (f, t) => listAllEvents(env, f, t), ai: env.GEMINI_API_KEY ? (p) => liteText(env, p) : null }))) || []));
         if (everyMinutes(30)) {
           const pm = (await guard(env, "parcels", () => parcelCron(env, { hm }, { mailList: (q) => mailSearchAll(env, q, 15) }))) || [];
@@ -96,6 +101,7 @@ export default {
       // OAuth-callbacks kommer som browser-redirects (uden app-kode)
       if (url.pathname === "/auth/google/callback") return await googleCallback(url, env);
       if (url.pathname === "/auth/microsoft/callback") return await msCallback(url, env);
+      if (url.pathname === "/auth/ewelink/callback") return await eweCallback(url, env);
       if (url.pathname === "/") return new Response("Fnug er vågen 🐹", { headers: cors });
       // Indgående SMS fra MacroDroid på telefonen – egen hemmelig nøgle i adressen (ikke app-koden)
       // Hooks med hemmelig nøgle: samme brute-force-værn som app-koden (10 forkerte pr. IP pr. 15 min)
@@ -207,8 +213,31 @@ export default {
           const r = await allDevices(env, logError);
           return json({ ...r, groups: await getGroups(env) }, 200, cors);
         }
-        case "/devices/groups":
-          return json({ groups: await saveGroups(env, body.groups) }, 200, cors);
+        case "/devices/groups": {
+          const old = await getGroups(env), groups = await saveGroups(env, body.groups);
+          await renameGroups(env, old, groups);
+          return json({ groups: withTypes(groups) }, 200, cors);
+        }
+        // Et helt rum (eller alt) på én gang – ét kald og én linje i loggen
+        case "/devices/many": {
+          const list = (Array.isArray(body.items) ? body.items : []).filter((d) => d && typeof d.id === "string").slice(0, 40);
+          const bri = Math.round(Number(body.bri)), patch = { ...(body.on !== undefined ? { on: !!body.on } : {}), ...(body.bri != null && bri >= 1 && bri <= 100 ? { bri } : {}) };
+          if (!list.length || !Object.keys(patch).length) return json({ error: "Vælg mindst ét lys" }, 400, cors);
+          const r = await setMany(env, list, patch);
+          await audit(env, { kind: "handling", what: `${String(body.label || "Lys").slice(0, 40)}: ${patch.on === false ? "slukket" : patch.bri ? patch.bri + "%" : "tændt"} (${r.ok} af ${list.length})`, why: "Trykket i appen", ok: r.ok > 0 });
+          return json(r, 200, cors);
+        }
+        case "/tuya/status":
+          if (!tuyaConfigured(env)) return json({ configured: false }, 200, cors);
+          { const r = await tuyaDevices(env); return json({ configured: true, text: `${r.items.length} lys og stik fundet` }, 200, cors); }
+        case "/ewelink/status":
+          if (!(await eweConnected(env))) return json({ configured: eweConfigured(env), connected: false }, 200, cors);
+          { const r = await eweDevices(env); return json({ configured: true, connected: true, text: `${r.items.length} lys og kontakter fundet` }, 200, cors); }
+        // 💡 Lys-siden: alt undtagen lampernes tilstand (den tager tid og hentes for sig med /devices)
+        case "/lys":
+          return json(await lysState(env), 200, cors);
+        case "/lys/plans":
+          return json({ plans: await savePlans(env, body.plans) }, 200, cors);
         case "/devices/set": {
           const r = await setDevice(env, body, body.on !== undefined ? { on: !!body.on } : { bri: body.bri });
           await audit(env, { kind: "handling", what: `${body.name || "Enhed"}: ${body.on === true ? "tændt" : body.on === false ? "slukket" : "lysstyrke " + body.bri + "%"}`, why: "Trykket i appen", ok: true });
@@ -315,12 +344,16 @@ export default {
           const before = await trygGet(env);
           const t = await trygSet(env, body);
           if (before.on !== t.on) await audit(env, { kind: "handling", what: t.on ? "Tryghedstilstand slået til" : "Tryghedstilstand slået fra", why: "Trykket i appen", ok: true });
-          return json(t, 200, cors);
+          const groups = await getGroups(env), clock = await homeClock(env);
+          // Slås den til i appen, skal huset følge planen med det samme – ikke først om 5 minutter
+          if (t.on && (!before.on || body.lights || body.bed || body.liv !== undefined)) await trygApply(env, t, clock, { setDevice, logError, groups });
+          return json({ ...t, sims: simPreview(t, clock, groups) }, 200, cors);
         }
         case "/routines/home": {
           const lat = Number(body.lat), lon = Number(body.lon);
           if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return json({ error: "Ugyldig placering" }, 400, cors);
           await env.FNUG.put("home:loc", JSON.stringify({ lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000 }));
+          for (const d of [0, 1]) await env.FNUG.delete("sunh:" + new Date(Date.now() + d * 86400e3 - 43200e3).toISOString().slice(0, 10)); // nyt hjem → ny sol og tidszone
           return json({ ok: true }, 200, cors);
         }
         case "/routines/save":
@@ -501,6 +534,7 @@ async function authStart(provider, url, env) {
   await env.FNUG.put("state:" + state, provider, { expirationTtl: 600 });
   const redirect_uri = `${url.origin}/auth/${provider}/callback`;
 
+  if (provider === "ewelink") return { url: await eweLoginUrl(env, redirect_uri, state) };
   if (provider === "google") {
     return {
       url:
@@ -585,6 +619,14 @@ async function googleCallback(url, env) {
   if (!tok.refresh_token) return backToApp(env, "error=google");
   await saveAccount(env, "google", jwtEmail(tok.id_token || ""), tok);
   return backToApp(env, "connected=google");
+}
+
+async function eweCallback(url, env) {
+  const code = await checkState(url, env, "ewelink");
+  if (!code) return backToApp(env, "error=ewelink");
+  try { await eweFinish(env, { code, region: url.searchParams.get("region") || "eu", redirectUrl: url.origin + url.pathname }); }
+  catch (e) { await logError(env, "lights", e); return backToApp(env, "error=ewelink"); }
+  return backToApp(env, "connected=ewelink");
 }
 
 async function msCallback(url, env) {
@@ -1965,6 +2007,21 @@ async function mailSearchAll(env, query, max = 10) {
   const out = [];
   for (const acc of await accountsList(env)) if (acc.type === "google") out.push(...(await gmailList(env, acc, { query, max }).catch((e) => { logError(env, "gmail", e); return []; })));
   return out;
+}
+
+// 💡 Lys-siden: rum, planer, "vi er væk" og husets klokke
+async function lysState(env) {
+  const [groups, plans, t, clock, cams, routines, home] = await Promise.all([getGroups(env), getPlans(env), trygGet(env), homeClock(env), camList(env).catch(() => []), getRoutines(env), env.FNUG.get("home:loc")]);
+  return { groups: withTypes(groups), plans, tryg: t, sims: simPreview(t, clock, groups), clock, hasCam: cams.length > 0, home: !!home,
+    rules: routines.filter((r) => r.steps.some((x) => ["lights_off", "group", "scene"].includes(x.t))).map((r) => r.id) };
+}
+async function lightsCron(env) {
+  const [t, plans] = await Promise.all([trygGet(env), getPlans(env)]);
+  if (!t.on && !plans.some((p) => p.on)) return [];
+  const groups = await getGroups(env), clock = await homeClock(env), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const skip = new Set(t.on ? t.lights.map(devKey) : []); // "vi er væk" styrer sine egne lamper
+  await guard(env, "lights", () => planCron(env, clock, { groups, resolveKeys: (k) => resolveKeys(env, k), setMany, skip, logError }));
+  return trygCron(env, clock, { setDevice, camSummary, logError, groups, wait });
 }
 
 function routineDeps(env) {
