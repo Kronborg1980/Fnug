@@ -40,6 +40,7 @@ import { addFeedback, detectMiss, logMiss, getIdeas, dropIdea } from "./learning
 import { phishCheck, phishMessage } from "./phish.mjs";
 import { fridgeIdeas } from "./fridge.mjs";
 import { billsScan, billsReport, billsMessage } from "./bills.mjs";
+import { wizLamps, wizSave, wizMessage, wizBox, wizBoxInfo, wizBoxStop, wizBoxCheck, boxAlive } from "./wiz.mjs";
 import { trygGet, trygSet, trygOnPresence, trygCamAlert, trygCron, trygApply, simPreview } from "./tryghed.mjs";
 import { checkAuth, authBlocked, authFailed, readBody, SECURITY_HEADERS, sealedKV, seal, unseal, isSealed, logError, markHealth, guard, heartbeat, brokenToAlert, audit, diagnose, everyMinutes } from "./core.mjs";
 
@@ -226,6 +227,17 @@ export default {
           const r = await setMany(env, list, patch);
           await audit(env, { kind: "handling", what: `${String(body.label || "Lys").slice(0, 40)}: ${patch.on === false ? "slukket" : patch.bri ? patch.bri + "%" : "tændt"} (${r.ok} af ${list.length})`, why: "Trykket i appen", ok: r.ok > 0 });
           return json(r, 200, cors);
+        }
+        // 💡 WiZ: gem pærer, signér en besked til wi-fi'et, og hjemme-boksens runde
+        case "/wiz/save":
+          return json({ lamps: await wizSave(env, body.lamps) }, 200, cors);
+        case "/wiz/sign":
+          return json({ msg: await wizMessage(env, { on: body.on, bri: body.bri }, { sign: true }) }, 200, cors);
+        case "/wiz/box":
+          return json(body.stop ? await wizBoxStop(env) : await wizBox(env, body), 200, cors);
+        case "/wiz/status": {
+          const box = await wizBoxInfo(env);
+          return json({ lamps: await wizLamps(env), key: !!env.WIZ_KEY, box: box ? { seen: box.seen, alive: boxAlive(box) } : null }, 200, cors);
         }
         case "/tuya/status":
           if (!tuyaConfigured(env)) return json({ configured: false }, 200, cors);
@@ -2020,8 +2032,12 @@ async function lightsCron(env) {
   if (!t.on && !plans.some((p) => p.on)) return [];
   const groups = await getGroups(env), clock = await homeClock(env), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const skip = new Set(t.on ? t.lights.map(devKey) : []); // "vi er væk" styrer sine egne lamper
+  const wiz = await wizLamps(env), noBox = wiz.length > 0 && !boxAlive(await wizBoxInfo(env)); // uden hjemme-boks når vi dem ikke herfra
+  const msgs = noBox ? await wizBoxCheck(env) : [];
+  if (noBox) wiz.forEach((l) => skip.add(devKey({ kind: "wiz", id: l.id })));
   await guard(env, "lights", () => planCron(env, clock, { groups, resolveKeys: (k) => resolveKeys(env, k), setMany, skip, logError }));
-  return trygCron(env, clock, { setDevice, camSummary, logError, groups, wait });
+  const set = (e, d, p) => (noBox && d.kind === "wiz" ? null : setDevice(e, d, p));
+  return [...msgs, ...(await trygCron(env, clock, { setDevice: set, camSummary, logError, groups, wait }))];
 }
 
 function routineDeps(env) {

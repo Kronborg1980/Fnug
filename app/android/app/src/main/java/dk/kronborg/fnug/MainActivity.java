@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HomeFence.class);
         registerPlugin(TvRemote.class);
         registerPlugin(Speech.class);
+        registerPlugin(WizLan.class);
         super.onCreate(savedInstanceState);
         // Placering (vejr i widgetten) og notifikationer
         ArrayList<String> ask = new ArrayList<>();
@@ -34,6 +35,7 @@ public class MainActivity extends BridgeActivity {
         }
         if (!ask.isEmpty()) requestPermissions(ask.toArray(new String[0]), 42);
         FnugWorker.schedule(this);
+        HomeBox.start(this); // kun hvis telefonen er gjort til hjemme-boks
         openHash(getIntent(), 2500);
         // Tilbage-swipe: gå et skridt tilbage i Fnug; luk først appen når der ikke er mere at gå tilbage til
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {

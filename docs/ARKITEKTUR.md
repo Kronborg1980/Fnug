@@ -32,6 +32,7 @@ Fnug består af **tre dele**: appen på telefonen, en lille server i Cloudflare 
 | `sol.mjs` | Husets eget ur og sol (huset kan ligge i en anden tidszone end `TIMEZONE`). |
 | `tuya.mjs` | Spectrum SMART, LDV og Nedis SmartLife gennem Smart Life/Tuya. `TUYA_ID`, `TUYA_SECRET`, evt. `TUYA_REGION` (skrives i appen). |
 | `ewelink.mjs` | eWeLink/Sonoff med eWeLinks eget login. `EWELINK_ID`, `EWELINK_SECRET` (skrives i appen). |
+| `wiz.mjs` | WiZ har ingen server-adgang, kun husets wi-fi. Hjemme sender appen selv (`WizLan`). Når ingen er hjemme, gør hjemme-boksen det (`HomeBox`): en gammel Android-telefon, der spørger `/wiz/box` hvert 45. sekund. Nøgle `WIZ_KEY` (skrives i appen) signerer beskeder til nyere pærer. |
 | `lights.mjs` | Smart-lys via Govee: tænd, sluk, dæmp pr. rum. Kræver godkendelseskort. Secret: `GOVEE_API_KEY`. |
 | `news.mjs` | Nyheder: DR + færøske (Google News) RSS, morgenoverblik og breaking (højst 2/dag). |
 | `learning.mjs` | Selvlæring: 👍/👎 (👎 med kommentar → stil-regel), "kunne ikke"-log, søndagens forbedringsidéer. |

@@ -3,6 +3,7 @@ import { lightsPanel, listLights, setLight } from "./lights.mjs";
 import { aqaraSwitches, aqaraSet, aqaraConfigured, aqaraSceneList } from "./aqara.mjs";
 import { tuyaConfigured, tuyaDevices, tuyaSet } from "./tuya.mjs";
 import { eweConnected, eweDevices, eweSet } from "./ewelink.mjs";
+import { wizDevices, wizLamps, wizSet } from "./wiz.mjs";
 import { ROLES, guessRole } from "./tryghed.mjs";
 
 export const devKey = (d) => [d.kind, d.id, d.res || ""].join(":");
@@ -22,24 +23,26 @@ export async function saveGroups(env, groups) {
   return clean;
 }
 
-// Alle enheder fra Govee + Aqara + Tuya (Spectrum, LDV, Nedis) + eWeLink, med forklaring på dem der ikke kan styres
+// Alle enheder fra Govee + Aqara + Tuya (Spectrum, LDV, Nedis) + eWeLink + WiZ, med forklaring på dem der ikke kan styres
 export async function allDevices(env, logError = () => {}) {
-  const [g, a, t, w] = await Promise.all([
+  const [g, a, t, w, z] = await Promise.all([
     env.GOVEE_API_KEY ? lightsPanel(env).catch((e) => (logError(env, "lights", e), { error: e.message })) : null,
     aqaraConfigured(env) && (await env.FNUG.get("aqara:token")) ? aqaraSwitches(env).catch((e) => (logError(env, "aqara", e), { error: e.message })) : null,
     tuyaConfigured(env) ? tuyaDevices(env).catch((e) => (logError(env, "lights", e), { error: e.message })) : null,
     (await eweConnected(env)) ? eweDevices(env).catch((e) => (logError(env, "lights", e), { error: e.message })) : null,
+    wizDevices(env).catch((e) => (logError(env, "lights", e), { items: [], total: 0 })),
   ]);
-  const items = [...((g && g.items) || []), ...((a && a.items) || []), ...((t && t.items) || []), ...((w && w.items) || [])].map((d) => ({ ...d, key: devKey(d) }));
+  const items = [...((g && g.items) || []), ...((a && a.items) || []), ...((t && t.items) || []), ...((w && w.items) || []), ...z.items].map((d) => ({ ...d, key: devKey(d) }));
   const hidden = [...((g && g.hidden) || []).map((h) => ({ ...h, kind: "govee" })), ...((a && a.hidden) || []).map((h) => ({ ...h, kind: "aqara" })), ...((t && t.hidden) || []).map((h) => ({ ...h, kind: "tuya" })), ...((w && w.hidden) || []).map((h) => ({ ...h, kind: "ewe" }))];
   const errors = [g && g.error && "Govee: " + g.error, a && a.error && "Aqara: " + a.error, t && t.error, w && w.error].filter(Boolean);
   if (a && a.error && a.items) logError(env, "aqara", a.error);
   const scenes = a && !a.error ? await aqaraSceneList(env) : [];
-  const stats = { govee: g && !g.error ? g.total : null, aqara: a && !a.error ? a.total : null, goveeOn: !!env.GOVEE_API_KEY, aqaraOn: !!a, tuya: t && !t.error ? t.total : null, tuyaOn: !!t, ewe: w && !w.error ? w.total : null, eweOn: !!w };
+  const stats = { govee: g && !g.error ? g.total : null, aqara: a && !a.error ? a.total : null, goveeOn: !!env.GOVEE_API_KEY, aqaraOn: !!a, tuya: t && !t.error ? t.total : null, tuyaOn: !!t, ewe: w && !w.error ? w.total : null, eweOn: !!w, wiz: z.total || null, wizOn: z.total > 0, wizBox: !!z.box };
   return { items, hidden, errors, stats, scenes };
 }
 
 export async function setDevice(env, d, patch) {
+  if (d.kind === "wiz") return wizSet(env, { id: d.id, ...patch });
   if (d.kind === "ewe") return eweSet(env, { id: d.id, res: d.res, ...patch });
   if (d.kind === "tuya") return tuyaSet(env, { id: d.id, res: d.res, ...patch });
   return d.kind === "aqara" ? aqaraSet(env, { id: d.id, res: d.res, ...patch }) : setLight(env, { id: d.id, sku: d.sku, ...patch });
@@ -51,12 +54,13 @@ export const withTypes = (groups) => groups.map((g) => ({ ...g, type: g.type || 
 export function parseKey(key) {
   const k = String(key), i = k.indexOf(":"), kind = k.slice(0, i), rest = k.slice(i + 1);
   if (kind === "govee") return { kind, id: rest.replace(/:$/, ""), res: "" };
-  if (kind === "aqara" || kind === "tuya" || kind === "ewe") { const j = rest.indexOf(":"); return j > 0 ? { kind, id: rest.slice(0, j), res: rest.slice(j + 1) } : null; }
+  if (kind === "aqara" || kind === "tuya" || kind === "ewe" || kind === "wiz") { const j = rest.indexOf(":"); return j > 0 ? { kind, id: rest.slice(0, j), res: rest.slice(j + 1) } : null; }
   return null;
 }
-const plain = (d) => ({ ...d, name: { tuya: "Tuya-lys", ewe: "eWeLink" }[d.kind] || "Aqara", dim: d.res === "switch_led" });
+const plain = (d) => (d.kind === "wiz" ? d : { ...d, name: { tuya: "Tuya-lys", ewe: "eWeLink" }[d.kind] || "Aqara", dim: d.res === "switch_led" });
 export async function resolveKeys(env, keys) {
-  const list = keys.map(parseKey).filter(Boolean);
+  let list = keys.map(parseKey).filter(Boolean);
+  if (list.some((d) => d.kind === "wiz")) { const z = await wizLamps(env); list = list.map((d) => { const l = d.kind === "wiz" && z.find((x) => x.id === d.id); return d.kind !== "wiz" ? d : l ? { ...d, name: l.name, dim: l.dim } : null; }).filter(Boolean); }
   if (!list.some((d) => d.kind === "govee")) return list.map(plain);
   const all = env.GOVEE_API_KEY ? await listLights(env) : [];
   return list.map((d) => {

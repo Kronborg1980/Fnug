@@ -10,6 +10,7 @@ export const SERVICES = {
   ecovacs: { label: "Robotstøvsuger (Ecovacs)", fields: { ECOVACS_AK: "Access Key fra open.ecovacs.com" }, user: null, reset: [] },
   tuya: { label: "Spectrum, LDV og Nedis (Tuya)", fields: { TUYA_ID: "Access ID", TUYA_SECRET: "Access Secret" }, user: null, reset: ["tuya:token"] },
   ewelink: { label: "eWeLink (Sonoff)", fields: { EWELINK_ID: "APP ID", EWELINK_SECRET: "APP Secret" }, user: null, reset: ["ewe:token"] },
+  wiz: { label: "WiZ", fields: { WIZ_KEY: "Hjemmets nøgle (32 tegn)" }, user: null, reset: [] },
   ifttt: { label: "IFTTT", fields: { IFTTT_KEY: "Webhooks-nøgle" }, user: null, reset: [] },
 };
 const ALL = Object.values(SERVICES).flatMap((s) => Object.keys(s.fields));

@@ -10,7 +10,7 @@ Fnug er Lasses personlige AI-hjælper (dansk). Den har adgang til hans **Gmail, 
 - `learning.mjs` – selvlæring (feedback, idéer).
 - `core.mjs` – sikkerhed, fejllog (`logError`, `guard`), handlingslog (`audit`), systemstatus.
 - `index.html` – hele appen (ét dokument, vanilla JS). `fig.js` – træningsfigurer. `lys.js` – lys-siden (rum, automatik, "vi er væk"). `sw.js` – service worker.
-- `app/` – Android-skal (Capacitor). Kræver ny APK ved ændringer – undgå hvis muligt.
+- `app/` – Android-skal (Capacitor). `WizNet`/`WizLan`/`HomeBox` styrer WiZ på wi-fi'et. Kræver ny APK ved ændringer – undgå hvis muligt.
 - Mere: `docs/ARKITEKTUR.md`, `docs/SIKKERHED.md`.
 
 ## Sådan tilføjer du en AI-funktion

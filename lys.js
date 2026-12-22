@@ -42,7 +42,7 @@ const CSS = `
 .lp i{position:relative;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;color:var(--dim);background:#0D153099;box-shadow:inset 0 0 0 1.5px var(--line);transition:background .3s,box-shadow .3s,color .3s,transform .16s}
 .lp.on i{color:#3B2408;background:radial-gradient(circle at 50% 42%,#E9A24B,#C97F33);box-shadow:0 0 calc(10px + var(--l)*26px) rgba(255,190,100,calc(.25 + var(--l)*.55))}.lp i::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 38%,#FFF6E4,#FFCB7A 62%,#F5AE4E);opacity:0;transition:opacity .3s}.lp.on i::before{opacity:var(--l)}.lp i .i{position:relative}
 .lp:active i{transform:scale(.93)}.lp span{max-width:100%;font-size:13px;letter-spacing:-.012em;line-height:1.2;hyphens:auto;text-align:center;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lp.on span{color:var(--ink)}
-.lp.gone i{box-shadow:inset 0 0 0 1.5px #E88A8A88;opacity:.6}.lp.gone span::after{content:" svarer ikke";color:#F0A3A3}.lp.busy i{animation:lyb 1s infinite alternate}@keyframes lyb{to{opacity:.55}}
+.lp.gone i{box-shadow:inset 0 0 0 1.5px #E88A8A88;opacity:.6}.lp.gone span::after{content:" svarer ikke";color:#F0A3A3}.lp.home i{box-shadow:inset 0 0 0 1.5px var(--line)}.lp.home span{-webkit-line-clamp:3;white-space:pre-line}.lp.home span::after{content:"\\Akun hjemme";color:var(--dim)}.lp.busy i{animation:lyb 1s infinite alternate}@keyframes lyb{to{opacity:.55}}
 .lp.lift i,.rm.lift{opacity:.25}
 .ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;will-change:transform}.ghost .lp i{width:66px;height:66px;box-shadow:0 14px 34px #0009,0 0 26px #7FD6C277}.ghost .rm{width:300px;box-shadow:0 20px 44px #000A,0 0 0 2px var(--mint);background:#1B2850}.ghost .chip2{box-shadow:0 14px 34px #0009,0 0 0 2px var(--mint);background:#22305C!important}
 .drops{position:absolute;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:12;display:grid;grid-template-columns:1fr 1fr;gap:10px;transform:translateY(140%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
@@ -91,7 +91,7 @@ const CSS = `
 .pn{width:100%;max-height:88%;overflow-y:auto;background:#15204A;border-radius:28px 28px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);scrollbar-width:none}.pn-bg.show .pn{transform:none}
 .pn h4{margin:0 50px 12px 0;font-weight:600;font-size:22px;line-height:1.2}.pn>.x2{position:absolute;right:14px;top:auto;margin-top:-6px}.pn label{display:block;color:var(--dim);margin:18px 0 8px;font-size:15px}
 .pn input[type=text]{width:100%;height:54px;border-radius:18px;border:0;background:#0A1026AA;box-shadow:inset 0 0 0 1.5px var(--line);padding:0 16px;font-size:18px;outline:none}.pn input[type=text]:focus{box-shadow:inset 0 0 0 2px var(--mint)}
-.step{display:flex;align-items:center;gap:6px}.step b{flex:1;text-align:center;font-weight:400;font-size:26px;font-variant-numeric:tabular-nums}.step button{width:52px;height:52px;border-radius:18px;background:var(--n2);display:grid;place-items:center}.dys{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.dys .chip2{padding:0!important;justify-content:center}.act2{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:22px}.act2 .big2{padding:0 20px}
+.step{display:flex;align-items:center;gap:6px}.step b{flex:1;text-align:center;font-weight:400;font-size:26px;font-variant-numeric:tabular-nums}.step button{width:52px;height:52px;border-radius:18px;background:var(--n2);display:grid;place-items:center}.dys{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.dys .chip2{padding:0!important;justify-content:center}.wr{display:flex;gap:10px;align-items:center;margin-bottom:10px}.wr input{flex:1;min-width:0}.fil{display:grid!important;place-items:center;color:var(--ink)!important;margin:0!important;font-size:16px!important;cursor:pointer}.fil input{position:absolute;opacity:0;width:1px;height:1px}.fil:focus-within{outline:2px solid var(--mint);outline-offset:3px}.act2{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:22px}.act2 .big2{padding:0 20px}
 @media (min-width:480px){.lamps{grid-template-columns:repeat(5,1fr)}}
 @media (prefers-reduced-motion:reduce){.ly *,.ly{animation:none!important;transition:none!important}}
 `;
@@ -135,7 +135,7 @@ const merge = (old, fresh, k) => (fresh || []).map((n) => { const o = old.find((
 async function load() {
   loading = true;
   const a = call("/lys", {}).then((r) => { if (!gT) S.groups = merge(S.groups, r.groups, "id"); if (!pT) S.plans = merge(S.plans, r.plans, "id"); if (!tT) S.tryg = r.tryg; Object.assign(S, { sims: r.sims, clock: r.clock, hasCam: r.hasCam, home: r.home }); render(); });
-  const b = call("/devices", {}).then((r) => { S.items = merge(S.items, r.items, "key"); S.scenes = r.scenes || []; S.errors = r.errors || []; S.hidden = r.hidden || []; S.stats = r.stats || {}; loading = false; render(); });
+  const b = call("/devices", {}).then((r) => { S.items = merge(S.items, r.items, "key"); wizMerge(); S.scenes = r.scenes || []; S.errors = r.errors || []; S.hidden = r.hidden || []; S.stats = r.stats || {}; loading = false; render(); if (S.stats.wizOn) return wizScan().then(() => render()); });
   const c = rtLoad().then((r) => { rules = r.list || []; if (tab === "auto") render(); });
   const res = await Promise.allSettled([a, b, c]);
   loading = false;
@@ -146,18 +146,43 @@ let gT = 0; const saveGroupsSoon = () => { cachePut(); clearTimeout(gT); const t
 let pT = 0; const savePlansSoon = () => { cachePut(); clearTimeout(pT); const t = (pT = setTimeout(async () => { try { await call("/lys/plans", { plans: S.plans }); } catch (e) { err(e); } if (pT === t) pT = 0; }, 450)); };
 let tT = 0, tPatch = {}; const saveTryg = (patch, now) => { Object.assign(S.tryg, patch); Object.assign(tPatch, patch); clearTimeout(tT); const my = (tT = setTimeout(async () => { const p = tPatch; tPatch = {}; try { const r = await call("/tryg/set", p); const { sims, ...t } = r; S.tryg = { ...t, ...tPatch }; if (sims) S.sims = sims; cachePut(); if (tab === "vaek" && !held) render(); } catch (e) { err(e); } if (tT === my) tT = 0; }, now ? 0 : 350)); };
 
+/* ---- WiZ på husets eget wi-fi (kun i Fnug-appen på Android) ---- */
+let wz = {}; // pære → { ip, on, bri, need } fra seneste søgning
+const wizNative = () => { const C = window.Capacitor; return C ? (C.Plugins && C.Plugins.WizLan) || (C.registerPlugin ? C.registerPlugin("WizLan") : null) : null; };
+async function wizScan(ms = 1800) { // null = ikke i appen, eller appen er for gammel
+  const N = wizNative(); if (!N) return null;
+  let r; try { r = await N.scan({ ms }); } catch { return null; }
+  const old = wz; wz = {}; for (const l of r.lamps || []) if (l.known) wz[l.id] = { ...l, need: old[l.id] && old[l.id].need };
+  wizMerge(); return r.lamps || [];
+}
+function wizMerge() { for (const d of S.items) { const l = d.kind === "wiz" && wz[d.id]; if (l && !d.busy) Object.assign(d, { on: l.on, bri: l.bri || d.bri, online: true }); } }
+async function wizSend(d, patch) {
+  const l = wz[d.id], p = patch.bri ? { on: true, ...(d.dim ? { bri: Math.max(10, patch.bri) } : {}) } : { on: !!patch.on }, N = wizNative();
+  const plain = () => JSON.stringify({ method: "setPilot", params: { state: p.on, ...(p.bri ? { dimming: p.bri } : {}) } }), signed = async () => (await call("/wiz/sign", p)).msg;
+  let r = await N.send({ ip: l.ip, msg: l.need ? await signed() : plain() });
+  if (!r.ok && r.why === "sign" && !l.need) { l.need = true; r = await N.send({ ip: l.ip, msg: await signed() }); } // nyere pærer kræver hjemmets nøgle
+  if (!r.ok) { if (r.why === "silent") delete wz[d.id]; throw Object.assign(new Error(r.why === "silent" ? `${d.name} svarer ikke` : r.why === "key" ? "WiZ-nøglen passer ikke. Hent den igen under WiZ." : `${d.name} sagde nej`), { silent: r.why === "silent" }); }
+  Object.assign(l, { on: p.on, ...(p.bri ? { bri: p.bri } : {}) });
+}
+/** Til enheds-kortet i chatten: true = klaret på wi-fi'et */
+async function wizDirect(d, patch) { if (!wz[d.id]) await wizScan(1200); if (!wz[d.id]) return false; await wizSend(d, patch); return true; }
+
 /* ---- Tænd og dæmp ---- */
 async function setLamps(list, patch, label) {
-  list = list.filter((d) => d.online !== false); if (!list.length) return toast("Lamperne svarer ikke lige nu");
-  const before = list.map((d) => ({ on: d.on, bri: d.bri }));
+  const wanted = list; list = list.filter((d) => d.online !== false); if (!list.length) return toast(wanted.length && wanted.every((d) => d.local) ? "WiZ kan kun styres på jeres wi-fi, til der er en hjemme-boks" : "Lamperne svarer ikke lige nu");
+  const before = new Map(list.map((d) => [d, { on: d.on, bri: d.bri }])), undo = (d) => Object.assign(d, before.get(d));
   for (const d of list) { if (patch.on !== undefined) d.on = patch.on; if (patch.bri) { d.on = true; if (d.dim) d.bri = patch.bri; } d.busy = true; }
   paint();
-  const slim = (d) => ({ kind: d.kind, id: d.id, sku: d.sku, res: d.res, name: d.name, dim: !!d.dim });
-  try {
-    const one = list.length === 1, p = patch.bri && before.some((x) => !x.on) ? { on: true, bri: patch.bri } : patch;
-    const r = one && !(p.on && p.bri) ? await call("/devices/set", { ...slim(list[0]), ...(patch.bri && !list[0].dim ? { on: true } : patch) }) : await call("/devices/many", { items: list.map(slim), ...p, label: label || list[0].name });
-    if (r && r.fail && r.fail.length) { toast("Svarer ikke: " + r.fail.join(", ")); list.forEach((d, i) => { if (r.fail.includes(d.name)) Object.assign(d, before[i]); }); }
-  } catch (e) { list.forEach((d, i) => Object.assign(d, before[i])); toast(/offline/i.test(e.message) ? `${label || list[0].name} er offline. Tjek strøm og wi-fi.` : e.message); }
+  const slim = (d) => ({ kind: d.kind, id: d.id, sku: d.sku, res: d.res, name: d.name, dim: !!d.dim }), near = list.filter((d) => d.kind === "wiz" && wz[d.id]), far = list.filter((d) => !near.includes(d)), says = new Set();
+  const cloud = async (l) => {
+    if (!l.length) return; const one = l.length === 1, p = patch.bri && l.some((d) => !before.get(d).on) ? { on: true, bri: patch.bri } : patch;
+    try {
+      if (one && !(p.on && p.bri)) await call("/devices/set", { ...slim(l[0]), ...(patch.bri && !l[0].dim ? { on: true } : patch) });
+      else for (let i = 0; i < l.length; i += 40) { const r = await call("/devices/many", { items: l.slice(i, i + 40).map(slim), ...p, label: label || l[0].name }); if (r && r.fail && r.fail.length) { says.add("Svarer ikke: " + r.fail.join(", ")); l.forEach((d) => r.fail.includes(d.name) && undo(d)); } }
+    } catch (e) { l.forEach(undo); says.add(/offline/i.test(e.message) ? `${label || l[0].name} er offline. Tjek strøm og wi-fi.` : e.message); }
+  };
+  await Promise.all([cloud(far), ...near.map((d) => wizSend(d, patch).catch(async (e) => { if (e.silent && S.stats.wizBox) return cloud([d]); undo(d); if (e.silent) d.online = false; says.add(e.message); }))]);
+  if (says.size) toast([...says].join(". "));
   list.forEach((d) => delete d.busy); cachePut(); paint();
 }
 const toggleRoom = (list, name) => setLamps(list, { on: !list.some((d) => d.on) }, name);
@@ -179,7 +204,7 @@ function render() {
   main.innerHTML = tab === "rum" ? roomsHtml() : tab === "auto" ? autoHtml() : awayHtml();
   main.scrollTop = y; if (tab === "vaek") paintHouse();
 }
-const lampHtml = (d) => `<button class="lp${d.on ? " on" : ""}${d.online === false ? " gone" : ""}${d.busy ? " busy" : ""}" data-l="${esc(d.key)}" style="--l:${level(d)}" aria-pressed="${!!d.on}" aria-label="${esc(d.name)}${d.on ? ", tændt" : ", slukket"}"><i>${ic(d.plug || (d.kind === "aqara") ? "plug" : "bulb")}</i><span>${esc(d.name)}</span></button>`;
+const lampHtml = (d) => `<button class="lp${d.on ? " on" : ""}${d.online === false ? (d.local ? " gone home" : " gone") : ""}${d.busy ? " busy" : ""}" data-l="${esc(d.key)}" style="--l:${level(d)}" aria-pressed="${!!d.on}" aria-label="${esc(d.name)}${d.on ? ", tændt" : ", slukket"}"><i>${ic(d.plug || (d.kind === "aqara") ? "plug" : "bulb")}</i><span>${esc(d.name)}</span></button>`;
 function roomBar(g, list) {
   const b = roomLevel(list), n = list.filter((d) => d.on).length, dim = list.some((d) => d.dim);
   return `<div class="rm-bar" role="slider" tabindex="0" aria-label="Lys i ${esc(g.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(b * 100)}"><i class="rm-fill"></i><span class="rm-ic">${ic(g.type || "andet")}</span>
@@ -227,6 +252,7 @@ function autoHtml() {
   <div class="day" data-day><div class="sky" style="background:${skyCss()}"><u style="left:${X(set) * 100}%">${ic("set")}${hm(set)}</u><u style="left:${X(rise) * 100}%">${ic("rise")}${hm(rise)}</u>${[0, 25, 50, 75, 100].map((x, i) => `<b style="left:${x}%">${["12", "18", "00", "06", "12"][i]}</b>`).join("")}</div>
     <i class="now" style="left:${X(S.clock.min) * 100}%"></i>${S.plans.map((p) => `<div class="pl${p.on ? "" : " off"}" data-p="${esc(p.id)}"><div class="pl-t">${barHtml(p)}</div><small>${planLine(p)}</small></div>`).join("") || `<p class="nt2" style="padding:22px 16px 10px;margin:0;text-align:center;max-width:none">Ingen faste tider endnu</p>`}</div>
   ${S.clock.tz && S.clock.tz !== Intl.DateTimeFormat().resolvedOptions().timeZone ? `<p class="nt2" style="margin-top:10px">Tiderne er husets egen tid. Klokken er ${hm(S.clock.min)} derhjemme.</p>` : ""}
+  ${S.stats.wizOn && !S.stats.wizBox ? `<p class="nt2" style="margin-top:10px">WiZ-lamper følger først de faste tider, når der er en hjemme-boks. <button class="lnk2" data-do="wiz">Se hvordan</button></p>` : ""}
   <h3>Når noget sker</h3><p class="nt2">Klik to dele sammen: hvad der sker, og hvad lyset gør.</p>
   ${mine.map(([r, i]) => `<div class="rl${r.on ? "" : " off"}"><button class="t" data-rule="${i}"><b>${esc(r.when && r.when.type === "event" ? lblOfEv(r.when.event) : r.when && r.when.type === "time" ? "Klokken " + r.when.at : r.name)}</b><small>${esc(r.steps.map(stepTxt).join(", "))}</small></button><button class="sw2" role="switch" aria-checked="${!!r.on}" data-rsw="${i}" aria-label="${esc(r.name)}"></button></div>`).join("")}
   <button class="big2 go" data-do="newrule">Ny regel</button>`;
@@ -320,7 +346,7 @@ function wireSlider(el, { get, set, done, step = .01 }) {
   el.onkeydown = (e) => { const s = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step }[e.key]; if (s) { e.preventDefault(); put(get() + s * 5, true); } };
 }
 function lampPanel(d) {
-  const inTryg = () => S.tryg.lights.some((l) => [l.kind, l.id, l.res || ""].join(":") === d.key), B = { govee: "Govee", aqara: "Aqara", tuya: "Tuya (Spectrum, LDV, Nedis)", ewe: "eWeLink" };
+  const inTryg = () => S.tryg.lights.some((l) => [l.kind, l.id, l.res || ""].join(":") === d.key), B = { govee: "Govee", aqara: "Aqara", tuya: "Tuya (Spectrum, LDV, Nedis)", ewe: "eWeLink", wiz: "WiZ" };
   panel(`<h4>${esc(d.name)}</h4>${d.dim ? slider("lp", (d.bri || 100) / 100, "Lysstyrke", (d.bri || 100) + " %") : `<button class="big2 ${d.on ? "" : "warm"}" data-x="tog">${d.on ? "Sluk" : "Tænd"}</button>`}
     <label>Rum</label><div class="chips2">${S.groups.map((g) => `<button class="chip2" data-rm="${esc(g.id)}" aria-pressed="${g.members.includes(d.key)}">${ic(g.type)}${esc(g.name)}</button>`).join("")}<button class="chip2" data-rm="+">${ic("plus")}Nyt rum</button></div>
     <div class="lnr" style="margin-top:14px;border:0"><div><b>Med, når vi er væk</b><small>${esc(B[d.kind] || d.kind)}</small></div><button class="sw2" role="switch" aria-checked="${inTryg()}" data-x="tryg" aria-label="Med, når vi er væk"></button></div>`, (pn) => {
@@ -334,7 +360,7 @@ function lampPanel(d) {
     };
   });
 }
-function toggleTryg(d) { const k = (l) => [l.kind, l.id, l.res || ""].join(":"), has = S.tryg.lights.some((l) => k(l) === d.key); if (!has && S.tryg.lights.length >= 12) return toast("Højst 12 lamper"); saveTryg({ lights: has ? S.tryg.lights.filter((l) => k(l) !== d.key) : [...S.tryg.lights, trygLamp(d)] }); }
+function toggleTryg(d) { const k = (l) => [l.kind, l.id, l.res || ""].join(":"), has = S.tryg.lights.some((l) => k(l) === d.key); if (!has && S.tryg.lights.length >= 12) return toast("Højst 12 lamper"); if (!has && d.kind === "wiz" && !S.stats.wizBox) return toast("WiZ kan først være med, når der er en hjemme-boks. Se under WiZ."); saveTryg({ lights: has ? S.tryg.lights.filter((l) => k(l) !== d.key) : [...S.tryg.lights, trygLamp(d)] }); }
 const newGroup = (members = [], name = "Nyt rum", type) => { const g = { id: "g" + Date.now().toString(36) + Math.floor(Math.random() * 99), name, members, type: type || "andet" }; S.groups.push(g); saveGroupsSoon(); return g; };
 function roomPanel(g, fresh) {
   panel(`<h4>${fresh ? "Nyt rum" : esc(g.name)}</h4><input type="text" maxlength="30" aria-label="Rummets navn" value="${fresh ? "" : esc(g.name)}" placeholder="Fx Stuen" id="lyName"><label>Hvilken slags rum er det?</label><div class="chips2">${TYPES.map(([k, l]) => `<button class="chip2" data-ty="${k}" aria-pressed="${g.type === k}">${ic(k)}${l}</button>`).join("")}</div>
@@ -406,15 +432,65 @@ function rulePanel(idx) {
 /* ---- Mærker ---- */
 async function brandsPanel() {
   const st = S.stats || {}, row = (n, t, on, k) => `<div class="lnr"><div><b>${n}</b><small data-bt="${k || ""}">${t}</small></div>${k ? `<button class="chip2" data-br="${k}">${on ? "Skift" : "Forbind"}</button>` : ""}</div>`, cnt = (k) => S.items.filter((d) => d.kind === k).length;
-  panel(`<h4>Dine lysmærker</h4>${row("Govee", st.goveeOn ? `${cnt("govee")} lamper` : "Ikke forbundet")}${row("Aqara", st.aqaraOn ? `${cnt("aqara")} kontakter` : "Ikke forbundet", st.aqaraOn, "aqara")}${row("Spectrum, LDV og Nedis", st.tuyaOn ? `${cnt("tuya")} lys og stik` : "Forbindes gennem Smart Life", st.tuyaOn, "tuya")}${row("eWeLink", st.eweOn ? `${cnt("ewe")} lys og kontakter` : "Ikke forbundet", st.eweOn, "ewe")}${row("WiZ", "Kan ikke forbindes direkte endnu")}
+  panel(`<h4>Dine lysmærker</h4>${row("Govee", st.goveeOn ? `${cnt("govee")} lamper` : "Ikke forbundet")}${row("Aqara", st.aqaraOn ? `${cnt("aqara")} kontakter` : "Ikke forbundet", st.aqaraOn, "aqara")}${row("Spectrum, LDV og Nedis", st.tuyaOn ? `${cnt("tuya")} lys og stik` : "Forbindes gennem Smart Life", st.tuyaOn, "tuya")}${row("eWeLink", st.eweOn ? `${cnt("ewe")} lys og kontakter` : "Ikke forbundet", st.eweOn, "ewe")}${row("WiZ", st.wizOn ? `${cnt("wiz")} lys og stik${st.wizBox ? "" : ", kun på wi-fi hjemme"}` : "Styres direkte på jeres wi-fi", st.wizOn, "wiz")}
     ${(S.errors || []).map((e) => `<p class="nt2" style="margin-top:12px">${esc(e)}</p>`).join("")}${(S.hidden || []).length ? `<label>Vises ikke</label><p class="nt2">${S.hidden.map((x) => esc(x.name)).join(", ")}</p>` : ""}<button class="big2" data-x="re" style="margin-top:16px">Hent lamperne igen</button>`, (pn) => {
     pn.onclick = (e) => { const b = e.target.closest("[data-br]"), x = e.target.closest("[data-x]"); if (x) { closePanel(); load(); toast("Henter lamperne…"); } if (b) { closePanel(); brandLogin(b.dataset.br); } };
   });
 }
 function brandLogin(k) {
+  if (k === "wiz") return wizPanel();
   if (k === "aqara") return openAqara();
   if (k === "tuya") return openLogin("tuya", "/tuya/status", "1. Flyt pærerne over i appen <b>Smart Life</b> (tilføj dem på ny).<br>2. Lav et gratis projekt på <b>platform.tuya.com</b> → Cloud, vælg <b>Central Europe</b> og <b>Smart Home</b>.<br>3. Devices → <b>Link App Account</b>, og scan koden med Smart Life.<br>4. Kopiér Access ID og Access Secret hertil.");
   if (k === "ewe") return openLogin("ewelink", null, "Lav en app på <b>dev.ewelink.cc</b>. Skriv denne adresse som redirect URL:<br><b style=\"word-break:break-all\">" + esc(cfg.url.replace(/\/+$/, "")) + "/auth/ewelink/callback</b><br>Gem nøglerne her. Bagefter logger du ind på eWeLinks egen side.", () => connect("ewelink"));
+}
+
+/** WiZ-appens fil fra "Local integrations": hjemmets nøgle og pærernes navne. Læses tolerant – filen er ikke beskrevet felt for felt. */
+function wizExport(j) {
+  let key = ""; const names = {}, hex = (v) => String(v).toLowerCase().replace(/[^0-9a-f]/g, "");
+  const walk = (o) => {
+    if (!o || typeof o !== "object") return; if (Array.isArray(o)) return o.forEach(walk);
+    const e = Object.entries(o), k = e.find(([n, v]) => typeof v === "string" && /(sign\w*|security)_?key/i.test(n) && /^[0-9a-f]{32}$/i.test(v.trim())), m = e.find(([n, v]) => typeof v === "string" && /mac/i.test(n) && hex(v).length === 12), nm = o.name || o.displayName || o.display_name || o.label;
+    if (k) key = k[1].trim(); if (m && typeof nm === "string") names[hex(m[1])] = nm.trim().slice(0, 40); e.forEach(([, v]) => walk(v));
+  };
+  walk(j); return { key, names };
+}
+async function wizPanel() {
+  let st, found, box = null, names = {}, first = 0; const N = wizNative();
+  try { st = await call("/wiz/status", {}); } catch (e) { return err(e); }
+  st.lamps.forEach((l) => (names[l.id] = l.name));
+  if (N) try { box = await N.box({}); } catch {}
+  const all = () => { const m = new Map(st.lamps.map((l) => [l.id, l])); for (const l of found || []) m.set(l.id, { id: l.id, dim: !l.known || !!l.bri, live: true }); return [...m.values()]; };
+  const ago = () => { const m = Math.max(0, Math.round((Date.now() - st.box.seen) / 60e3)); return m < 2 ? "lige nu" : `for ${m} min siden`; };
+  const draw = () => { const l = all(); panel(`<h4>WiZ</h4>${found === undefined ? `<p class="nt2">Leder efter pærer på wi-fi'et…</p>` : found === null ? `<p class="nt2">Åbn Fnug-appen på telefonen derhjemme, og hent den nyeste version. Den kan finde pærerne på jeres wi-fi.</p>` : !found.length ? `<p class="nt2">Ingen pærer svarede. Er telefonen på samme wi-fi som pærerne? I WiZ-appen skal lokal styring være tilladt under Settings, Security.</p>` : `<p class="nt2">Tryk Blink for at se, hvilken pære det er, og giv den et navn.</p>`}
+    ${l.map((x) => `<div class="wr"><input type="text" maxlength="40" data-wn="${x.id}" value="${esc(names[x.id] || "")}" placeholder="Fx Sofalampe" aria-label="Navn på pæren"><button class="chip2" data-bl="${x.id}"${x.live ? "" : " disabled style=opacity:.4"}>Blink</button></div>`).join("")}
+    ${found && N ? `<div class="act2" style="margin-top:4px"><button class="big2" data-x="scan">Led igen</button><button class="big2 go" data-x="save"${l.length ? "" : " disabled style=opacity:.45"}>Gem pærer</button></div>` : ""}
+    <label>Navne og nøgle fra WiZ-appen</label><p class="nt2">${st.key ? "Nøglen er gemt." : "Nyere pærer kræver hjemmets nøgle. I WiZ-appen: Settings, Integrations, Local integrations. Åbn linket i browseren, og vælg filen her. Så kommer navnene også med."}</p><label class="big2 fil">Vælg filen fra WiZ<input type="file" accept=".json,application/json"></label>
+    <label>Når I er væk</label><p class="nt2">${st.box ? (st.box.alive ? `Hjemme-boksen virker. Den meldte sig ${ago()}.` : "Hjemme-boksen svarer ikke. Tjek, at telefonen derhjemme har strøm og wi-fi.") : "WiZ virker kun på jeres eget wi-fi. Læg en gammel Android-telefon i opladeren derhjemme, installér Fnug på den, og tryk på knappen her på den telefon."}</p>
+    ${box ? `<button class="big2" data-x="box">${box.on ? "Stop hjemme-boksen på denne telefon" : "Gør denne telefon til hjemme-boks"}</button>` : ""}`, wire, { keep: first++ }); };
+  const scan = async () => { found = undefined; draw(); found = await wizScan(2600); if ($1(".pn-bg").classList.contains("show")) draw(); };
+  const save = () => call("/wiz/save", { lamps: all().map((x) => ({ id: x.id, name: names[x.id], dim: x.dim })) });
+  const wire = (pn) => {
+    $$1("[data-wn]", pn).forEach((i) => (i.oninput = () => (names[i.dataset.wn] = i.value)));
+    $1("input[type=file]", pn).onchange = async (e) => {
+      try {
+        const x = wizExport(JSON.parse(await e.target.files[0].text())), n = Object.keys(x.names).length; if (!x.key && !n) return toast("Der var ingen WiZ-nøgle i filen");
+        Object.assign(names, x.names); if (x.key) { await call("/creds/save", { service: "wiz", fields: { WIZ_KEY: x.key } }); st.key = true; }
+        draw(); toast(x.key && n ? "Nøgle og navne er hentet" : x.key ? "Nøglen er gemt. Navnene skriver du selv." : "Navnene er hentet");
+      } catch (er) { toast(er instanceof SyntaxError ? "Det er ikke filen fra WiZ" : er.message); }
+    };
+    pn.onclick = async (e) => {
+      const b = e.target.closest("[data-bl]"), x = e.target.closest("[data-x]"); if ((b || x || {}).disabled) return;
+      if (b) { const l = wz[b.dataset.bl], d = { id: b.dataset.bl, name: names[b.dataset.bl] || "Pæren", dim: false }; if (!l) return toast("Pæren svarer ikke"); b.disabled = true; const on = l.on; try { await wizSend(d, { on: !on }); await new Promise((r) => setTimeout(r, 900)); await wizSend(d, { on }); } catch (er) { toast(er.message); } b.disabled = false; return; }
+      if (!x) return; const k = x.dataset.x;
+      if (k === "scan") return scan();
+      if (k === "save") { x.disabled = true; try { await save(); closePanel(); toast("Pærerne er gemt"); load(); } catch (er) { x.disabled = false; err(er); } return; }
+      if (k === "box") {
+        if (!box.on && !x.dataset.sure) { x.dataset.sure = 1; x.textContent = "Tryk igen, hvis telefonen altid bliver hjemme"; return; }
+        try { if (!box.on && all().length) await save(); box = await N.box({ on: !box.on }); toast(box.on ? "Denne telefon passer nu WiZ-lyset" : "Hjemme-boksen er stoppet"); draw(); } catch (er) { err(er); }
+      }
+    };
+  };
+  scan();
 }
 
 /* ---- Træk og slip ---- */
@@ -490,7 +566,7 @@ function guessRooms() {
   for (const [n, x] of by) newGroup(x.m, n, x.t); render(); toast(`${by.size} rum er klar`);
 }
 function suggest() { // én lampe pr. slags rum først – det ligner et hus med liv i
-  const typeOf = (d) => (S.groups.find((g) => g.members.includes(d.key)) || {}).type || "andet", order = ["stue", "koekken", "sove", "ude", "bad", "gang", "boern", "kontor", "andet"], l = S.items.filter((d) => d.online !== false && !(d.plug && /kaffe|tv|frys|køl|server|router/i.test(d.name))), out = [];
+  const typeOf = (d) => (S.groups.find((g) => g.members.includes(d.key)) || {}).type || "andet", order = ["stue", "koekken", "sove", "ude", "bad", "gang", "boern", "kontor", "andet"], l = S.items.filter((d) => d.online !== false && !(d.kind === "wiz" && !S.stats.wizBox) && !(d.plug && /kaffe|tv|frys|køl|server|router/i.test(d.name))), out = [];
   for (let i = 0; i < 3 && out.length < 8; i++) for (const t of order) { const d = l.filter((q) => typeOf(q) === t)[i]; if (d && out.length < 8) out.push(d); }
   if (!out.length) return toast("Ingen lamper svarer lige nu"); saveTryg({ lights: out.map(trygLamp) }, true); toast(`${out.length} lamper er valgt`);
 }
@@ -513,7 +589,7 @@ async function onClick(e) {
   if (!(b = q("[data-do]"))) return;
   const k = b.dataset.do;
   if (k === "alloff") { const on = S.items.filter((d) => d.on); return on.length ? setLamps(on, { on: false }, "Alt lys") : toast("Alt er allerede slukket"); }
-  if (k === "brands") return brandsPanel(); if (k === "guess") return guessRooms(); if (k === "newroom") return roomPanel(newGroup(), true); if (k === "newrule") return rulePanel(null); if (k === "suggest") return suggest(); if (k === "play") return play(); if (k === "try") return tryReal();
+  if (k === "brands") return brandsPanel(); if (k === "wiz") return wizPanel(); if (k === "guess") return guessRooms(); if (k === "newroom") return roomPanel(newGroup(), true); if (k === "newrule") return rulePanel(null); if (k === "suggest") return suggest(); if (k === "play") return play(); if (k === "try") return tryReal();
   if (k === "tip") { try { localStorage.setItem("fnug.lys.tip", "1"); } catch {} return render(); }
   if (k === "away") { const on = !S.tryg.on; saveTryg({ on }, true); S.tryg.since = Date.now(); render(); toast(on ? "Fnug passer på huset. God tur!" : "Velkommen hjem"); if (typeof loadToday === "function") setTimeout(() => loadToday(true), 1500); }
 }
@@ -551,5 +627,5 @@ function open(t) {
   render(); load(); clearInterval(open.t); open.t = setInterval(() => { S.clock.min = (S.clock.min + 1) % 1440; }, 60e3);
 }
 function close() { if (!root || root.hidden) return; play(false); clearInterval(open.t); $1(".pn-bg").classList.remove("show"); pnClose = null; root.hidden = true; document.documentElement.classList.remove("lys-open"); if (openedHist) { openedHist = false; history.back(); } }
-window.FnugLys = { open, close, sync: () => { if (root && !root.hidden && typeof RT === "object" && RT) { rules = RT.list || rules; if (tab === "auto") render(); } }, reload: () => root && !root.hidden && load() };
+window.FnugLys = { open, close, wiz: wizDirect, sync: () => { if (root && !root.hidden && typeof RT === "object" && RT) { rules = RT.list || rules; if (tab === "auto") render(); } }, reload: () => root && !root.hidden && load() };
 })();
