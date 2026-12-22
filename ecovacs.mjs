@@ -16,7 +16,9 @@ async function req(env, path, { method = "GET", body } = {}, fetchImpl = fetch) 
   const j = await r.json().catch(() => ({}));
   if (j.code !== undefined && Number(j.code) !== 0) {
     const msg = String(j.msg || "").slice(0, 120);
-    if (Number(j.code) === 3000 || /ak/i.test(msg)) throw new Error("Ecovacs-nøglen virker ikke – lav en ny på open.ecovacs.com");
+    if (Number(j.code) === 3000 || /\bak\b/i.test(msg)) throw new Error("Ecovacs-nøglen virker ikke – lav en ny på open.ecovacs.com");
+    // Ecovacs' egen server kunne ikke nå din konto (sker typisk, når man har logget ud/ind eller skiftet kodeord i Ecovacs Home)
+    if (/status code 4\d\d/i.test(msg)) throw new Error("Ecovacs' server afviste kaldet. Åbn Ecovacs Home-appen og tjek at du er logget ind – virker det stadig ikke, så lav en ny nøgle på open.ecovacs.com");
     throw new Error("Ecovacs: " + (msg || "fejl " + j.code));
   }
   return j;

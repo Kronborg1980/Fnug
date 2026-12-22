@@ -4,6 +4,11 @@ import { lightsPanel } from "./lights.mjs";
 import { shopArea, searchOffers } from "./shop.mjs";
 import { smsStored } from "./phone.mjs";
 import { ecoConfigured, ecoList } from "./ecovacs.mjs";
+import { melConfigured, melList } from "./melcloud.mjs";
+import { anthConfigured, anthStatus } from "./anthbot.mjs";
+import { tuyaConfigured, tuyaDevices } from "./tuya.mjs";
+import { eweConnected, eweConfigured, eweDevices } from "./ewelink.mjs";
+import { wizLamps, wizBoxInfo, boxAlive } from "./wiz.mjs";
 
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("svarede ikke inden " + ms / 1000 + " sek")), ms))]);
 const ago = (t) => {
@@ -42,6 +47,35 @@ export async function selfTest(env, deps = {}) {
       if (!ecoConfigured(env)) return { ok: null, msg: "Ikke sat op (ECOVACS_AK)" };
       const list = await (deps.ecoList || ecoList)(env, deps.fetch);
       return list.length ? { ok: true, msg: list.map((r) => r.name).join(", ") } : { ok: false, msg: "Ingen robotter på kontoen" };
+    }],
+    ["🌡️", "Varmepumpe (MELCloud)", async () => {
+      if (!melConfigured(env)) return { ok: null, msg: "Ikke sat op (⚙️ → Varmepumpe)" };
+      const l = await (deps.melList || melList)(env, deps.fetch);
+      return l.length ? { ok: !l.every((d) => d.offline), msg: l.map((d) => `${d.name}${d.offline ? " (offline)" : ""}`).join(", ") } : { ok: false, msg: "Ingen varmepumper på kontoen" };
+    }],
+    ["🌱", "Plæneklipper (Anthbot)", async () => {
+      if (!anthConfigured(env)) return { ok: null, msg: "Ikke sat op (⚙️ → Plæneklipper)" };
+      const r = await (deps.anthStatus || anthStatus)(env, deps.fetch);
+      const m = (r && (r.mowers || r.devices || r.list)) || (Array.isArray(r) ? r : []);
+      return m.length ? { ok: true, msg: m.map((x) => `${x.name}${x.status ? " · " + x.status : ""}`).join(", ").slice(0, 120) } : { ok: false, msg: "Ingen klippere på kontoen" };
+    }],
+    ["🔌", "Tuya (Spectrum, LDV, Nedis)", async () => {
+      if (!tuyaConfigured(env)) return { ok: null, msg: "Ikke sat op" };
+      const l = await (deps.tuyaDevices || tuyaDevices)(env);
+      const items = Array.isArray(l) ? l : (l && l.items) || [];
+      return { ok: true, msg: `${items.length} enheder` };
+    }],
+    ["🔘", "eWeLink (Sonoff)", async () => {
+      if (!eweConfigured(env)) return { ok: null, msg: "Ikke sat op" };
+      if (!(await eweConnected(env))) return { ok: false, msg: "Ikke forbundet – log ind igen under ⚙️" };
+      const r = await (deps.eweDevices || eweDevices)(env);
+      return { ok: true, msg: `${((r && r.items) || []).length} enheder` };
+    }],
+    ["💡", "WiZ-lys", async () => {
+      const lamps = await wizLamps(env);
+      if (!lamps.length) return { ok: null, msg: "Ingen WiZ-lys sat op" };
+      const box = await wizBoxInfo(env);
+      return boxAlive(box) ? { ok: true, msg: `${lamps.length} lys · hjemme-boksen svarer` } : { ok: false, msg: `${lamps.length} lys · hjemme-boksen har ikke meldt sig${box ? " siden " + ago(box.seen) : ""}` };
     }],
     ["🛒", "Tilbud (eTilbudsavis)", async () => {
       const area = await shopArea(env);
