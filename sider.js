@@ -5,7 +5,8 @@ const ICO = {
   dag: "M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4", husk: "M9 6h11M9 12h11M9 18h11M4 6l1 1 1.8-2M4 12l1 1 1.8-2M4 18l1 1 1.8-2",
   hus: "M4 11l8-7 8 7v9H4zM10 20v-5h4v5", mere: "M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z", lys: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.7.6 1 1.3 1 2.1V16h5.6v-.3c0-.8.3-1.5 1-2.1A6 6 0 0 0 12 3z",
   varme: "M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 9v8", stoev: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9.5h.01M8 15c1.2 1 2.5 1.5 4 1.5s2.8-.5 4-1.5", klip: "M3 16h13a5 5 0 0 0-5-6H6zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM16 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM20 19v-4M22 19v-2",
-  kam: "M4 8h11v8H4zM15 11l5-3v8l-5-3", tv: "M4 6h16v10H4zM9 20h6", strom: "M13 3L6 13h5l-1 8 7-10h-5z", bil: "M4 16v-3l2-5h12l2 5v3zM4 13h16M7 18v-2M17 18v-2", uge: "M5 20V10M10 20V5M15 20v-8M20 20V8", regn: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
+  kam: "M4 8h11v8H4zM15 11l5-3v8l-5-3", tv: "M4 6h16v10H4zM9 20h6", strom: "M13 3L6 13h5l-1 8 7-10h-5z", bil: "M4 16v-3l2-5h12l2 5v3zM4 13h16M7 18v-2M17 18v-2", uge: "M5 20V10M10 20V5M15 20v-8M20 20V8", kort: "M4 6h16v12H4zM8 10h3v3H8zM14 10h2M14 14h2",
+  regn: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
   klokke: "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4", net: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18", hjerne: "M12 5a3 3 0 0 0-5.5 1.5A3.5 3.5 0 0 0 5 13a3.5 3.5 0 0 0 3 5.5A3 3 0 0 0 12 18zM12 5a3 3 0 0 1 5.5 1.5A3.5 3.5 0 0 1 19 13a3.5 3.5 0 0 1-3 5.5A3 3 0 0 1 12 18z",
   koek: "M5 10h14v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM3 10h18M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2", hukom: "M7 3h10v18l-5-4-5 4z", ide: "M12 4l1.8 4.7L18.5 10l-4.7 1.8L12 16.5l-1.8-4.7L5.5 10l4.7-1.3zM18 16l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z", mail: "M4 6h16v12H4zM4 7l8 6 8-6",
   stik: "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4", stemme: "M5 9v6h3l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11", tlf: "M8 3h8v18H8zM11 18h2", hjaelp: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.5h.01",
@@ -143,14 +144,14 @@ function secSub(k) {
 }
 function renderMere() {
   const seen = store.get("fnug.msgSeen", 0), n = msgList().filter((m) => m.at > seen).length;
-  const T = [["beskeder", "klokke", "Beskeder"], ["uge", "uge", "Ugerapport"], ["regninger", "regn", "Regninger"], ["net", "net", "På nettet"], ["hukom", "hukom", "Hukommelse"], ["ideer", "ide", "Idéer"], ["hjerne", "hjerne", "Hjerne"], ["koek", "koek", "Køkken"]];
+  const T = [["beskeder", "klokke", "Beskeder"], ["uge", "uge", "Ugerapport"], ["regninger", "regn", "Regninger"], ["net", "net", "På nettet"], ["hukom", "hukom", "Hukommelse"], ["ideer", "ide", "Idéer"], ["hjerne", "hjerne", "Hjerne"], ["koek", "koek", "Køkken"], ["kort", "kort", "Boardingkort"]];
   $("#vMere").innerHTML = `<div class="card gr4">${T.map(([k, i, t]) => `<button data-m="${k}">${ico(i)}${t}${k === "beskeder" && n ? `<i>${n}</i>` : ""}</button>`).join("")}</div>
     <div class="hdr2"><h2>Indstillinger</h2></div><div class="card lst cl">${Object.entries(SECS).filter(([k]) => k !== "widget" || WB).map(([k, [i, t]]) => `<button data-set="${k}">${ico(i)}<span><b>${t}</b><small>${esc(secSub(k))}</small></span>${ico("frem")}</button>`).join("")}</div>`;
 }
 addEventListener("DOMContentLoaded", () => document.querySelector("#vMere").addEventListener("click", (e) => {
   const s = e.target.closest("[data-set]"), m = e.target.closest("[data-m]");
   if (s) return openSettings(s.dataset.set);
-  if (m) ({ beskeder: () => { store.set("fnug.msgSeen", Date.now()); openMessages(); renderMere(); }, uge: openWeekStory, regninger: () => openBills(), net: () => { setTab("vChat"); input.value = "Find på nettet: "; input.focus(); }, hjerne: () => openApp("neuromatrix://quick"), koek: () => { location.href = "kitchen.html"; }, hukom: openMemory, ideer: openIdeas })[m.dataset.m]();
+  if (m) ({ beskeder: () => { store.set("fnug.msgSeen", Date.now()); openMessages(); renderMere(); }, uge: openWeekStory, regninger: () => openBills(), net: () => { setTab("vChat"); input.value = "Find på nettet: "; input.focus(); }, hjerne: () => openApp("neuromatrix://quick"), koek: () => { location.href = "kitchen.html"; }, hukom: openMemory, ideer: openIdeas, kort: () => openPasses() })[m.dataset.m]();
 }));
 
 /* ================= INDSTILLINGER ================= */

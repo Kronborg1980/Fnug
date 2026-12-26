@@ -36,6 +36,7 @@ Fnug består af **tre dele**: appen på telefonen, en lille server i Cloudflare 
 | `wiz.mjs` | WiZ har ingen server-adgang, kun husets wi-fi. Hjemme sender appen selv (`WizLan`). Når ingen er hjemme, gør hjemme-boksen det (`HomeBox`): en gammel Android-telefon, der spørger `/wiz/box` hvert 45. sekund. Nøgle `WIZ_KEY` (skrives i appen) signerer beskeder til nyere pærer. |
 | `lights.mjs` | Smart-lys via Govee: tænd, sluk, dæmp pr. rum. Kræver godkendelseskort. Secret: `GOVEE_API_KEY`. |
 | `news.mjs` | Nyheder: DR + færøske (Google News) RSS, morgenoverblik og breaking (højst 2/dag). |
+| `passes.mjs` | Boardingkort: Lasse gemmer et billede af QR-koden (Mere → Boardingkort), og det vises stort igen ved check-in. Krypteret. |
 | `learning.mjs` | Selvlæring: 👍/👎 (👎 med kommentar → stil-regel), "kunne ikke"-log, søndagens forbedringsidéer. |
 | `memory.mjs` | Fnugs hukommelse: gem/ret/glem, dubletter, følsomt-filter, kommende datoer. |
 | `core.mjs` | Sikkerhed (app-kode, kryptering, brute-force-værn), fejllog, systemstatus, handlingslog. |
@@ -66,6 +67,7 @@ Alle job kører gennem `guard()`, så en fejl i ét job ikke stopper de andre og
 | `accounts` | Liste over forbundne konti (id, mail, navn) |
 | `acct:<id>` / `acct:<id>:access` | Login-tokens – **krypteret** når `TOKEN_KEY` er sat |
 | `reminders` | Husk-listen |
+| `passes` | Gemte boardingkort (billeder, højst 10) – krypteret |
 | `learn:feedback`, `learn:misses`, `learn:ideas` | 👍/👎, ting Fnug ikke kunne, og idéer til forbedringer |
 | `memory` | Det Fnug husker om dig (maks. 250 ting) – se/ret/slet under ⚙️ → 🧠 |
 | `pending:<id>` | Handlinger der venter på dit *Ja* (udløber efter 24 t) |
