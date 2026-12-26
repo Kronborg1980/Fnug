@@ -87,7 +87,8 @@ export const resetPriceCache = () => { priceCache = null; fullPriceError = null;
 
 // Kald til din Growatt-app: via service binding (GROWATT) hvis den findes, ellers almindelig fetch
 export function growattApp(env, path, init = {}) {
-  const base = env.GROWATT_APP_URL || "https://growatt-ai-public.kronborgnielsen.workers.dev";
+  // Fjern en evt. afsluttende "/" – ellers bliver stien "//api/…", og Growatt-appen sender kaldet til den gamle worker (405)
+  const base = String(env.GROWATT_APP_URL || "https://growatt-ai-public.kronborgnielsen.workers.dev").replace(/\/+$/, "");
   const req = new Request(base + path, init);
   return env.GROWATT ? env.GROWATT.fetch(req) : fetch(req);
 }
@@ -103,7 +104,10 @@ export async function fetchFullPrices(env, { timeoutMs = 12000 } = {}) {
   let j = null;
   try { j = await r.json(); } catch (_) {}
   if (r.status === 401) throw new Error("Growatt-appen afviser Fnug-nøglen (lav en ny nøgle i Growatt-appen og læg den i GROWATT_APP_KEY)");
-  if (!r.ok) throw new Error(`Growatt-appen svarede fejl ${r.status}${j && j.error ? ": " + String(j.error).slice(0, 100) : ""}`);
+  if (!r.ok) {
+    const where = (() => { try { const u = new URL(String(env.GROWATT_APP_URL || "https://growatt-ai-public.kronborgnielsen.workers.dev").replace(/\/+$/, "") + "/api/full-prices"); return u.host.split(".")[0] + u.pathname; } catch { return "?"; } })();
+    throw new Error(`Growatt-appen svarede fejl ${r.status}${j && j.error ? ": " + String(j.error).slice(0, 100) : ""} (${where}${env.GROWATT ? ", via binding" : ", uden binding"}${env.GROWATT_APP_URL ? ", egen URL sat" : ""})`);
+  }
   if (!j || !j.ok) throw new Error("Growatt-appen: " + String((j && j.error) || "intet svar").slice(0, 120));
   const pts = (j.points || []).map((p) => ({ t: Date.parse(p.time), spot: p.ore / 125, forecast: false })).filter((p) => Number.isFinite(p.t) && Number.isFinite(p.spot));
   if (!pts.length) throw new Error("Growatt-appen sendte ingen priser");
