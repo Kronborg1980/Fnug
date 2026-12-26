@@ -39,6 +39,7 @@ import { memList, memAdd, memUpdate, memForget, memClear, memSearch, memForPromp
 import { addFeedback, detectMiss, logMiss, getIdeas, dropIdea } from "./learning.mjs";
 import { phishCheck, phishMessage } from "./phish.mjs";
 import { fridgeIdeas } from "./fridge.mjs";
+import { passList, passAdd, passDel, passSummary } from "./passes.mjs";
 import { billsScan, billsReport, billsMessage } from "./bills.mjs";
 import { wizLamps, wizSave, wizMessage, wizBox, wizBoxInfo, wizBoxStop, wizBoxCheck, boxAlive } from "./wiz.mjs";
 import { trygGet, trygSet, trygOnPresence, trygCamAlert, trygCron, trygApply, simPreview } from "./tryghed.mjs";
@@ -336,6 +337,12 @@ export default {
           }
           return json({ provider: env.TRACK17_KEY ? "17TRACK" : null, ok: !!env.TRACK17_KEY, tracked: (await trackList(env)).length }, 200, cors);
         }
+        case "/passes": // 🎫 gemte boardingkort (med billeder, kun til appen)
+          return json({ passes: await passList(env) }, 200, cors);
+        case "/passes/add": // Lasse gemmer selv et boardingkort i appen
+          return json({ pass: await passAdd(env, { image: body.image, mime: body.mime, label: body.label, date: body.date }) }, 200, cors);
+        case "/passes/del":
+          return json(await passDel(env, body.id), 200, cors);
         case "/fridge": { // 🧊 billede af køleskabet → 3 forslag (billedet gemmes ikke)
           return json(await fridgeIdeas(env, { image: body.image, mime: body.mime, wish: body.wish }), 200, cors);
         }
@@ -1503,6 +1510,16 @@ TOOLS.push(
     input_schema: { type: "object", properties: { match: { type: "string", description: "fx 'GLS', 'Zalando', et trackingnummer, eller 'alle'" } }, required: ["match"] },
   },
   {
+    name: "get_boarding_passes",
+    description: "Lasses gemte boardingkort/QR-koder til fly. Brug ved 'vis min QR-kode', 'boardingkort', 'check ind'. Viser et kort i appen med QR-koden stor og læsbar. Kan ikke gemme nye – Lasse gemmer dem selv under Mere → Boardingkort (billede af QR-koden).",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
+    name: "delete_boarding_pass",
+    description: "Slet et gemt boardingkort. match = navn eller id. Kræver Lasses Ja i appen.",
+    input_schema: { type: "object", properties: { reason: { type: "string", description: "Kort begrundelse på dansk" }, match: { type: "string" } }, required: ["match"] },
+  },
+  {
     name: "get_parcels",
     description: "Lasses pakker lige nu: hvilke der er på vej, kommer i dag eller kan hentes (fundet i fragtmails fra PostNord, GLS, DAO, Bring, DHL, UPS osv.). Brug ved 'hvor er min pakke?', 'kommer der pakker i dag?'.",
     input_schema: { type: "object", properties: {} },
@@ -1704,7 +1721,7 @@ TOOLS.push(
   }
 );
 
-const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car", "control_lights", "aqara_control", "vacuum_control", "heatpump_control", "mower_control", "run_routine", "build_feature", "set_tryghed", "lock_door"]);
+const WRITE_TOOLS = new Set(["send_email", "create_event", "update_event", "delete_event", "charge_car", "control_lights", "aqara_control", "vacuum_control", "heatpump_control", "mower_control", "run_routine", "build_feature", "set_tryghed", "lock_door", "delete_boarding_pass"]);
 
 // 🛡️ Prompt injection-værn: værktøjer der henter tekst UDEFRA (mails, SMS, web, nyheder …)
 export const UNTRUSTED_TOOLS = new Set(["get_bills", "search_emails", "read_email", "get_sms", "get_calls", "get_news", "get_parcels", "get_camera_events", "browse", "find_youtube_videos", "get_github_overview"]);
@@ -1763,6 +1780,11 @@ async function runToolInner(name, input, env, ctx) {
       if (!labels.length || values.length !== labels.length) return { error: "labels og values skal være lige lange" };
       ctx.cards.push({ type: "chart", title: String(input.title || "").slice(0, 60), kind: input.kind === "line" ? "line" : "bar", labels, values, unit: String(input.unit || "").slice(0, 12), note: String(input.note || "").slice(0, 120) });
       return { shown: true, hint: "Grafen vises. Svar med 1-2 korte sætninger om det vigtigste." };
+    }
+    case "get_boarding_passes": {
+      const l = await passList(env);
+      if (l.length) ctx.cards.push({ type: "passes" });
+      return { passes: passSummary(l), hint: l.length ? "Kortet i appen viser QR-koden. Svar med én kort sætning." : "Ingen gemt endnu. Sig at Lasse kan gemme et billede af QR-koden under Mere → Boardingkort." };
     }
     case "get_parcels": {
       const gone = await goneList(env);
@@ -2004,6 +2026,8 @@ function describeAction(name, a) {
       const txt = { cheap: `Lad når strømmen er billigst – færdig senest kl. ${carUntilLabel(a.until)}`, now: "Lad nu fra nettet (husbatteriet holder pause)", solar: "Lad med overskud fra solen", stop: "Stop opladningen" }[a.mode];
       return { icon: "🚗", title: who, lines: [txt, "Via din Growatt-app"], body: "" };
     }
+    case "delete_boarding_pass":
+      return { icon: "🎫", title: "Slet boardingkort", lines: [String(a.match || "").slice(0, 60)], body: "" };
     case "lock_door":
       return { icon: "🔒", title: "Lås hoveddøren", lines: ["Låser din Aqara-lås", "Via Aqara"], body: "" };
     case "set_tryghed":
@@ -2240,6 +2264,9 @@ async function runConfirmed(name, input, env) {
   } else if (name === "update_event") {
     await updateEvent(env, input, tz);
     message = "Aftalen er opdateret 🔁";
+  } else if (name === "delete_boarding_pass") {
+    const r = await passDel(env, input.match);
+    message = r.removed ? "Boardingkortet er slettet 🎫" : "Fandt intet boardingkort med det navn";
   } else if (name === "delete_event") {
     await deleteEvent(env, input);
     message = "Aftalen er slettet 🗑️";
@@ -2658,6 +2685,7 @@ Regler:
 - Tv: "sluk tv'et", "skru op for lyden", "lyd fra" → tv_remote (appen viser en Send-knap; telefonen bruges som fjernbetjening). Hele fjernbetjeningen: Indstillinger → 📺 Fjernbetjening.
 - Varmepumpe (MELCloud): get_heatpump til status, heatpump_control til at styre (Lasse trykker Ja). Strømmen er billig og koldt ude? Foreslå gerne at skrue lidt op.
 - Plæneklipper (Anthbot): get_mower til status, mower_control til start/pause/hjem (Lasse trykker Ja). Regn på vej? Foreslå at sende den hjem.
+- Boardingkort: "vis min QR-kode", "boardingkort", "jeg skal tjekke ind" → get_boarding_passes (viser QR-koden i appen). Nye gemmer Lasse selv under Mere → Boardingkort. Sletning → delete_boarding_pass (Lasse trykker Ja).
 - Pakker: "fjern pakken", "den er kommet" → dismiss_parcel (direkte). "hvor er min pakke?", "kommer der noget i dag?" → get_parcels. Svar kort: fragtfirma, butik, status og seneste hændelse. Pakker med trackingnummer følger du selv hos fragtfirmaet, til de er leveret. Giver Lasse et trackingnummer → track_parcel.
 - Rutiner: "godnat", "jeg går i seng", "jeg tager hjemmefra", "jeg kommer hjem" eller navnet på en af hans egne rutiner → run_routine (Lasse trykker Ja). Nye rutiner og IFTTT-links laver han selv under Indstillinger → Rutiner.
 - Bilens ladning bagud: "har bilen ladet i nat?", "hvad kostede det?" → get_charge_log (get_car_status er kun lige nu).

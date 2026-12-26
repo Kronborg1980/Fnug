@@ -1495,6 +1495,7 @@ function renderItem(v) {
     d.innerHTML = `<h3>📦 Pakker jeg følger</h3>` + (v.list || []).map((p) => `<div class="blr" style="align-items:flex-start"><span style="white-space:normal"><b>${esc(p.carrier)}</b>${p.from ? " · " + esc(p.from) : ""}<br><small style="color:var(--soft)">${esc(p.status)}${p.latest ? " – " + esc(p.latest) : ""}</small></span>${/^https:\/\/[\w.-]+\//.test(p.link || "") ? `<a class="btn no" style="padding:7px 12px;font-size:13px" href="${esc(p.link)}" target="_blank" rel="noopener">Spor</a>` : ""}</div>`).join("");
     return d;
   }
+  if (v.type === "passes") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>🎫</span><div class="t"><b>Boardingkort</b><br><small>Vis QR-koden</small></div>`; d.style.cursor = "pointer"; d.onclick = () => openPasses(); return d; }
   if (v.type === "bills") { const d = document.createElement("div"); d.className = "memc"; d.innerHTML = `<span>💳</span><div class="t"><b>Regnings-vagt</b><br><small>Se alle faste udgifter</small></div>`; d.style.cursor = "pointer"; d.onclick = () => openBills(); return d; }
   if (v.type === "reply") return replyCard(v);
   if (v.type === "chart") return chartCard(v);
@@ -2788,6 +2789,24 @@ async function checkAppUpdate() {
 }
 // 💳 Regnings-vagt
 const kroner = (n, cur = "DKK") => `${Math.round(n).toLocaleString("da-DK")} ${cur === "DKK" ? "kr." : cur}`;
+// 🎫 Boardingkort: gem et billede af QR-koden og vis den stor ved check-in
+async function openPasses() {
+  openSheet(`<h3>🎫 Boardingkort</h3><div id="bpBody"><div class="sub">⏳ Henter…</div></div>`);
+  let r;
+  try { r = await call("/passes", {}); } catch (e) { $("#bpBody").innerHTML = `<div class="sub">${esc(e.message)}</div>`; return; }
+  const ok = (p) => /^image\/(jpeg|png|webp)$/.test(p.mime) && /^[A-Za-z0-9+/=]+$/.test(p.image);
+  $("#bpBody").innerHTML = (r.passes.filter(ok).map((p) => `<div class="card" style="padding:12px;text-align:center"><b>${esc(p.label)}</b>${p.date ? `<small style="display:block;color:var(--soft)">${esc(p.date)}</small>` : ""}
+      <img src="data:${p.mime};base64,${p.image}" alt="QR-kode" style="width:100%;max-width:340px;background:#fff;border-radius:12px;margin:8px 0"><br><button class="lnk" data-bpd="${esc(p.id)}">Slet</button></div>`).join("") || `<div class="sub">Ingen gemt endnu. Tag et skærmbillede af QR-koden og gem det her.</div>`) +
+    `<input id="bpLabel" placeholder="Navn, fx CPH → FAE 30. dec" style="width:100%;margin:8px 0"><button class="btn peach" id="bpAdd" style="width:100%">📷 Gem nyt boardingkort</button><input type="file" id="bpIn" accept="image/*" hidden>
+    <p class="sub" style="font-size:12px">Billedet gemmes krypteret hos Fnug. Skru lysstyrken op, når du viser koden.</p>`;
+  $("#bpAdd").onclick = () => $("#bpIn").click();
+  $("#bpIn").onchange = async (e) => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    try { const image = await shrinkImage(f); await call("/passes/add", { image, mime: "image/jpeg", label: $("#bpLabel").value }); openPasses(); } catch (x) { toast(x.message); }
+  };
+  document.querySelectorAll("[data-bpd]").forEach((b) => (b.onclick = async () => { if (!confirm("Slet boardingkortet?")) return; try { await call("/passes/del", { id: b.dataset.bpd }); openPasses(); } catch (x) { toast(x.message); } }));
+}
+
 async function openBills(scan = false) {
   openSheet(`<h3>💳 Regnings-vagt</h3><div id="blBody"><div class="sub">⏳ ${scan ? "Kigger dine mails igennem… (op til et minut)" : "Henter…"}</div></div>`);
   let r;
