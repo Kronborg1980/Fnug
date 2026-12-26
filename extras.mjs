@@ -83,12 +83,49 @@ export async function openReminders(env) {
 /* ================= Elpris ================= */
 
 let priceCache = null; // { at, hours }
+export const resetPriceCache = () => { priceCache = null; fullPriceError = null; }; // til tests
 
 // Kald til din Growatt-app: via service binding (GROWATT) hvis den findes, ellers almindelig fetch
 export function growattApp(env, path, init = {}) {
   const base = env.GROWATT_APP_URL || "https://growatt-ai-public.kronborgnielsen.workers.dev";
   const req = new Request(base + path, init);
   return env.GROWATT ? env.GROWATT.fetch(req) : fetch(req);
+}
+
+// Hele prisen fra Growatt-appen. Fejler med en forståelig grund (vises i "Test alt" og fejlloggen).
+let fullPriceError = null;
+export const lastFullPriceError = () => fullPriceError;
+export async function fetchFullPrices(env, { timeoutMs = 12000 } = {}) {
+  if (!env.GROWATT_APP_KEY) throw new Error("GROWATT_APP_KEY mangler i Cloudflare");
+  let r;
+  try { r = await growattApp(env, "/api/full-prices", { headers: { "x-fnug-key": env.GROWATT_APP_KEY }, signal: AbortSignal.timeout(timeoutMs) }); }
+  catch (e) { throw new Error(/abort|timeout/i.test(String(e && (e.name + e.message))) ? `Growatt-appen svarede ikke inden ${timeoutMs / 1000} sek` : "Growatt-appen kunne ikke nås: " + String(e && e.message).slice(0, 80)); }
+  let j = null;
+  try { j = await r.json(); } catch (_) {}
+  if (r.status === 401) throw new Error("Growatt-appen afviser Fnug-nøglen (lav en ny nøgle i Growatt-appen og læg den i GROWATT_APP_KEY)");
+  if (!r.ok) throw new Error(`Growatt-appen svarede fejl ${r.status}${j && j.error ? ": " + String(j.error).slice(0, 100) : ""}`);
+  if (!j || !j.ok) throw new Error("Growatt-appen: " + String((j && j.error) || "intet svar").slice(0, 120));
+  const pts = (j.points || []).map((p) => ({ t: Date.parse(p.time), spot: p.ore / 125, forecast: false })).filter((p) => Number.isFinite(p.t) && Number.isFinite(p.spot));
+  if (!pts.length) throw new Error("Growatt-appen sendte ingen priser");
+  return pts;
+}
+// Gem sidste gode fulde priser i KV – kun når der er kommet nye timer til (≈ 1–2 skrivninger i døgnet)
+async function saveFullPrices(env, pts) {
+  try {
+    const last = Math.max(...pts.map((p) => p.t));
+    const old = JSON.parse((await env.FNUG.get("prices:full")) || "null");
+    if (old && old.last >= last) return;
+    const keep = pts.filter((p) => p.t >= Date.now() - 36 * 3600e3).map((p) => [p.t, Math.round(p.spot * 1e5) / 1e5]);
+    await env.FNUG.put("prices:full", JSON.stringify({ last, at: Date.now(), p: keep }), { expirationTtl: 3 * 86400 });
+  } catch (e) { console.warn("[fnug:prices] kunne ikke gemme fulde priser", e && e.message); }
+}
+async function savedFullPrices(env) {
+  try {
+    const old = JSON.parse((await env.FNUG.get("prices:full")) || "null");
+    const now = Math.floor(Date.now() / 3600000) * 3600000;
+    if (!old || old.last < now) return []; // dækker ikke den nuværende time
+    return old.p.filter(([t]) => t >= now - 24 * 3600e3).map(([t, spot]) => ({ t, spot, forecast: false }));
+  } catch (_) { return []; }
 }
 
 export async function fetchHourlyPrices(env) {
@@ -100,11 +137,18 @@ export async function fetchHourlyPrices(env) {
   let full = false;
   if (env.GROWATT_APP_KEY) {
     try {
-      const r = await growattApp(env, "/api/full-prices", { headers: { "x-fnug-key": env.GROWATT_APP_KEY }, signal: AbortSignal.timeout(12000) });
-      const j = await r.json();
-      if (j.ok) for (const p of j.points || []) points.push({ t: Date.parse(p.time), spot: p.ore / 125, forecast: false });
-      full = points.length > 0;
-    } catch (e) { console.warn("[fnug:prices] fulde priser fejlede, bruger spotpris", e && e.message); }
+      const live = await fetchFullPrices(env);
+      points.push(...live);
+      full = true;
+      await saveFullPrices(env, live);
+      if (fullPriceError) { fullPriceError = null; await markHealth(env, "fullprices", true); }
+    } catch (e) {
+      fullPriceError = { at: Date.now(), msg: e.message };
+      await logError(env, "fullprices", e);
+      // Elpriserne for i dag og i morgen ligger fast (day-ahead), så sidste gode hentning er stadig rigtig.
+      const saved = await savedFullPrices(env);
+      if (saved.length) { points.push(...saved); full = true; }
+    }
   }
   // 1) Din egen Growatt-app (offentlig prisprognose, kun spot)
   if (!full) try {
@@ -226,6 +270,7 @@ export async function priceSummary(env, { duration_hours = 2, within_hours = 24 
     return w ? { start: fmtLocal(w.start, tz), end: fmtLocal(w.end, tz).slice(11), avg_ore: ore(w.avg), forecast: w.forecast } : null;
   };
   return {
+    full: !!all.full,
     unit: all.full ? "øre/kWh, hele prisen: spot + nettarif + afgifter + moms (samme som Growatt-appens Priser-side)" : "øre/kWh, spotpris inkl. moms – uden nettarif og elafgift (nettarif er typisk højest kl. 17–21)",
     area: env.ELPRIS_AREA || "DK1",
     now: cur ? { ore: ore(cur.spot), level } : null,

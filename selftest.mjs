@@ -9,6 +9,7 @@ import { anthConfigured, anthStatus } from "./anthbot.mjs";
 import { tuyaConfigured, tuyaDevices } from "./tuya.mjs";
 import { eweConnected, eweConfigured, eweDevices } from "./ewelink.mjs";
 import { wizLamps, wizBoxInfo, boxAlive } from "./wiz.mjs";
+import { fetchFullPrices } from "./extras.mjs";
 
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("svarede ikke inden " + ms / 1000 + " sek")), ms))]);
 const ago = (t) => {
@@ -22,6 +23,15 @@ export async function selfTest(env, deps = {}) {
       if (!env.GEMINI_API_KEY) return { ok: false, msg: "GEMINI_API_KEY mangler i Cloudflare" };
       const r = await (deps.fetch || fetch)("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", { headers: { "x-goog-api-key": env.GEMINI_API_KEY } });
       return r.ok ? { ok: true, msg: "Svarer" } : { ok: false, msg: "Fejl " + r.status };
+    }],
+    ["⚡", "Fulde elpriser (Growatt-appen)", async () => {
+      if (!env.GROWATT_APP_KEY) return { ok: null, msg: "GROWATT_APP_KEY mangler – så viser Fnug kun spotprisen" };
+      const t0 = Date.now();
+      try {
+        const pts = await (deps.fetchFullPrices || fetchFullPrices)(env, { timeoutMs: 20000 });
+        const s = Math.round((Date.now() - t0) / 100) / 10;
+        return { ok: true, msg: `${pts.length} priser · svarede på ${s} sek${s > 10 ? " (langsomt – Fnug giver op efter 12)" : ""}` };
+      } catch (e) { return { ok: false, msg: e.message }; }
     }],
     ["💬", "SMS fra MacroDroid", async () => {
       if (!(await env.FNUG.get("smshook:key"))) return { ok: null, msg: "Ikke sat op endnu (⚙️ → SMS til Fnug)" };

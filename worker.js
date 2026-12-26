@@ -2475,7 +2475,8 @@ async function widgetData(env, body = {}) {
   // v = stor værdi, l = lille etiket, tone = farve (good/warn/bad/accent) – til widgettens felter
   if (energy && energy.house_kw != null) { const kw = String(Math.round(energy.house_kw * 100) / 100).replace(".", ","); chips.push({ k: "house", t: `🏠 ${kw} kW`, v: `${kw} kW`, l: "🏠 Huset" }); }
   if (energy && energy.battery_pct != null) chips.push({ k: "battery", t: `🔋 ${energy.battery_pct}%`, v: `${energy.battery_pct}%`, l: energy.battery_charging ? "🔋 Husbatt. lader" : "🔋 Husbatteri", tone: energy.battery_pct < 20 ? "bad" : energy.battery_pct < 50 ? "warn" : "good" });
-  if (prices?.now) chips.push({ k: "price", t: `⚡ ${Math.round(prices.now.ore)} øre`, v: `${Math.round(prices.now.ore)} øre`, l: prices.now.level === "billig" ? "⚡ Billig nu" : prices.now.level === "dyr" ? "⚡ Dyr nu" : "⚡ Strøm nu", tone: prices.now.level === "billig" ? "good" : prices.now.level === "dyr" ? "bad" : "" });
+  // Kun spotpris (uden nettarif og afgifter)? Så står der "spot", så tallet ikke ligner hele prisen.
+  if (prices?.now) { const sp = prices.full === false ? " spot" : ""; chips.push({ k: "price", t: `⚡ ${Math.round(prices.now.ore)} øre${sp}`, v: `${Math.round(prices.now.ore)} øre`, l: sp ? "⚡ Spotpris" : prices.now.level === "billig" ? "⚡ Billig nu" : prices.now.level === "dyr" ? "⚡ Dyr nu" : "⚡ Strøm nu", tone: prices.now.level === "billig" ? "good" : prices.now.level === "dyr" ? "bad" : "" }); }
   if (unread) chips.push({ k: "mail", t: `📬 ${unread} ny${unread === 1 ? "" : "e"}`, v: `${unread} ny${unread === 1 ? "" : "e"}`, l: "📬 Mail", tone: "accent" });
   if (body.appCode) { const rel = await latestRelease(); if (rel && rel.code > Number(body.appCode)) chips.unshift({ k: "update", t: "🎁 Ny app – tryk" }); }
   try { // Fødselsdag/dato i dag fra hukommelsen → først i boblen
