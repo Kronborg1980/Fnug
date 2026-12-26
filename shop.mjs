@@ -21,14 +21,20 @@ export async function shopAdd(env, texts) {
   add.forEach((t, i) => list.push({ id: Date.now().toString(36) + i, text: t.slice(0, 60), done: false }));
   return { list: await shopSave(env, list), added: add };
 }
+// eTilbudsavis har kun danske butikker. Er du fx på Færøerne, bruges hjemmet i stedet for din placering.
+export const inDenmark = (lat, lon) => lat >= 54.5 && lat <= 57.8 && lon >= 8 && lon <= 15.3;
 export async function shopArea(env) {
   try {
     const a = JSON.parse((await env.FNUG.get("shop:area")) || "null");
     if (a && a.lat) return a;
   } catch {}
-  const loc = JSON.parse((await env.FNUG.get("loc:last")) || "null");
-  if (loc && loc.lat) return { lat: Number(loc.lat), lon: Number(loc.lon), name: "din placering" };
+  const read = async (k) => { try { return JSON.parse((await env.FNUG.get(k)) || "null"); } catch { return null; } };
+  const loc = await read("loc:last");
+  if (loc && loc.lat && inDenmark(Number(loc.lat), Number(loc.lon))) return { lat: Number(loc.lat), lon: Number(loc.lon), name: "din placering" };
+  const home = await read("home:loc");
+  if (home && home.lat) return { lat: Number(home.lat), lon: Number(home.lon), name: "hjemme" };
   if (env.HOME_LAT) return { lat: Number(env.HOME_LAT), lon: Number(env.HOME_LON), name: "hjemme" };
+  if (loc && loc.lat) return { lat: Number(loc.lat), lon: Number(loc.lon), name: "din placering" };
   return null;
 }
 export async function setShopArea(env, a) {

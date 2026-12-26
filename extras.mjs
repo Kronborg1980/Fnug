@@ -129,7 +129,8 @@ async function savedFullPrices(env) {
 }
 
 export async function fetchHourlyPrices(env) {
-  if (priceCache && Date.now() - priceCache.at < 30 * 60000) return priceCache.hours;
+  // Kun spotpris (reserve)? Så prøv den fulde pris igen efter 5 min i stedet for 30.
+  if (priceCache && Date.now() - priceCache.at < (priceCache.hours.full ? 30 : 5) * 60000) return priceCache.hours;
   const area = env.ELPRIS_AREA === "DK2" ? "DK2" : "DK1";
   let points = [];
   // 0) Hele prisen fra din Growatt-app (spot + nettarif + afgifter + moms) – samme tal som appens Priser-side.

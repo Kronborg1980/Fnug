@@ -91,7 +91,7 @@ export async function selfTest(env, deps = {}) {
       const area = await shopArea(env);
       if (!area) return { ok: false, msg: "Intet område – vælg et i Indkøb" };
       const offers = await (deps.searchOffers || searchOffers)(area, "mælk", deps.fetch);
-      return offers.length ? { ok: true, msg: `${offers.length} tilbud på mælk omkring ${area.name || "dig"}` } : { ok: false, msg: "Ingen tilbud fundet" };
+      return offers.length ? { ok: true, msg: `${offers.length} tilbud på mælk omkring ${area.name || "dig"}` } : { ok: false, msg: `Ingen tilbud omkring ${area.name || "dig"} – eTilbudsavis dækker kun Danmark (vælg område i Indkøb)` };
     }],
     ["🌐", "Browser", async () => {
       if (!env.BROWSER) return { ok: false, msg: "Browser-binding mangler (kræver Workers Paid)" };
