@@ -22,7 +22,9 @@ import { tuyaConfigured, tuyaDevices } from "./tuya.mjs";
 import { eweConnected, eweConfigured, eweLoginUrl, eweFinish, eweDevices } from "./ewelink.mjs";
 import { homeClock } from "./sol.mjs";
 import { getPlans, savePlans, planCron } from "./lysplan.mjs";
-import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl, aqaraDebug, aqaraRunScene, aqaraLocks, aqaraDoor } from "./aqara.mjs";
+import { aqaraStatus, aqaraSendCode, aqaraConnect, aqaraOverview, aqaraScenes, aqaraControl, aqaraDebug, aqaraRunScene, aqaraLocks, aqaraDoor, aqaraDevices } from "./aqara.mjs";
+import { houseLinkCron, growattAgeMin, hhmm, STALE_MIN } from "./house-link.mjs";
+const HOUSE_TZ = "Europe/Copenhagen"; // huset (og Growatt-inverterens ur) står i Danmark
 import { outfitFor } from "./outfit.mjs";
 import { selfTest } from "./selftest.mjs";
 import { camAdd, camSummary, camList } from "./cam.mjs";
@@ -80,6 +82,13 @@ export default {
         // 🕯️ Lys-planer og 🛡️ "vi er væk" – begge i husets egen tid
         msgs.push(...((await guard(env, "tryg", () => lightsCron(env))) || []));
         msgs.push(...((await guard(env, "door", () => doorCron(env, hm))) || []));
+        // 🏠 Svarer huset? (Growatt-måling + Aqara) – besked når kontakten forsvinder og kommer igen
+        msgs.push(...((await guard(env, "house", async () => {
+          const aqOn = !!(await env.FNUG.get("aqara:token"));
+          if (!env.GROWATT_API_TOKEN && !aqOn) return [];
+          const energy = env.GROWATT_API_TOKEN ? await houseEnergy(env).catch(() => null) : null;
+          return (await houseLinkCron(env, { energy, aqara: aqOn ? async () => (await aqaraDevices(env)).devices : null, houseTz: HOUSE_TZ, tz })).msgs;
+        })) || []));
         msgs.push(...((await guard(env, "ai", () => birthdayCron(env, { day, hm }, { listEvents: (f, t) => listAllEvents(env, f, t), ai: env.GEMINI_API_KEY ? (p) => liteText(env, p) : null }))) || []));
         if (everyMinutes(30)) {
           const pm = (await guard(env, "parcels", () => parcelCron(env, { hm }, { mailList: (q) => mailSearchAll(env, q, 15) }))) || [];
@@ -2366,7 +2375,15 @@ async function today(env) {
     loc && loc.lat != null ? withTimeout(weather(loc.lat, loc.lon), 3000) : null, // til Fnugs tøj
   ]);
   const hourNow = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tzOf(env), hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-  return { weather: wx || null, outfit: outfitFor(wx, hourNow), news: (news || []).map(({ title, link, feed, at }) => ({ title, link, source: feed, at })), now, today: d, tomorrow: nextDay(d), tz, accounts: st, events, unread, unreadList, mails: mails.slice(0, 10), reminders, prices, energy, health: healthRaw ? JSON.parse(healthRaw) : null, stepGoal: Number(env.STEP_GOAL || 8000), errors, inbox, tryg: (await trygGet(env)).on, parcels: ((await parcelsNow(env)).list || []).slice(0, 6), shopOpen: await shopGet(env).then((l) => (Array.isArray(l) ? l : (l && l.list) || []).filter((x) => !x.done).length).catch(() => 0) };
+  return { weather: wx || null, outfit: outfitFor(wx, hourNow), news: (news || []).map(({ title, link, feed, at }) => ({ title, link, source: feed, at })), now, today: d, tomorrow: nextDay(d), tz, house: await houseNote(env, tz), accounts: st, events, unread, unreadList, mails: mails.slice(0, 10), reminders, prices, energy, health: healthRaw ? JSON.parse(healthRaw) : null, stepGoal: Number(env.STEP_GOAL || 8000), errors, inbox, tryg: (await trygGet(env)).on, parcels: ((await parcelsNow(env)).list || []).slice(0, 6), shopOpen: await shopGet(env).then((l) => (Array.isArray(l) ? l : (l && l.list) || []).filter((x) => !x.done).length).catch(() => 0) };
+}
+
+// 🏠 Til "I dag": kun når huset ikke svarer (sat af cron)
+async function houseNote(env, tz) {
+  try {
+    const h = JSON.parse((await env.FNUG.get("house:link")) || "null");
+    return h && h.down ? { down: true, since: h.since ? hhmm(h.since, tz) : null } : null;
+  } catch (e) { await logError(env, "house", e); return null; }
 }
 
 /* ---------------- Widget (hjemmeskærm) ---------------- */
@@ -2459,7 +2476,13 @@ async function widgetData(env, body = {}) {
   const goal = Number(env.STEP_GOAL || 8000);
   const goalHit = hl && hl.steps >= goal;
   const shortNight = hl && hl.sleepMin && hl.sleepMin < 6 * 60 && hour < 13;
-  if (overdue.length) { line = `Har du glemt: ${overdue[0].text}? 👀`; mood = "alert"; }
+  // 🏠 Ingen kontakt til huset (strøm/internet nede)? Det vigtigste – vises først. Tilstanden sættes af cron hvert 5. min.
+  let hlink = null; try { hlink = JSON.parse((await env.FNUG.get("house:link")) || "null"); } catch (e) { await logError(env, "house", e); }
+  const houseDown = !!(hlink && hlink.down);
+  const gAge = growattAgeMin(energy, Date.now(), HOUSE_TZ), gStale = gAge != null && gAge > STALE_MIN;
+  const lastSeen = houseDown && hlink.since ? hhmm(hlink.since, tz) : gStale ? hhmm(Date.now() - gAge * 60000, tz) : null;
+  if (houseDown) { line = `⚠️ Ingen kontakt til huset${lastSeen ? " siden " + lastSeen : ""} – strøm eller net nede?`; mood = "alert"; }
+  else if (overdue.length) { line = `Har du glemt: ${overdue[0].text}? 👀`; mood = "alert"; }
   else if (evs[0] && mins(evs[0].start) <= 180) { line = `${evs[0].title} om ${rel(mins(evs[0].start))}`; mood = "happy"; }
   else if (night) { line = `Godnat ${name} 🌙 Jeg passer på dagen i morgen`; mood = "sleepy"; }
   else if (goalHit && hour >= 12) { line = `🎉 ${hl.steps.toLocaleString("da-DK")} skridt – du nåede målet!`; mood = "happy"; }
@@ -2473,8 +2496,10 @@ async function widgetData(env, body = {}) {
   // Små "knapper" i boblen – hver har en slags (k), så widgetten kan åbne den rigtige ting
   const chips = [];
   // v = stor værdi, l = lille etiket, tone = farve (good/warn/bad/accent) – til widgettens felter
-  if (energy && energy.house_kw != null) { const kw = String(Math.round(energy.house_kw * 100) / 100).replace(".", ","); chips.push({ k: "house", t: `🏠 ${kw} kW`, v: `${kw} kW`, l: "🏠 Huset" }); }
-  if (energy && energy.battery_pct != null) chips.push({ k: "battery", t: `🔋 ${energy.battery_pct}%`, v: `${energy.battery_pct}%`, l: energy.battery_charging ? "🔋 Husbatt. lader" : "🔋 Husbatteri", tone: energy.battery_pct < 20 ? "bad" : energy.battery_pct < 50 ? "warn" : "good" });
+  // Gamle tal må ikke ligne friske: offline → "Offline", gammel måling → "Sidst kl. …"
+  if (houseDown) chips.push({ k: "house", t: "🏠 Offline", v: "Offline", l: "🏠 Huset", tone: "bad" });
+  else if (energy && energy.house_kw != null) { const kw = String(Math.round(energy.house_kw * 100) / 100).replace(".", ","); chips.push({ k: "house", t: `🏠 ${kw} kW`, v: `${kw} kW`, l: gStale ? `🏠 Sidst ${lastSeen}` : "🏠 Huset", tone: gStale ? "warn" : "" }); }
+  if (energy && energy.battery_pct != null) chips.push({ k: "battery", t: `🔋 ${energy.battery_pct}%`, v: `${energy.battery_pct}%`, l: houseDown || gStale ? `🔋 Sidst ${lastSeen || ""}`.trim() : energy.battery_charging ? "🔋 Husbatt. lader" : "🔋 Husbatteri", tone: houseDown || gStale ? "warn" : energy.battery_pct < 20 ? "bad" : energy.battery_pct < 50 ? "warn" : "good" });
   // Kun spotpris (uden nettarif og afgifter)? Så står der "spot", så tallet ikke ligner hele prisen.
   if (prices?.now) { const sp = prices.full === false ? " spot" : ""; chips.push({ k: "price", t: `⚡ ${Math.round(prices.now.ore)} øre${sp}`, v: `${Math.round(prices.now.ore)} øre`, l: sp ? "⚡ Spotpris" : prices.now.level === "billig" ? "⚡ Billig nu" : prices.now.level === "dyr" ? "⚡ Dyr nu" : "⚡ Strøm nu", tone: prices.now.level === "billig" ? "good" : prices.now.level === "dyr" ? "bad" : "" }); }
   if (unread) chips.push({ k: "mail", t: `📬 ${unread} ny${unread === 1 ? "" : "e"}`, v: `${unread} ny${unread === 1 ? "" : "e"}`, l: "📬 Mail", tone: "accent" });
@@ -2505,7 +2530,7 @@ async function widgetData(env, body = {}) {
     // 🏡 rutiner til uret (dem man selv starter først)
     routines: (await getRoutines(env).catch(() => [])).filter((r) => r.on).sort((a, b) => (a.when?.type === "manual" ? 0 : 1) - (b.when?.type === "manual" ? 0 : 1)).slice(0, 4).map((r) => ({ id: r.id, icon: r.icon, name: String(r.name).slice(0, 22) })),
   };
-  return { now, weather: w, outfit: outfit.o, line: line.slice(0, 90), line2: chips.map((c) => c.t).join("  ·  "), chips, mood, alerts: overdue.length, watch };
+  return { now, weather: w, outfit: outfit.o, line: line.slice(0, 90), line2: chips.map((c) => c.t).join("  ·  "), chips, mood, alerts: overdue.length + (houseDown ? 1 : 0), house_down: houseDown, watch };
 }
 
 /* ---------------- Mail-beskeder (som Muse) ---------------- */
