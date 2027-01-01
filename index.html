@@ -186,6 +186,12 @@ header{position:relative;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;d
 .quick::-webkit-scrollbar{display:none}
 .q{flex:0 0 auto;border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:7px 12px;font-weight:800;font-size:13px;cursor:pointer}
 .composer{display:flex;gap:8px;padding:8px 14px 22px;align-items:flex-end}
+.attprev{display:flex;gap:8px;padding:2px 14px 0;flex-wrap:wrap}.attprev[hidden]{display:none}
+.attc{position:relative;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 30px 4px 4px;max-width:200px}
+.attc img,.attc .pdf{width:42px;height:42px;border-radius:10px;object-fit:cover;flex:0 0 auto}.attc .pdf{display:grid;place-items:center;font-size:22px;background:var(--bg)}
+.attc small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--soft)}
+.attc button{position:absolute;right:2px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--soft);font-size:16px;padding:6px;cursor:pointer}
+.uth{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.uth img{width:84px;height:84px;object-fit:cover;border-radius:12px}.uth span{font-size:30px}
 textarea{flex:1;resize:none;border:2px solid var(--line);border-radius:20px;padding:11px 14px;font:700 16px Nunito,sans-serif;color:var(--ink);background:var(--card);max-height:140px;outline:none}
 textarea:focus{border-color:var(--mint)}
 .round{width:46px;height:46px;border-radius:50%;border:0;font-size:19px;cursor:pointer;flex:0 0 auto;box-shadow:var(--shadow);background:var(--card)}
@@ -686,8 +692,11 @@ html[data-theme=dark] .sug .sc{background:linear-gradient(160deg,#2D2439,#1B1724
       <button class="q" data-p="Giv mig et kort træningsprogram på 20 minutter hjemme uden udstyr, tilpasset hvor aktiv jeg har været i dag, med videoer til øvelserne.">💪 Træning</button>
       <button class="q" data-fill="Skriv en mail til ">✍️ Ny mail</button>
     </div>
+    <div class="attprev" id="attPrev" hidden></div>
     <div class="composer">
       <button class="round" id="micChat" aria-label="Tal">🎙️</button>
+      <button class="round" id="attBtn" aria-label="Vedhæft billede eller PDF">📎</button>
+      <input type="file" id="attIn" accept="image/*,application/pdf" multiple hidden>
       <textarea id="input" rows="1" placeholder="Spørg Fnug…"></textarea>
       <button class="round send" id="send" aria-label="Send">➤</button>
     </div>
@@ -1517,7 +1526,7 @@ function renderItem(v) {
   }
   const d = document.createElement("div");
   d.className = "msg " + (v.type === "user" ? "user" : v.type === "err" ? "bot err" : "bot");
-  d.innerHTML = v.type === "user" ? esc(v.text).replace(/\n/g, "<br>") : md(v.text);
+  d.innerHTML = v.type === "user" ? (v.thumbs && v.thumbs.length ? `<div class="uth">${v.thumbs.map((t) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(t) ? `<img src="${t}" alt="">` : "<span>📄</span>").join("")}</div>` : "") + esc(v.text).replace(/\n/g, "<br>") : md(v.text);
   if (v.type === "bot" && v.q) return withFeedback(d, v); // kun rigtige svar (ikke velkomst)
   return d;
 }
@@ -1610,15 +1619,18 @@ function trimHistory(msgs) {
 }
 async function send(text) {
   text = (text || "").trim();
-  if (!text || busy) return;
+  if ((!text && !atts.length) || busy) return;
   if (!cfg.url) return openSetup();
   if (tab !== "vChat") setTab("vChat");
-  addView({ type: "user", text });
+  const files = atts; atts = []; renderAtt();
+  if (!text) text = files.some((a) => a.mime === "application/pdf") ? "Hvad står der i den her?" : "Hvad ser du her?";
+  addView({ type: "user", text, thumbs: files.map((a) => a.thumb || "pdf") });
   let content = `[${stampNow()}] ${text}`;
   if (notes.length) { content = `(Note fra appen: ${notes.join(" ")})\n\n${content}`; notes = []; }
   busy = true; mood("thinking"); renderChat();
   try {
-    const r = await call("/chat", { messages: [...convo, { role: "user", parts: [{ text: content }] }], device: await deviceSnapshot() });
+    const parts = [{ text: content }, ...files.map((a) => ({ inlineData: { mimeType: a.mime, data: a.data } }))];
+    const r = await call("/chat", { messages: [...convo, { role: "user", parts }], device: await deviceSnapshot() });
     convo = trimHistory(r.messages || []);
     const lastQ = [...view].reverse().find((x) => x.type === "user");
     if (r.reply) { addView({ type: "bot", text: r.reply, q: lastQ ? lastQ.text.slice(0, 200) : "" }); if (!(r.cards || []).some((c) => c.type === "speak")) speak(r.reply); }
@@ -1655,6 +1667,41 @@ input.addEventListener("input", () => { input.style.height = "auto"; input.style
 input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); go(); } });
 function go() { const t = input.value; input.value = ""; input.style.height = "auto"; send(t); }
 $("#send").onclick = go;
+/* 📎 Vedhæft billeder/PDF til Fnug. Billeder gøres mindre på telefonen (hurtigere + billigere); intet gemmes på serveren. */
+let atts = [];
+const fileB64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(new Error("Filen kunne ikke læses")); r.readAsDataURL(blob); });
+async function shrink(file, max, q) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", q);
+}
+async function readAtt(f) {
+  if (f.type === "application/pdf") { if (f.size > 8e6) throw new Error("PDF'en er for stor (højst 8 MB)"); return { mime: f.type, data: await fileB64(f), name: f.name, thumb: "" }; }
+  if (!/^image\//.test(f.type)) throw new Error("Fnug kan kun læse billeder og PDF'er");
+  try {
+    const big = await shrink(f, 1600, 0.85);
+    return { mime: "image/jpeg", data: big.split(",")[1], name: f.name || "Billede", thumb: await shrink(f, 200, 0.6) };
+  } catch (e) { // fx HEIC, som telefonen ikke kan tegne – send originalen, hvis Fnug kan læse den
+    if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(f.type) || f.size > 8e6) throw new Error("Billedet kunne ikke læses");
+    return { mime: f.type, data: await fileB64(f), name: f.name || "Billede", thumb: "" };
+  }
+}
+function renderAtt() {
+  const box = $("#attPrev"); box.hidden = !atts.length;
+  box.innerHTML = atts.map((a, i) => `<span class="attc">${a.thumb ? `<img src="${a.thumb}" alt="">` : `<span class="pdf">${a.mime === "application/pdf" ? "📄" : "🖼️"}</span>`}<small>${esc(a.name)}</small><button data-i="${i}" aria-label="Fjern">✕</button></span>`).join("");
+  box.querySelectorAll("button").forEach((b) => (b.onclick = () => { atts.splice(+b.dataset.i, 1); renderAtt(); }));
+}
+$("#attBtn").onclick = () => $("#attIn").click();
+$("#attIn").onchange = async (e) => {
+  const list = [...(e.target.files || [])]; e.target.value = "";
+  for (const f of list) {
+    if (atts.length >= 3) { toast("Højst 3 filer ad gangen"); break; }
+    try { atts.push(await readAtt(f)); } catch (err) { toast(err.message); }
+  }
+  renderAtt(); if (atts.length) input.focus();
+};
 document.querySelectorAll(".q").forEach((b) => (b.onclick = () => { if (b.dataset.fill) { input.value = b.dataset.fill; input.focus(); } else send(b.dataset.p); }));
 
 

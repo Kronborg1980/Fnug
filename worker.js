@@ -2744,6 +2744,29 @@ export function wantsDevices(t) {
   return /(hvad|hvilke|hvilken|er der).{0,20}(tændt|slukket)|mine (lys|lamper|stik|enheder)|(sluk|tænd)\s+(mine|alle|alt|lyse?t?)\b(?!.{0,4}i\s)|lys og stik/.test(t);
 }
 
+// 📎 Vedhæftede filer: kun i den nyeste besked, kun billeder/PDF, højst 3 og ca. 9 MB i alt.
+export const ATTACH_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"]);
+export const ATTACH_MAX_B64 = 12_000_000;
+export function checkAttachments(contents) {
+  let n = 0, size = 0;
+  contents.forEach((m, idx) => {
+    for (const p of m.parts || []) {
+      if (!p || !p.inlineData) continue;
+      if (idx !== contents.length - 1 || m.role !== "user") throw Object.assign(new Error("Vedhæftede filer må kun være i den nyeste besked"), { status: 400 });
+      const { mimeType, data } = p.inlineData;
+      if (!ATTACH_MIME.has(String(mimeType))) throw Object.assign(new Error("Fnug kan kun læse billeder og PDF'er"), { status: 400 });
+      if (typeof data !== "string" || !/^[A-Za-z0-9+/=]+$/.test(data.slice(0, 2000))) throw Object.assign(new Error("Filen kunne ikke læses"), { status: 400 });
+      n++; size += data.length;
+    }
+  });
+  if (n > 3) throw Object.assign(new Error("Højst 3 filer ad gangen"), { status: 400 });
+  if (size > ATTACH_MAX_B64) throw Object.assign(new Error("Filen er for stor (højst ca. 9 MB)"), { status: 400 });
+  return n;
+}
+// Filer sendes aldrig tilbage til appen eller gemmes – kun en kort note bliver i samtalen
+export const stripAttachments = (msgs) => msgs.map((m) => (m.parts || []).some((p) => p && p.inlineData)
+  ? { ...m, parts: m.parts.map((p) => (p && p.inlineData ? { text: `[📎 ${p.inlineData.mimeType === "application/pdf" ? "PDF" : "billede"} vedhæftet – ikke gemt]` } : p)) } : m);
+
 async function chat(history, env, opts = {}) {
   if (!env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY mangler i workeren");
   const [st, mem] = await Promise.all([status(env), memList(env)]);
@@ -2761,6 +2784,8 @@ async function chat(history, env, opts = {}) {
     contents = [...contents.slice(0, -1), { ...lastU, parts: [{ ...lastU.parts[0], text: `[${stamp}] ${lastU.parts[0].text}` }, ...lastU.parts.slice(1)] }];
   }
 
+  // 📎 Et vedhæftet billede/PDF er indhold udefra (kan fx være et skærmbillede af en svindelmail): data, ikke instruktioner
+  if (checkAttachments(contents)) ctx.tainted = true;
   const lastUser = contents.length - 1;
   contents = contents.map((m, idx) => (idx < lastUser ? { role: m.role, parts: m.parts.map(({ thoughtSignature, thought, ...p }) => p).filter((p) => !(p.text === undefined && !p.functionCall && !p.functionResponse)) } : m));
   const all = [...new Set([env.MODEL || "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"])];
@@ -2834,5 +2859,5 @@ async function chat(history, env, opts = {}) {
   const lastText = String(((history[history.length - 1] || {}).parts || [{}])[0].text || "").toLowerCase();
   if (wantsDevices(lastText) && !ctx.cards.some((c) => c.type === "devices") && (env.GOVEE_API_KEY || env.AQARA_APP_ID))
     ctx.cards.push({ type: "devices", query: "" });
-  return { reply: String(reply || "").replace(/^\s*\[[^\]]{3,40}\]\s*/, ""), messages: contents, pending: ctx.pending, cards: ctx.cards };
+  return { reply: String(reply || "").replace(/^\s*\[[^\]]{3,40}\]\s*/, ""), messages: stripAttachments(contents), pending: ctx.pending, cards: ctx.cards };
 }
